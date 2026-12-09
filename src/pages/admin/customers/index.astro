@@ -29,8 +29,8 @@ const sortHref = (col: string) =>
 const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
 ---
 
-<AdminLayout title="Customers" active="customers">
-  <h1 class="mb-8 font-serif text-3xl tracking-tight">Customers</h1>
+<AdminLayout title="Khách hàng" active="customers">
+  <h1 class="mb-8 font-serif text-3xl tracking-tight">Khách hàng</h1>
 
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
@@ -40,7 +40,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
           <a href={sortHref('email')} class="hover:text-brand">Email{arrow('email')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('orders')} class="hover:text-brand">Orders{arrow('orders')}</a>
+          <a href={sortHref('orders')} class="hover:text-brand">Đơn hàng{arrow('orders')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('lifetime')} class="hover:text-brand">Lifetime value{arrow('lifetime')}</a>
@@ -62,7 +62,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 {c.email}
               </a>
             </td>
-            <td data-label="Orders" class="py-3 pr-4 tabular-nums">{c.orders}</td>
+            <td data-label="Đơn hàng" class="py-3 pr-4 tabular-nums">{c.orders}</td>
             <td data-label="Lifetime value" class="py-3 pr-4 tabular-nums">{formatPrice(c.lifetime_cents)}</td>
             <td data-label="Last order" class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone)}</td>
           </tr>
@@ -72,7 +72,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
         customers.length === 0 && (
           <tr>
             <td colspan="4" class="py-8 text-center text-gray-400">
-              No customers yet.
+              Chưa có khách hàng.
             </td>
           </tr>
         )

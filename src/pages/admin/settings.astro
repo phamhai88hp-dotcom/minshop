@@ -401,37 +401,37 @@ const reindexProcessed =
 const baseFeatureRows: { key: string; label: string; desc: string; on: boolean }[] = [
   {
     key: 'cart_enabled',
-    label: 'Cart & checkout',
+    label: 'Giỏ hàng và thanh toán',
     desc: 'Add to cart and checkout. Off makes the store a browse-only catalog.',
     on: settings.cartEnabled,
   },
   {
     key: 'buy_now_enabled',
-    label: 'Buy now',
+    label: 'Mua ngay',
     desc: 'Express instant-checkout button on product pages — works even with the cart off.',
     on: settings.buyNowEnabled,
   },
   {
     key: 'discounts_enabled',
-    label: 'Discount codes',
+    label: 'Mã giảm giá',
     desc: 'Show the promo-code field at checkout. Codes are created in the Stripe Dashboard.',
     on: settings.discountsEnabled ?? cfg.discounts.enabled,
   },
   {
     key: 'tax_enabled',
-    label: 'Automatic tax',
+    label: 'Tính thuế tự động',
     desc: 'Charge sales tax / VAT via Stripe Tax — activate Stripe Tax in the Dashboard first.',
     on: settings.taxEnabled ?? cfg.tax.enabled,
   },
   {
     key: 'accounts_enabled',
-    label: 'Customer accounts',
+    label: 'Tài khoản khách hàng',
     desc: 'Passwordless (magic-link) customer login. Needs AUTH_SECRET + email configured.',
     on: settings.accountsEnabled ?? cfg.features.accounts,
   },
   {
     key: 'image_optimize',
-    label: 'Optimize images on upload',
+    label: 'Tối ưu ảnh khi tải lên',
     desc: 'WebP-downscale product images via Cloudflare Images. Needs the IMAGES binding.',
     on: settings.imageOptimize ?? cfg.images.optimizeOnUpload,
   },
@@ -442,10 +442,10 @@ const featureRows = baseFeatureRows.map((row) => ({
 }));
 
 const paymentMethods: { m: PaymentMethod; label: string }[] = [
-  { m: 'stripe', label: 'Card (Stripe)' },
+  { m: 'stripe', label: 'Thẻ (Stripe)' },
   { m: 'lightning', label: 'Lightning' },
   { m: 'opennode', label: 'Bitcoin (OpenNode)' },
-  { m: 'demo', label: 'Demo checkout' },
+  { m: 'demo', label: 'Thanh toán thử nghiệm' },
 ];
 const pmRows = paymentMethods.map((r) => {
   const installed = isMethodAvailable(r.m, settings, capabilities.vault);
@@ -506,18 +506,18 @@ const turnstileReady =
 
 // Jump sub-nav targets.
 const sections = [
-  { id: 'general', label: 'General' },
-  { id: 'images', label: 'Images' },
-  { id: 'payments', label: 'Payments' },
+  { id: 'general', label: 'Tổng quát' },
+  { id: 'images', label: 'Hình ảnh' },
+  { id: 'payments', label: 'Thanh toán' },
   { id: 'email', label: 'Email' },
-  { id: 'turnstile', label: 'Bot protection' },
-  { id: 'search', label: 'Search' },
-  { id: 'build-time', label: 'Build-time' },
+  { id: 'turnstile', label: 'Chống bot' },
+  { id: 'search', label: 'Tìm kiếm' },
+  { id: 'build-time', label: 'Cấu hình khi build' },
 ];
 ---
 
-<AdminLayout title="Settings" active="settings">
-  <h1 class="mb-4 font-serif text-3xl tracking-tight">Settings</h1>
+<AdminLayout title="Cài đặt" active="settings">
+  <h1 class="mb-4 font-serif text-3xl tracking-tight">Cài đặt</h1>
 
   {/* Sticky jump sub-nav — scales the single page without splitting into routes. */}
   <nav
@@ -549,16 +549,16 @@ const sections = [
 
   {/* ── General: store identity + storefront features (runtime) ───────────── */}
   <section id="general" class="scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">General</h2>
+    <h2 class="mb-2 text-lg font-bold">Tổng quát</h2>
     <p class="mb-4 text-sm text-gray-500">
-      Store identity and storefront features — apply immediately, no redeploy.
+      Thông tin cửa hàng và tính năng — áp dụng ngay, không cần triển khai lại.
     </p>
 
     <form method="POST" class="mb-4 rounded-lg border border-gray-200 bg-white p-4">
       <input type="hidden" name="_action" value="save_store" />
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          Store name
+          Tên cửa hàng
           <input
             type="text"
             name="store_name"
@@ -567,14 +567,14 @@ const sections = [
           />
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          Store time zone
+          Múi giờ cửa hàng
           <input
             type="text"
             name="time_zone"
             value={timeZone}
             required
             list="tz-list"
-            placeholder="Search e.g. America/New_York"
+            placeholder="Tìm múi giờ, ví dụ Asia/Ho_Chi_Minh"
             class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />
           <datalist id="tz-list">
@@ -590,7 +590,7 @@ const sections = [
         type="submit"
         class="mt-4 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        Lưu
       </button>
     </form>
 
@@ -619,7 +619,7 @@ const sections = [
               data-logo-remove
               class="rounded-md border border-gray-300 px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
             >
-              Remove logo
+              Gỡ logo
             </button>
           )
         }
@@ -632,7 +632,7 @@ const sections = [
 
     <form method="POST" class="mb-4 rounded-lg border border-gray-200 bg-white p-4">
       <input type="hidden" name="_action" value="save_home" />
-      <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">Home page</p>
+      <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">Trang chủ</p>
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
           <span class="sr-only">What / shows</span>
@@ -640,7 +640,7 @@ const sections = [
             name="home_page"
             class="w-80 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           >
-            <option value="" selected={homeChoice === ''}>Product list (default)</option>
+            <option value="" selected={homeChoice === ''}>Danh sách sản phẩm (mặc định)</option>
             {
               homePages.length > 0 && (
                 <optgroup label="Page">
@@ -681,7 +681,7 @@ const sections = [
             and no menu links to it — shoppers currently have no way to reach your catalog. Add
             a Catalog item in{' '}
             <a href="/admin/navigation" class="underline hover:text-brand">
-              Navigation
+              Menu điều hướng
             </a>
             .
           </p>
@@ -697,7 +697,7 @@ const sections = [
         type="submit"
         class="mt-4 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        Lưu
       </button>
     </form>
 
@@ -705,18 +705,18 @@ const sections = [
       <input type="hidden" name="_action" value="save_announcement" />
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          Announcement bar
+          Thanh thông báo
           <input
             type="text"
             name="announcement"
             value={announcement}
             maxlength="200"
-            placeholder="e.g. Free shipping on orders over $50"
+            placeholder="Ví dụ: Miễn phí giao hàng từ 1.000.000 ₫"
             class="w-80 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          Link (optional)
+          Liên kết (không bắt buộc)
           <input
             type="text"
             name="announcement_href"
@@ -735,7 +735,7 @@ const sections = [
         type="submit"
         class="mt-4 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        Lưu
       </button>
     </form>
 
@@ -746,7 +746,7 @@ const sections = [
         (forms always re-render converted from grams). */}
     <div class="mb-4 rounded-lg border border-gray-200 bg-white px-4 py-4">
       <a href="/admin/shipping" class="group block">
-        <p class="font-medium group-hover:text-brand">Shipping</p>
+        <p class="font-medium group-hover:text-brand">Vận chuyển</p>
         <p class="text-xs text-gray-500">
           {effectiveShipping.enabled ? 'On' : 'Off'} ·{' '}
           {effectiveShipping.zones.length}{' '}
@@ -758,7 +758,7 @@ const sections = [
         <input type="hidden" name="_action" value="save_weight_unit" />
         <div class="flex flex-wrap items-end gap-3">
           <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-            Weight unit
+            Đơn vị khối lượng
             <select
               name="weight_unit"
               class="w-24 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
@@ -778,7 +778,7 @@ const sections = [
           type="submit"
           class="mt-4 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
         >
-          Save
+          Lưu
         </button>
       </form>
     </div>
@@ -798,7 +798,7 @@ const sections = [
         <SecretField name="shippo_api_key" label="API token" hint="shippo_live_… or shippo_test_…" storedInD1={inD1('shippo_api_key')} vault={vault} />
         {vault && (
           <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-            Save
+            Lưu
           </button>
         )}
       </form>
@@ -838,7 +838,7 @@ const sections = [
                 </form>
               ) : (
                 <span class="shrink-0 text-xs uppercase tracking-widest text-gray-400">
-                  Unavailable
+                  Không khả dụng
                 </span>
               )
             }
@@ -850,7 +850,7 @@ const sections = [
 
   {/* ── Images (runtime delivery selector) ───────────────────────────────── */}
   <section id="images" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Images</h2>
+    <h2 class="mb-2 text-lg font-bold">Hình ảnh</h2>
     <p class="mb-4 text-sm text-gray-500">
       Choose how product images are delivered. This affects existing and new uploads without
       changing the files stored in R2.
@@ -859,7 +859,7 @@ const sections = [
     <form method="POST" class="mb-10 rounded-lg border border-gray-200 bg-white p-4">
       <input type="hidden" name="_action" value="set_image_delivery" />
       <fieldset class="space-y-3">
-        <legend class="sr-only">Image delivery</legend>
+        <legend class="sr-only">Phân phối hình ảnh</legend>
         <label class="flex cursor-pointer items-start gap-3 rounded-md border border-line p-3">
           <input
             type="radio"
@@ -869,7 +869,7 @@ const sections = [
             class="mt-1 accent-brand"
           />
           <span>
-            <span class="block font-medium">Original images</span>
+            <span class="block font-medium">Ảnh gốc</span>
             <span class="block text-xs text-gray-500">
               Serve uploaded files unchanged. No transformation usage or additional setup.
             </span>
@@ -895,7 +895,7 @@ const sections = [
               Cloudflare on-demand
               {!onDemandImagesReady && (
                 <span class="ml-2 text-xs uppercase tracking-widest text-amber-700">
-                  Unavailable
+                  Không khả dụng
                 </span>
               )}
             </span>
@@ -919,14 +919,14 @@ const sections = [
           type="submit"
           class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
         >
-          Save image delivery
+          Lưu cách phân phối ảnh
         </button>
         <p class="text-xs text-gray-400">
           Saving purges affected public pages; a 10-minute TTL bounds a transient purge failure.
         </p>
       </div>
       <p class="mt-3 text-xs text-gray-400">
-        This controls delivery. <strong class="font-medium text-gray-500">Optimize images on upload</strong>
+        This controls delivery. <strong class="font-medium text-gray-500">Tối ưu ảnh khi tải lên</strong>
         in General is a separate option that changes newly stored source files.
       </p>
     </form>
@@ -934,7 +934,7 @@ const sections = [
 
   {/* ── Payments (keys + config grouped per method) ──────────────────────── */}
   <section id="payments" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Payments</h2>
+    <h2 class="mb-2 text-lg font-bold">Thanh toán</h2>
     <p class="mb-4 text-sm text-gray-500">
       Each method's config and keys are grouped together below. A method goes live once its key
       (and, for Lightning, its node URL) is set; Demo is always available. Keys are stored
@@ -955,7 +955,7 @@ const sections = [
     <form method="POST" class="mb-6 rounded-lg border border-gray-200 bg-white p-4">
       <input type="hidden" name="_action" value="save_default" />
       <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-        Default rail
+        Phương thức mặc định
         <select
           name="payment_provider"
           class="w-48 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
@@ -974,14 +974,14 @@ const sections = [
         </select>
       </label>
       <p class="mt-3 text-xs text-gray-400">
-        The enabled, configured method offered first at checkout.
+        Phương thức đã cấu hình và được ưu tiên khi thanh toán.
       </p>
       <button
         type="submit"
         disabled={!pmRows.some((row) => row.enabled)}
         class="mt-4 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-gray-300"
       >
-        Save
+        Lưu
       </button>
     </form>
 
@@ -990,12 +990,12 @@ const sections = [
       <div class="rounded-lg border border-gray-200 bg-white p-4">
         <div class="mb-3 flex items-center justify-between gap-3">
           <div>
-            <p class="font-medium">Card (Stripe)</p>
+            <p class="font-medium">Thẻ (Stripe)</p>
             <p class={pmMap.stripe.installed ? 'text-xs text-gray-500' : 'text-xs text-amber-700'}>
               {pmMap.stripe.installed ? 'Live' : 'Add both Stripe keys to go live'}
             </p>
           </div>
-          {pmMap.stripe.installed && <MethodToggle method="stripe" enabled={pmMap.stripe.enabled} label="Card (Stripe)" />}
+          {pmMap.stripe.installed && <MethodToggle method="stripe" enabled={pmMap.stripe.enabled} label="Thẻ (Stripe)" />}
         </div>
         <form method="POST" class="space-y-3 border-t border-gray-100 pt-3">
           <input type="hidden" name="_action" value="save_stripe" />
@@ -1003,7 +1003,7 @@ const sections = [
           <SecretField name="stripe_webhook_secret" label="Webhook signing secret" hint="whsec_…" storedInD1={inD1('stripe_webhook_secret')} vault={vault} />
           {vault && (
             <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-              Save
+              Lưu
             </button>
           )}
         </form>
@@ -1023,7 +1023,7 @@ const sections = [
         <form method="POST" class="space-y-3 border-t border-gray-100 pt-3">
           <input type="hidden" name="_action" value="save_lightning" />
           <label class="flex w-fit flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-            Backend
+            Hệ thống xử lý
             <select name="lightning_backend" data-lightning-backend class="w-40 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none">
               <option value="phoenixd" selected={payments.lightningBackend === 'phoenixd'}>phoenixd</option>
               <option value="lnbits" selected={payments.lightningBackend === 'lnbits'}>LNbits</option>
@@ -1055,7 +1055,7 @@ const sections = [
           </div>
           {vault && (
             <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-              Save
+              Lưu
             </button>
           )}
         </form>
@@ -1080,7 +1080,7 @@ const sections = [
           </label>
           <SecretField name="opennode_api_key" label="API key" hint="from the OpenNode dashboard" storedInD1={inD1('opennode_api_key')} vault={vault} />
           <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-            Save
+            Lưu
           </button>
         </form>
       </div>
@@ -1089,12 +1089,12 @@ const sections = [
       <div class="rounded-lg border border-gray-200 bg-white p-4">
         <div class="flex items-center justify-between gap-3">
           <div>
-            <p class="font-medium">Demo checkout</p>
+            <p class="font-medium">Thanh toán thử nghiệm</p>
             <p class="text-xs text-gray-500">
-              Always available — reserves stock and places a real, demo-tagged order (no charge).
+              Luôn khả dụng — giữ tồn kho và tạo đơn thử nghiệm, không thu tiền.
             </p>
           </div>
-          <MethodToggle method="demo" enabled={pmMap.demo.enabled} label="Demo checkout" />
+          <MethodToggle method="demo" enabled={pmMap.demo.enabled} label="Thanh toán thử nghiệm" />
         </div>
       </div>
     </div>
@@ -1122,16 +1122,16 @@ const sections = [
           disabled={email.provider === 'cloudflare' && !emailBindingReady}
           class="size-4"
         />
-        <span class="font-medium">Send email</span>
+        <span class="font-medium">Gửi email</span>
         {
           email.provider === 'cloudflare' && !emailBindingReady && (
-            <span class="text-xs uppercase tracking-widest text-gray-400">Unavailable</span>
+            <span class="text-xs uppercase tracking-widest text-gray-400">Không khả dụng</span>
           )
         }
       </label>
       <div class="flex flex-wrap gap-4">
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          Provider
+          Nhà cung cấp
           <select
             name="email_provider"
             data-email-provider
@@ -1148,7 +1148,7 @@ const sections = [
           </select>
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          From address
+          Địa chỉ gửi
           <input
             type="email"
             name="email_from"
@@ -1158,7 +1158,7 @@ const sections = [
           />
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          From name
+          Tên người gửi
           <input
             type="text"
             name="email_from_name"
@@ -1168,7 +1168,7 @@ const sections = [
           />
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          New-order alerts to
+          Email nhận thông báo đơn mới
           <input
             type="email"
             name="email_notify_to"
@@ -1204,14 +1204,14 @@ const sections = [
         type="submit"
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        Lưu
       </button>
     </form>
 
     {/* Send a test email using the SAVED config (save first, then test). Posts to its
         own endpoint, so the section-save handler ignores it. */}
     <form method="POST" action="/api/admin/email/test" data-email-test class="mb-10 flex flex-wrap items-center gap-2">
-      <label class="text-xs uppercase tracking-widest text-gray-400">Send test email to</label>
+      <label class="text-xs uppercase tracking-widest text-gray-400">Gửi email thử đến</label>
       <input
         type="email"
         name="test_to"
@@ -1224,7 +1224,7 @@ const sections = [
         disabled={!email.enabled || !selectedEmailReady}
         class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:text-gray-300"
       >
-        Send test
+        Gửi thử
       </button>
       <span data-email-test-result class="text-xs font-medium"></span>
     </form>
@@ -1232,7 +1232,7 @@ const sections = [
 
   {/* ── Bot protection (Turnstile) ───────────────────────────────────────── */}
   <section id="turnstile" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Bot protection</h2>
+    <h2 class="mb-2 text-lg font-bold">Chống bot</h2>
     <p class="mb-4 text-sm text-gray-500">
       Cloudflare Turnstile challenge on admin login and customer account sign-in.
       Off by default. Needs a <a href="https://dash.cloudflare.com/?to=/:account/turnstile" class="text-accent underline">Turnstile widget</a>
@@ -1253,7 +1253,7 @@ const sections = [
         <span class="font-medium">Enable Turnstile</span>
         {
           !vault ? (
-            <span class="text-xs uppercase tracking-widest text-gray-400">Unavailable</span>
+            <span class="text-xs uppercase tracking-widest text-gray-400">Không khả dụng</span>
           ) : !turnstileReady ? (
             <span class="text-xs text-amber-700">Add both keys before enabling</span>
           ) : null
@@ -1275,14 +1275,14 @@ const sections = [
         type="submit"
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        Lưu
       </button>
     </form>
   </section>
 
   {/* ── Search (runtime toggle) ──────────────────────────────────────────── */}
   <section id="search" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Search</h2>
+    <h2 class="mb-2 text-lg font-bold">Tìm kiếm</h2>
     <p class="mb-4 text-sm text-gray-500">
       Keyword search (SQLite FTS5) works out of the box. Switch on semantic search to also
       match by meaning using Workers AI + Vectorize — applies immediately, no redeploy.
@@ -1332,7 +1332,7 @@ const sections = [
               </button>
             </form>
           ) : (
-            <span class="shrink-0 text-xs uppercase tracking-widest text-gray-400">Unavailable</span>
+            <span class="shrink-0 text-xs uppercase tracking-widest text-gray-400">Không khả dụng</span>
           )
         }
       </div>
@@ -1364,7 +1364,7 @@ const sections = [
 
   {/* ── Build-time config (needs a redeploy) ─────────────────────────────── */}
   <section id="build-time" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Build-time</h2>
+    <h2 class="mb-2 text-lg font-bold">Cấu hình khi build</h2>
     <p class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
       The settings below are <strong>build-time</strong> (kept in code so the template clones
       cleanly). Change the value shown, then redeploy with <code>npm run deploy</code>.
