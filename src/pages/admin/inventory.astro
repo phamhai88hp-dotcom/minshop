@@ -1,0 +1,35 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const {results:units}=await env.DB.prepare('SELECT * FROM nt_stock_units ORDER BY sku LIMIT 200').all<{item_id:string;sku:string;name:string;available:number;active:number}>();
+const {results:events}=await env.DB.prepare('SELECT e.*,s.sku FROM nt_stock_events e LEFT JOIN nt_skus s ON s.item_id=e.item_id ORDER BY e.id DESC LIMIT 50').all<{sku:string;before_qty:number;after_qty:number;source:string;created_at:string}>();
+const {results:commands}=await env.DB.prepare('SELECT c.*,s.sku FROM nt_stock_commands c JOIN nt_skus s ON s.item_id=c.item_id ORDER BY c.rowid DESC LIMIT 50').all<{sku:string;operation:string;qty:number;channel:string;reference:string;note:string;price_vnd:number|null;created_at:string}>();
+const msg=Astro.url.searchParams.get('error')??Astro.url.searchParams.get('saved');
+const labels:Record<string,string>={opening:'Số dư đầu',system:'Hệ thống / giữ hàng',deleted:'Xóa sản phẩm',receive:'Nhập',issue:'Xuất',damage:'Hư hỏng',return:'Hoàn nhập',count:'Điều chỉnh khả dụng',external:'Đơn ngoài web',cancel:'Hủy đơn ngoài web'};
+---
+<AdminLayout title="Quản lý kho" active="inventory">
+ <h1 class="font-serif text-3xl">Quản lý kho</h1>
+ <p class="mt-2 text-sm text-muted">Một số dư khả dụng dùng chung với checkout. Giữ hàng đã được trừ khỏi số này. Không phải tồn vật lý; điều chỉnh chỉ sau đối chiếu hàng đang giữ.</p>
+ {msg&&<p class="my-4 rounded border border-line p-3">{msg}</p>}
+ <section class="my-6 rounded border border-line p-4">
+ <h2 class="mb-3 font-medium">Ghi phiếu / đơn ngoài website</h2>
+ <form action="/api/admin/inventory" method="POST" class="grid gap-3 sm:grid-cols-2">
+ <input type="hidden" name="command_id" value={crypto.randomUUID()}/>
+ <label class="sm:col-span-2">SKU<select name="item" required class="mt-1 block w-full rounded border border-line p-2">{units.map(u=><option value={u.item_id}>{u.sku} — {u.name} ({u.available})</option>)}</select></label>
+ <label>Loại phiếu<select name="operation" class="mt-1 block w-full rounded border border-line p-2">{Object.entries(labels).filter(([k])=>!['opening','system','deleted'].includes(k)).map(([k,v])=><option value={k}>{v}</option>)}</select></label>
+ <label>Số lượng<input name="qty" type="number" min="0" max="1000000" required class="mt-1 block w-full rounded border border-line p-2"/></label>
+ <label>Kênh (đơn ngoài web)<select name="channel" class="mt-1 block w-full rounded border border-line p-2">{[['','Không áp dụng'],['facebook','Facebook'],['zalo','Zalo'],['tiktok','TikTok'],['shopee','Shopee'],['offline','Tại cửa hàng'],['other','Khác']].map(([k,v])=><option value={k}>{v}</option>)}</select></label>
+ <label>Mã đơn / chứng từ<input name="reference" maxlength="100" class="mt-1 block w-full rounded border border-line p-2"/></label>
+ <label>Giá bán đơn vị (VNĐ, tùy chọn)<input name="price" type="number" min="0" class="mt-1 block w-full rounded border border-line p-2"/></label>
+ <label>Lý do (không nhập thông tin khách hàng)<input name="note" required maxlength="300" class="mt-1 block w-full rounded border border-line p-2"/></label>
+ <p class="text-xs text-muted sm:col-span-2">Đơn ngoài web trừ hàng ngay khi ghi. Hủy: dùng cùng SKU, số lượng, kênh và mã đơn. Mỗi mã đơn hỗ trợ một SKU trong phiên bản này. Không thu tiền, không gửi thông báo.</p>
+ <button class="w-fit rounded bg-brand px-5 py-3 text-white" type="submit">Ghi phiếu</button>
+ </form>
+ </section>
+ <h2 class="mb-3 text-xl font-medium">Tồn khả dụng theo SKU</h2>
+ <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="border-b border-line"><th class="p-2">SKU</th><th class="p-2">Sản phẩm</th><th class="p-2">Khả dụng</th><th class="p-2">Bán</th></tr></thead><tbody>{units.map(u=><tr class="border-b border-line"><td class="p-2">{u.sku}</td><td class="p-2">{u.name}</td><td class="p-2 tabular-nums">{u.available}</td><td class="p-2">{u.active?'Có':'Không'}</td></tr>)}</tbody></table></div>
+ <h2 class="my-4 text-xl font-medium">50 phiếu gần nhất</h2>
+ <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th>SKU</th><th>Loại</th><th>SL</th><th>Kênh / mã</th><th>Lý do</th><th>Thời gian UTC</th></tr></thead><tbody>{commands.map(c=><tr class="border-b border-line"><td class="p-2">{c.sku}</td><td>{labels[c.operation]}</td><td>{c.qty}</td><td>{c.channel} {c.reference}</td><td>{c.note}</td><td>{c.created_at}</td></tr>)}</tbody></table></div>
+ <h2 class="my-4 text-xl font-medium">50 biến động tồn khả dụng gần nhất</h2>
+ <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th>SKU</th><th>Nguồn</th><th>Trước</th><th>Sau</th><th>Thời gian UTC</th></tr></thead><tbody>{events.map(e=><tr class="border-b border-line"><td class="p-2">{e.sku}</td><td>{labels[e.source]??e.source}</td><td>{e.before_qty}</td><td>{e.after_qty}</td><td>{e.created_at}</td></tr>)}</tbody></table></div>
+</AdminLayout>

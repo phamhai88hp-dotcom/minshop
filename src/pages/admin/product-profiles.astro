@@ -1,0 +1,28 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const {results:items}=await env.DB.prepare("SELECT p.public_id,p.name,s.sku FROM products p JOIN nt_skus s ON s.item_id=p.public_id ORDER BY p.name LIMIT 200").all<{public_id:string;name:string;sku:string}>();
+const selected=items.find(x=>x.public_id===Astro.url.searchParams.get('product'))??items[0];
+const profile=selected?await env.DB.prepare('SELECT * FROM nt_profiles WHERE product_id=?').bind(selected.public_id).first<Record<string,string|number|null>>():null;
+const choices=[['unknown','Chưa xác nhận'],['relief','Vuốt đắp nổi'],['wheel-painted','Vuốt vẽ tay'],['mold-painted','Khuôn vẽ tay'],['rustic','Gốm mộc']];
+const field=(k:string)=>String(profile?.[k]??'');
+const msg=Astro.url.searchParams.get('error')??Astro.url.searchParams.get('saved');
+---
+<AdminLayout title="Hồ sơ SKU" active="profiles">
+ <h1 class="mb-2 font-serif text-3xl">Hồ sơ sản phẩm &amp; SKU</h1>
+ <p class="mb-6 text-sm text-muted">Mã định danh ổn định cho kho, ảnh và các kênh bán. Giá vốn, nguồn hàng và ghi chú chỉ dành cho quản trị.</p>
+ {msg&&<p class="mb-4 rounded border border-line p-3">{msg}</p>}
+ <form method="GET" class="mb-6 flex flex-wrap gap-3"><select name="product" class="max-w-full rounded border border-line p-2">{items.map(x=><option value={x.public_id} selected={x.public_id===selected?.public_id}>{x.sku} — {x.name}</option>)}</select><button class="border border-line px-4 py-2">Mở hồ sơ</button></form>
+ {selected&&<form action="/api/admin/product-profile" method="POST" class="grid max-w-2xl gap-4">
+ <input type="hidden" name="product_id" value={selected.public_id}/>
+ <p class="font-medium">SKU: {selected.sku}</p>
+ <a class="text-sm underline" href={`/admin/products/${selected.public_id}/edit`}>Sửa thông tin bán hàng</a>
+ <label>Kỹ thuật chế tác<select name="technique" class="mt-1 block w-full rounded border border-line p-2">{choices.map(([k,label])=><option value={k} selected={k===(profile?.technique??'unknown')}>{label}</option>)}</select></label>
+ <div class="grid gap-3 sm:grid-cols-3">{[['height_mm','Chiều cao (mm)'],['mouth_mm','Miệng (mm)'],['body_mm','Phình (mm)']].map(([k,label])=><label>{label}<input type="number" min="1" max="100000" name={k} value={field(k)} class="mt-1 block w-full rounded border border-line p-2"/></label>)}</div>
+ { [['glaze','Men / màu sắc'],['supplier','Nhà cung cấp']].map(([k,label])=><label>{label}<input name={k} value={field(k)} maxlength="120" class="mt-1 block w-full rounded border border-line p-2"/></label>) }
+ <label>Giá vốn (VNĐ, để trống nếu chưa biết)<input name="cost_vnd" type="number" min="0" max="1000000000" value={field('cost_vnd')} class="mt-1 block w-full rounded border border-line p-2"/></label>
+ <label>Ghi chú nguồn và thông số<textarea name="notes" rows="4" maxlength="2000" class="mt-1 block w-full rounded border border-line p-2">{field('notes')}</textarea></label>
+ <label class="flex gap-2"><input type="checkbox" name="verified" checked={profile?.verified===1}/> Đã đối chiếu kỹ thuật và kích thước với sản phẩm thật</label>
+ <button class="w-fit rounded bg-brand px-5 py-3 text-white">Lưu hồ sơ</button>
+ </form>}
+</AdminLayout>

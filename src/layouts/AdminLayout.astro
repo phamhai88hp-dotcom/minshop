@@ -12,6 +12,8 @@ import '../styles/admin.css';
 type Section =
   | 'dashboard'
   | 'products'
+  | 'profiles'
+  | 'inventory'
   | 'orders'
   | 'customers'
   | 'categories'
@@ -47,6 +49,8 @@ const inventoryExceptionCount = await countUnresolvedInventoryExceptions(env.DB)
 const nav: { key: Section; label: string; href: string }[] = [
   { key: 'dashboard', label: 'Tổng quan', href: '/admin' },
   { key: 'products', label: 'Sản phẩm', href: '/admin/products' },
+  { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles' },
+  { key: 'inventory', label: 'Quản lý kho', href: '/admin/inventory' },
   { key: 'orders', label: 'Đơn hàng', href: '/admin/orders' },
   { key: 'customers', label: 'Khách hàng', href: '/admin/customers' },
   { key: 'categories', label: 'Danh mục', href: '/admin/categories' },
