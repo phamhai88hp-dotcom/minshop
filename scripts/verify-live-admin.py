@@ -77,6 +77,29 @@ for rnd in range(1,4):
     assert status==200 and "csv" in h.get("Content-Type","").lower() and len(body)>0
     status,_,_=req(op,"/api/admin/products",{"name":"blocked"},origin_header="https://invalid.example")
     assert status==403,"Cross-origin write gate failed"
+    if os.environ.get("CHECK_CATEGORY_WRITES") == "1":
+        slug="qa-category-"+secrets.token_hex(8)
+        label="QA temporary category "+slug
+        assert not q("SELECT public_id FROM categories WHERE slug=?",[slug])
+        try:
+            status,h,_=req(op,"/api/admin/categories",{"name":label,"slug":slug})
+            assert status==303 and h.get("Location","").endswith("/admin/categories"),f"Category create HTTP {status}"
+            rows=q("SELECT public_id,name FROM categories WHERE slug=?",[slug])
+            assert len(rows)==1 and rows[0]["name"]==label
+            cid=rows[0]["public_id"]
+            status,h,_=req(op,"/api/admin/categories/"+cid,{"name":label+" edited","slug":slug})
+            assert status==303 and h.get("Location","").endswith("/admin/categories"),f"Category edit HTTP {status}"
+            assert q("SELECT name FROM categories WHERE slug=?",[slug])[0]["name"]==label+" edited"
+            route_ok(op,"/categories/"+slug,"Updated category storefront",label+" edited")
+            status,h,_=req(op,"/api/admin/categories/"+cid,{"name":label,"slug":slug,"parent_id":cid})
+            assert status==303 and "error=" in h.get("Location",""),"Self-parent guard failed"
+            print("Category create/edit/storefront/validation PASS",rnd,flush=True)
+        finally:
+            for row in q("SELECT public_id FROM categories WHERE slug=?",[slug]):
+                status,h,_=req(op,"/api/admin/categories/"+row["public_id"],{"_action":"delete"})
+                assert status==303 and h.get("Location","").endswith("/admin/categories"),f"Temporary category removal HTTP {status}"
+            assert not q("SELECT public_id FROM categories WHERE slug=?",[slug])
+            print("Temporary category cleanup verified",rnd,flush=True)
     status,h,_=req(op,"/admin/logout")
     assert status==303
     status,h,_=req(op,"/admin")
