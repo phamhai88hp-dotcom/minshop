@@ -59,14 +59,14 @@ describe('buildSortModel', () => {
   it('flips direction on the field already sorting the list', () => {
     const active = buildSortModel('/products', 'price', 'asc').options.find((o) => o.current);
 
-    expect(active?.label).toBe('Price');
+    expect(active?.label).toBe('Giá bán');
     expect(active?.direction).toBe('asc');
     expect(active?.href).toContain('dir=desc');
   });
 
   it('applies each inactive field its own natural direction', () => {
     const name = buildSortModel('/products', 'price', 'asc').options.find(
-      (o) => o.label === 'Name',
+      (o) => o.label === 'Tên',
     );
 
     expect(name?.current).toBe(false);
@@ -147,7 +147,7 @@ describe('the store-owned catalog', () => {
   it('keeps pagination a labelled landmark with rel hints', async () => {
     const html = await render(Catalog, model());
 
-    expect(html).toContain('aria-label="Pagination"');
+    expect(html).toContain('aria-label="Phân trang"');
     expect(html).toContain('rel="next"');
     expect(html).toContain('aria-current="page"');
   });
@@ -158,7 +158,7 @@ describe('the store-owned catalog', () => {
       model({ pagination: buildPaginationModel('/products', 1, 1, 'newest', 'desc') }),
     );
 
-    expect(html).not.toContain('aria-label="Pagination"');
+    expect(html).not.toContain('aria-label="Phân trang"');
   });
 
   it('marks the sorted field for assistive technology', async () => {
@@ -195,7 +195,7 @@ describe('an independently authored catalog', () => {
     expect(html).toContain('<table');
     expect(html).toContain('data-product="prod_k7m2qx8vn1"');
     expect(html).toContain('In stock');
-    expect(html).toContain('aria-label="Pagination"');
+    expect(html).toContain('aria-label="Phân trang"');
     expect(html).not.toContain('reveal group');
   });
 

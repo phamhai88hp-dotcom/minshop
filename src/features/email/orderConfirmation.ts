@@ -333,7 +333,7 @@ export function orderRefundedEmail(
     to: order.email!,
     subject: full
       ? `Đơn hàng #${num} tại ${storeName} đã được hoàn tiền`
-      : `A refund for your ${storeName} order #${num}`,
+      : `Hoàn tiền một phần cho đơn hàng #${num} tại ${storeName}`,
     html,
     text,
   };
