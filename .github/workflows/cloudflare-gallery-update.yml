@@ -1,0 +1,41 @@
+name: Update ceramics gallery and categories
+on:
+  push:
+    branches: [demo-vnd-ceramics]
+    paths: ['.github/workflows/cloudflare-gallery-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: minshop-cloudflare-maintenance
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && github.ref == 'refs/heads/demo-vnd-ceramics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run regression tests and type checks before write
+        run: npm test && npm run check && npm run theme:check
+      - name: Configure categories and existing resource bindings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 scripts/configure-ceramics-categories.py
+      - name: Build and deploy existing Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run build && npx --no-install wrangler deploy --keep-vars
+      - name: Install isolated browser test tooling
+        run: npm install --no-save --package-lock=false playwright@1.56.1 && npx playwright install --with-deps chromium
+      - name: Verify real browser on three screen sizes
+        run: node scripts/check-live-gallery.mjs
