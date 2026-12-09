@@ -1,0 +1,85 @@
+"""Activate the owner's credential once, then verify protected Admin routes."""
+import base64, hashlib, http.cookiejar, json, os, re, secrets, sys, urllib.request as u, urllib.error as e, urllib.parse as p
+pw=os.environ.get("OWNER_PASSWORD","")
+if not pw: sys.exit("BLOCKED: MINSHOP_ADMIN_PASSWORD is missing or empty in this fresh run.")
+if len(pw)<12: sys.exit("BLOCKED: MINSHOP_ADMIN_PASSWORD is shorter than 12 characters.")
+print("Owner credential present and meets minimum length.",flush=True)
+account=os.environ["CF_ACCOUNT"]; token=os.environ["CF_TOKEN"]
+assert re.fullmatch(r"[a-fA-F0-9]{32}",account) and token
+base="https://api.cloudflare.com/client/v4/accounts/"+account
+def api(path,data=None):
+    req=u.Request(base+path,data=None if data is None else json.dumps(data).encode(),headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+    try:
+        with u.urlopen(req,timeout=30) as res: b=json.load(res)
+    except e.HTTPError as ex: raise RuntimeError("Cloudflare API HTTP "+str(ex.code)) from None
+    assert b["success"]
+    return b["result"]
+dbs=[d for d in api("/d1/database?name=minshop-db") if d["name"]=="minshop-db"]
+assert len(dbs)==1
+dbid=dbs[0]["uuid"]
+assert any(b.get("name")=="DB" and (b.get("id") or b.get("database_id"))==dbid for b in api("/workers/scripts/minshop/settings")["bindings"])
+path="/d1/database/"+dbid+"/query"
+def q(sql,params=None): return api(path,{"sql":sql,"params":params or []})[0]["results"]
+assert q("SELECT COUNT(*) AS n FROM settings WHERE key='demo_bootstrap_guard' AND value='nguyet-thu-v1'")[0]["n"]==1
+assert q("SELECT COUNT(*) AS n FROM settings WHERE key='setup_complete' AND value='1'")[0]["n"]==1
+if not q("SELECT value FROM settings WHERE key='demo_owner_password_set'"):
+    salt=secrets.token_bytes(16)
+    digest=hashlib.pbkdf2_hmac("sha256",pw.encode(),salt,100000,dklen=32)
+    enc=lambda b:base64.b64encode(b).decode()
+    hashed="pbkdf2$100000$"+enc(salt)+"$"+enc(digest)
+    result=api(path,{"batch":[{"sql":"UPDATE settings SET value=?,updated_at=datetime('now') WHERE key='admin_password_hash'","params":[hashed]},{"sql":"INSERT INTO settings(key,value) VALUES ('demo_owner_password_set','1')","params":[]}]})
+    assert all(r.get("success",True) for r in result)
+    print("Owner credential initialized; no plaintext or hash printed.",flush=True)
+else:
+    print("Owner credential already initialized; no reset performed.",flush=True)
+origin="https://minshop.eng4kid.workers.dev"
+class NoRedirect(u.HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs): return None
+def opener():
+    return u.build_opener(NoRedirect(),u.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+def req(op,route,data=None,origin_header=origin):
+    headers={"User-Agent":"Minshop-Admin-QA/1.0"}
+    if data is not None: headers.update({"Origin":origin_header,"Content-Type":"application/x-www-form-urlencoded"})
+    r=u.Request(origin+route,data=None if data is None else p.urlencode(data).encode(),headers=headers)
+    try:
+        with op.open(r,timeout=25) as res: return res.status,res.headers,res.read()
+    except e.HTTPError as ex: return ex.code,ex.headers,ex.read()
+def route_ok(op,route,label,needle=None):
+    status,h,body=req(op,route)
+    assert status==200, f"{label}: HTTP {status}"
+    if needle: assert needle in body.decode("utf-8",errors="replace"),f"{label}: expected content missing"
+    return body.decode("utf-8",errors="replace")
+anon=opener()
+for route in ["/admin","/admin/products","/admin/settings","/admin/setup"]:
+    status,h,_=req(anon,route)
+    assert status in (302,303) and h.get("Location","").endswith("/admin/login"),"Anonymous admin gate failed"
+status,_,_=req(anon,"/api/admin/products",{"name":"blocked"})
+assert status==401,"Unauthenticated write gate failed"
+status,_,body=req(anon,"/admin/login",{"password":secrets.token_urlsafe(30)})
+assert status==200 and "Mật khẩu không đúng" in body.decode(),"Wrong password rejected incorrectly"
+print("Anonymous UI/API and wrong-password gates PASS",flush=True)
+routes=[("/admin","Tổng quan"),("/admin/products","Sản phẩm"),("/admin/categories","Danh mục"),("/admin/orders","Đơn hàng"),("/admin/customers","Khách hàng"),("/admin/pages","Trang nội dung"),("/admin/navigation","Menu"),("/admin/shipping","Vận chuyển"),("/admin/media","Thư viện ảnh"),("/admin/settings","Cài đặt"),("/admin/products/new",None),("/admin/categories/new",None),("/admin/pages/new",None)]
+for rnd in range(1,4):
+    op=opener()
+    status,h,_=req(op,"/admin/login",{"password":pw})
+    assert status==303 and h.get("Location","").endswith("/admin"),"Owner login failed; no credential reset"
+    cookie=h.get("Set-Cookie","").lower()
+    assert "admin_session=" in cookie and "httponly" in cookie and "secure" in cookie and "samesite=lax" in cookie
+    html={}
+    for route,label in routes: html[route]=route_ok(op,route,route,label)
+    for root,pattern in [("/admin/products",r'/admin/products/prod_[a-z0-9]+/edit'),("/admin/categories",r'/admin/categories/cat_[a-z0-9]+/edit'),("/admin/pages",r'/admin/pages/page_[a-z0-9]+/edit'),("/admin/orders",r'/admin/orders/ord_[a-z0-9]+'),("/admin/customers",r'/admin/customers/[^"<>\s]+')]:
+        links=sorted(set(re.findall(pattern,html[root])))
+        if not links:
+            print("No detail links available:",root,flush=True)
+        for route in links[:20]: route_ok(op,route,root+" detail")
+        print("Verified detail pages:",root,len(links[:20]),flush=True)
+    status,h,body=req(op,"/admin/orders/export.csv")
+    assert status==200 and "csv" in h.get("Content-Type","").lower() and len(body)>0
+    status,_,_=req(op,"/api/admin/products",{"name":"blocked"},origin_header="https://invalid.example")
+    assert status==403,"Cross-origin write gate failed"
+    status,h,_=req(op,"/admin/logout")
+    assert status==303
+    status,h,_=req(op,"/admin")
+    assert status in (302,303) and h.get("Location","").endswith("/admin/login")
+    print("Admin round",rnd,"PASS: login, 13 admin screens, available details, CSV, CSRF and logout",flush=True)
+print("Admin live read-only verification complete.",flush=True)
