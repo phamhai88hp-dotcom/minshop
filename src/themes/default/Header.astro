@@ -45,10 +45,13 @@ const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/
   <div class="mx-auto max-w-6xl px-4 sm:px-6">
     <div class="grid items-center gap-5 py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:py-7">
       <a href="/" aria-label={model.storeName} class="min-w-0 text-center lg:text-left">
-        {model.logo ? (
+        {ceramicsBrand ? (
+          <span class="ceramics-wordmark" data-brand-wordmark>
+            <span data-store-brand class="ceramics-name">Nguyệt Thư</span>
+            <span data-brand-subtitle class="ceramics-subtitle">Gốm &amp; Decor</span>
+          </span>
+        ) : model.logo ? (
           <img src={model.logo.src} alt={model.logo.alt} class="mx-auto h-auto max-h-24 max-w-full object-contain lg:mx-0" />
-        ) : ceramicsBrand ? (
-          <img data-store-brand data-brand-wordmark src="/brand/nguyet-thu-wordmark-v1.svg" alt={model.storeName} width="840" height="226" fetchpriority="high" decoding="async" class="mx-auto block h-auto w-[320px] max-w-full sm:w-[480px] lg:mx-0" />
         ) : (
           <span data-store-brand class="font-serif text-[2.5rem] leading-tight tracking-tight [text-wrap:balance] sm:text-[3.25rem]">{model.storeName}</span>
         )}
@@ -82,3 +85,48 @@ const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/
     )}
   </div>
 </header>
+
+<style>
+  .ceramics-wordmark {
+    display: inline-grid;
+    max-width: 100%;
+    justify-items: center;
+    gap: 0.42rem;
+    padding-block: 0.15rem 0.3rem;
+    color: #39261d;
+  }
+  .ceramics-name {
+    font-family: var(--font-serif), Georgia, serif;
+    font-size: 2.625rem;
+    font-weight: 400;
+    line-height: 1.18;
+    letter-spacing: -0.045em;
+    font-kerning: normal;
+    white-space: nowrap;
+  }
+  .ceramics-subtitle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+    width: 96%;
+    font-family: var(--font-sans), sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.5;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    white-space: nowrap;
+    color: #735344;
+  }
+  .ceramics-subtitle::before,
+  .ceramics-subtitle::after {
+    content: '';
+    height: 1px;
+    background: #b9a18d;
+  }
+  @media (min-width: 640px) {
+    .ceramics-name { font-size: 3.5rem; }
+    .ceramics-subtitle { font-size: 0.8125rem; letter-spacing: 0.26em; }
+  }
+</style>

@@ -1,5 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+await mkdir('visual-review',{recursive:true});
 const browser=await chromium.launch({headless:true});
 try {
   const origin=process.env.TEST_ORIGIN || 'https://minshop.eng4kid.workers.dev';
@@ -8,17 +10,23 @@ try {
     await page.goto(origin+'/',{waitUntil:'networkidle'});
     const labels=['Bình gốm vuốt đắp nổi','Bình gốm vuốt vẽ tay','Bình gốm khuôn vẽ tay','Bình gốm mộc'];
     assert.deepEqual(await page.locator('[data-category-link]').allTextContents().then(x=>x.map(t=>t.trim())),labels);
-    await page.locator('[data-brand-wordmark]').evaluate(img=>img.decode());
+    await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.locator('[data-store-brand]').innerText(),'Nguyệt Thư');
+    assert.equal(await page.locator('[data-brand-subtitle]').textContent(),'Gốm & Decor');
+    assert.equal(await page.locator('[data-brand-wordmark] img, [data-brand-wordmark] svg').count(),0);
     const layout=await page.evaluate(()=>{
       const brand=document.querySelector('[data-store-brand]');
       const h=document.querySelector('main h1');
       const links=[...document.querySelectorAll('[data-category-link]')];
-      return {brand:brand.hasAttribute('data-brand-wordmark')?brand.getBoundingClientRect().width*113/840:parseFloat(getComputedStyle(brand).fontSize),heading:parseFloat(getComputedStyle(h).fontSize),
+      return {brand:parseFloat(getComputedStyle(brand).fontSize), brandFits:brand.scrollWidth<=brand.clientWidth+1, brandInside:brand.getBoundingClientRect().left>=0&&brand.getBoundingClientRect().right<=innerWidth+1, brandNoWrap:getComputedStyle(brand).whiteSpace==='nowrap',heading:parseFloat(getComputedStyle(h).fontSize),
         overflow:document.documentElement.scrollWidth>innerWidth+1,
         links:links.map(a=>({ellipsis:getComputedStyle(a).textOverflow,whiteSpace:getComputedStyle(a).whiteSpace,overflow:a.scrollWidth>a.clientWidth+1,visible:a.getBoundingClientRect().width>0}))};
     });
     assert.ok(layout.brand+0.5>=layout.heading,'Brand smaller than title');
     assert.ok(!layout.overflow,'Page horizontally overflows');
+    assert.ok(layout.brandFits&&layout.brandInside&&layout.brandNoWrap,'Brand text clipped or wraps');
+    await page.locator('[data-store-header]').screenshot({path:'visual-review/header-'+viewport.width+'.png'});
+    await page.screenshot({path:'visual-review/storefront-'+viewport.width+'.png'});
     for(const l of layout.links) assert.ok(l.ellipsis!=='ellipsis'&&l.whiteSpace!=='nowrap'&&!l.overflow&&l.visible,'Category clipped or hidden');
     console.log('Header PASS:',viewport.width,viewport.height,'brand',layout.brand,'heading',layout.heading);
     for(const slug of ['d01','d02','d03','h21','h18']){
