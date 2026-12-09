@@ -131,7 +131,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
         <p class="mt-3 text-xs text-gray-400">
           Currency stays a build-time setting (it's wired through every price) — set
           <code class="rounded bg-gray-100 px-1">currency</code> in
-          <code class="rounded bg-gray-100 px-1">src/config.ts</code>. Current:
+          <code class="rounded bg-gray-100 px-1">src/store.config.ts</code>. Current:
           {' '}{cfg.currency.toUpperCase()}.
         </p>
       </section>
@@ -178,7 +178,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
             class="mt-0.5 rounded border-gray-300 text-brand focus:ring-brand"
           />
           <span>
-            Load the <strong>demo catalog</strong> — 30 sample products across 6 categories,
+            Load the <strong>demo catalog</strong> — 6 sample ceramics across 3 categories with illustrations,
             to explore the storefront. Leave unchecked to start empty and add your own.
           </span>
         </label>

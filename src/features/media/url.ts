@@ -7,5 +7,7 @@
  * route; otherwise a root-relative `/images/...` path.
  */
 export function mediaUrl(imageKey: string, baseUrl = ''): string {
+  // Bundled, trusted demo illustrations require no R2 storage or remote URLs.
+  if (/^demo-ceramics\/[a-z0-9-]+\.svg$/.test(imageKey)) return `/${imageKey}`;
   return baseUrl ? `${baseUrl}/${imageKey}` : `/images/${imageKey}`;
 }
