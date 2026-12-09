@@ -72,7 +72,7 @@ CREATE TRIGGER IF NOT EXISTS nt_command_guard BEFORE INSERT ON nt_stock_commands
  SELECT RAISE(ABORT,'stock_changed') WHERE NOT EXISTS(SELECT 1 FROM nt_stock_units WHERE item_id=NEW.item_id AND available=NEW.before_qty);
  SELECT RAISE(ABORT,'inactive_item') WHERE NEW.operation='external' AND NOT EXISTS(SELECT 1 FROM nt_stock_units WHERE item_id=NEW.item_id AND active=1);
  SELECT RAISE(ABORT,'missing_external') WHERE NEW.operation='cancel' AND NOT EXISTS(SELECT 1 FROM nt_stock_commands WHERE operation='external' AND channel=NEW.channel AND reference=NEW.reference AND item_id=NEW.item_id AND qty=NEW.qty);
- SELECT RAISE(ABORT,'invalid_delta') WHERE NEW.after_qty<>CASE NEW.operation WHEN 'count' THEN NEW.qty WHEN 'receive' THEN NEW.before_qty+NEW.qty WHEN 'return' THEN NEW.before_qty+NEW.qty WHEN 'cancel' THEN NEW.before_qty+NEW.qty ELSE NEW.before_qty-NEW.qty END;
+ SELECT RAISE(ABORT,'invalid_delta') WHERE (NEW.operation='count' AND NEW.after_qty<>NEW.qty) OR (NEW.operation IN ('receive','return','cancel') AND NEW.after_qty<>NEW.before_qty+NEW.qty) OR (NEW.operation IN ('issue','damage','external') AND NEW.after_qty<>NEW.before_qty-NEW.qty);
 END;
 CREATE TRIGGER IF NOT EXISTS nt_command_apply AFTER INSERT ON nt_stock_commands BEGIN
  UPDATE products SET stock=NEW.after_qty WHERE public_id=NEW.item_id;

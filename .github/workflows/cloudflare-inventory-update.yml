@@ -1,4 +1,4 @@
-name: Deploy verified SKU and inventory foundation
+name: Deploy SKU and inventory with remote-safe migration
 on:
   push:
     branches: [demo-vnd-ceramics]
