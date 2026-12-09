@@ -2,7 +2,7 @@
 // Local SQLite only, with representative schema for the catalog seed. Does not
 // claim to replace the full Wrangler/D1 integration and browser test suite.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { currencyDecimals, toMinorUnits, toMajorUnits, formatMoney } from '../src/money.ts';
 import { mediaUrl } from '../src/features/media/url.ts';
@@ -22,12 +22,12 @@ db.exec(`
 const statements = readFileSync(new URL('../seed-demo.sql', import.meta.url), 'utf8')
   .split('\n').filter(line => !line.trim().startsWith('--')).join('\n')
   .split(';').map(s => s.trim()).filter(Boolean);
-assert.equal(statements.length, 21);
+assert.equal(statements.length, 27);
 for (let run = 1; run <= 3; run++) {
   db.exec('BEGIN');
   for (const s of statements) db.prepare(s).run();
   db.exec('COMMIT');
-  for (const [table, count] of Object.entries({ products: 6, categories: 3, product_categories: 6, product_images: 6 })) {
+  for (const [table, count] of Object.entries({ products: 5, categories: 2, product_categories: 5, product_images: 15 })) {
     assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get().n, count);
   }
   console.log('Seed run', run, 'PASS');
@@ -36,18 +36,21 @@ const rows = db.prepare('SELECT * FROM products').all();
 for (const row of rows) {
   assert.equal(row.currency, 'vnd');
   assert.ok(row.stock > 0 && row.weight_grams > 0);
-  for (const label of ['Thông số mẫu:', 'Ứng dụng:', 'Bảo quản:', 'Lưu ý:', 'Nguồn ảnh CC0']) {
+  for (const label of ['Mã sản phẩm:', 'Kích thước:', 'Ứng dụng:', 'Bảo quản:', 'Lưu ý demo:', 'Nguồn ảnh:']) {
     assert.ok(row.description.includes(label));
   }
-  const url = new URL(mediaUrl(row.image_key));
-  assert.equal(url.protocol, 'https:');
-  assert.equal(url.hostname, 'commons.wikimedia.org');
-  assert.equal(url.searchParams.get('width'), '640');
+  assert.equal(mediaUrl(row.image_key), '/' + row.image_key);
+  const photos = db.prepare('SELECT image_key,position FROM product_images WHERE product_id=? ORDER BY position').all(row.id);
+  assert.equal(photos.length, 3);
+  for (const photo of photos) {
+    assert.equal(mediaUrl(photo.image_key), '/' + photo.image_key);
+    assert.ok(existsSync(new URL('../public/' + photo.image_key, import.meta.url)), 'Missing asset: ' + photo.image_key);
+  }
   assert.equal(toMinorUnits(row.price_cents, 'vnd'), row.price_cents);
   assert.equal(toMajorUnits(row.price_cents, 'vnd'), row.price_cents);
 }
-assert.equal(rows.reduce((n, p) => n + p.stock, 0), 49);
-assert.equal(rows.reduce((n, p) => n + p.stock * p.price_cents, 0), 8350000);
+assert.equal(rows.reduce((n, p) => n + p.stock, 0), 26);
+assert.equal(rows.reduce((n, p) => n + p.stock * p.price_cents, 0), 7774000);
 assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
 assert.equal(currencyDecimals('vnd'), 0);
 assert.equal(formatMoney(250000, 'vnd').replace(/\s/g, ' '), '250.000 ₫');

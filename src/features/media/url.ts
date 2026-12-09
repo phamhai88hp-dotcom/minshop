@@ -17,6 +17,8 @@ const DEMO_PHOTOS: Readonly<Record<string, string>> = {
 };
 
 export function mediaUrl(imageKey: string, baseUrl = ''): string {
+  // Owner-provided and AI demo assets bundled in public/; never route through R2.
+  if (/^demo-nguyet-thu\/(?:d01|d02|d03|h21|h18)-[1-3]\.webp$/.test(imageKey)) return `/${imageKey}`;
   if (Object.prototype.hasOwnProperty.call(DEMO_PHOTOS, imageKey)) return DEMO_PHOTOS[imageKey];
   return baseUrl ? `${baseUrl}/${imageKey}` : `/images/${imageKey}`;
 }

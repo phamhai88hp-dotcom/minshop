@@ -63,8 +63,8 @@
     { "binding": "FILES", "bucket_name": "__FILES_BUCKET__" }
   ],
   "vars": {
-    "STORE_NAME": "My Shop",
-    "TIME_ZONE": "UTC"
+    "STORE_NAME": "Nguyệt Thư - Gốm & Decor",
+    "TIME_ZONE": "Asia/Ho_Chi_Minh"
     // Serve product images from an R2 custom domain (bypasses the Worker /images
     // route and unlocks on-demand delivery in Admin); connect a public custom
     // domain to the bucket first. See README.
