@@ -99,7 +99,8 @@ const inputClass =
     </div>
     <div>
       <label class="block text-sm font-medium" for="stock">Tồn kho</label>
-      <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} class={inputClass} />
+      <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} readonly={Boolean(product)} class={inputClass} />
+      {product && <a href="/admin/inventory" class="mt-1 block text-xs underline">Thay đổi tồn khả dụng tại Quản lý kho</a>}
     </div>
   </div>
 

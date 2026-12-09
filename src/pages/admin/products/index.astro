@@ -150,6 +150,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 >
                   View ↗
                 </a>
+                <a href={`/admin/product-profiles?product=${p.public_id}`} class="text-accent hover:underline">Hồ sơ SKU</a>
                 <a href={`/admin/products/${p.public_id}/edit`} class="text-accent hover:underline">
                   Sửa
                 </a>

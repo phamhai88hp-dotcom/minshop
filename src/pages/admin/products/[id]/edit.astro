@@ -382,6 +382,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 min="0"
                 step="1"
                 value={v ? v.stock : 0}
+                readonly={Boolean(v)}
                 class="w-20 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>

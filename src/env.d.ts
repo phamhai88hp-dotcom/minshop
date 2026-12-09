@@ -77,6 +77,7 @@ declare namespace Cloudflare {
     CANONICAL_ORIGIN?: string;
     // Set only for deployments with Wrangler cache.enabled=false.
     WORKERS_CACHE_DISABLED?: string;
+    NT_INVENTORY_ENABLED?: string;
     // Admin auth (src/middleware.ts): the password is set in the first-run setup
     // wizard and stored as a PBKDF2 hash in D1 — there is no ADMIN_PASSWORD env var.
     // Until one is set the wizard is reachable to create it (bootstrap); Cloudflare
