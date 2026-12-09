@@ -22,6 +22,16 @@ def q(sql,params=[]): return api(path,{"sql":sql,"params":params})[0]["results"]
 def batch(items): assert all(x.get("success",True) for x in api(path,{"batch":[{"sql":s,"params":p} for s,p in items]}))
 def pid(prefix): return prefix+"_"+''.join(secrets.choice("0123456789abcdefghjkmnpqrstvwxyz") for _ in range(10))
 assert q("SELECT COUNT(*) AS n FROM settings WHERE key='demo_bootstrap_guard' AND value='nguyet-thu-v1'")[0]["n"]==1
+def render_config():
+    # Preserve deployed resource names, and existing Worker secrets during deploy.
+    cfg=pathlib.Path("wrangler.template.jsonc").read_text()
+    for k,v in {"__NAME__":"minshop","__DB_NAME__":"minshop-db","__DB_ID__":dbid,"__BUCKET__":"minshop-images","__FILES_BUCKET__":"minshop-files"}.items(): cfg=cfg.replace(k,v)
+    cfg=cfg.replace('"name": "minshop",','"name": "minshop",\n  "keep_vars": true,')
+    pathlib.Path("wrangler.jsonc").write_text(cfg)
+    print("Existing deployment configuration rendered; no new resources.",flush=True)
+if os.environ.get("MINSHOP_CONFIG_ONLY")=="1":
+    render_config()
+    raise SystemExit(0)
 cats=[("hoa-noi","Bình gốm vuốt đắp nổi"),("vuot-ve-tay","Bình gốm vuốt vẽ tay"),("khuon-ve-tay","Bình gốm khuôn vẽ tay"),("men-dom","Bình gốm mộc")]
 rows=[]
 for slug,name in cats:
@@ -40,9 +50,5 @@ for slug,name in cats:
     result=q("SELECT COUNT(*) AS n FROM menu_items m JOIN categories c ON c.id=m.target_id WHERE m.location='header' AND m.target_type='category' AND c.slug=? AND c.name=? AND m.label=?",[slug,name,name])
     assert result[0]["n"]==1
     print("Category and navigation verified:",name,flush=True)
-# Preserve deployed resource names, and existing Worker secrets during deploy.
-cfg=pathlib.Path("wrangler.template.jsonc").read_text()
-for k,v in {"__NAME__":"minshop","__DB_NAME__":"minshop-db","__DB_ID__":dbid,"__BUCKET__":"minshop-images","__FILES_BUCKET__":"minshop-files"}.items(): cfg=cfg.replace(k,v)
-cfg=cfg.replace('"name": "minshop",','"name": "minshop",\n  "keep_vars": true,')
-pathlib.Path("wrangler.jsonc").write_text(cfg)
-print("Existing deployment configuration rendered; no new resources.",flush=True)
+
+render_config()
