@@ -1,0 +1,18 @@
+name: Verify live Minshop demo
+on:
+  push:
+    branches: [demo-vnd-ceramics]
+    paths: ['.github/workflows/cloudflare-live-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && github.ref == 'refs/heads/demo-vnd-ceramics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-live-demo.py
