@@ -100,6 +100,41 @@ for rnd in range(1,4):
                 assert status==303 and h.get("Location","").endswith("/admin/categories"),f"Temporary category removal HTTP {status}"
             assert not q("SELECT public_id FROM categories WHERE slug=?",[slug])
             print("Temporary category cleanup verified",rnd,flush=True)
+    if os.environ.get("CHECK_ARTICLE_WRITES") == "1":
+        slug="bai-viet-qa-"+secrets.token_hex(8)
+        title="Bài viết kiểm thử tạm thời "+slug
+        assert not q("SELECT public_id FROM pages WHERE slug=?",[slug])
+        try:
+            status,h,_=req(op,"/api/admin/pages",{"title":title,"slug":slug.removeprefix("bai-viet-"),"content_type":"article"})
+            assert status==303, f"Create article HTTP {status}"
+            rows=q("SELECT public_id,published FROM pages WHERE slug=?",[slug])
+            assert len(rows)==1 and rows[0]["published"]==0
+            aid=rows[0]["public_id"]
+            route_ok(op,"/admin/pages/"+aid+"/edit","Article editor")
+            route_ok(op,"/admin/pages?type=article","Article admin filter",title)
+            assert req(anon,"/pages/"+slug)[0]==404
+            assert slug not in route_ok(anon,"/bai-viet","Public journal before publish")
+            fields={"title":title,"slug":slug,"body_markdown":"**Nội dung kiểm thử tạm thời**","layout":"editorial"}
+            status,h,_=req(op,"/api/admin/pages/"+aid,fields)
+            assert status==303 and "saved=1" in h.get("Location","")
+            assert req(anon,"/pages/"+slug)[0]==404
+            status,_,body=req(op,"/api/admin/pages/preview",{"body_markdown":fields["body_markdown"],"layout":"editorial"})
+            assert status==200 and "<strong>Nội dung kiểm thử tạm thời</strong>" in body.decode()
+            status,h,_=req(op,"/api/admin/pages/"+aid,{**fields,"published":"1"})
+            assert status==303 and "saved=1" in h.get("Location","")
+            route_ok(anon,"/pages/"+slug,"Published QA article",title)
+            assert slug in route_ok(anon,"/bai-viet","Journal after publish")
+            status,h,_=req(op,"/api/admin/pages/"+aid,fields)
+            assert status==303 and "saved=1" in h.get("Location","")
+            assert req(anon,"/pages/"+slug)[0]==404
+            assert slug not in route_ok(anon,"/bai-viet","Journal after unpublish")
+            print("Article lifecycle round",rnd,"PASS: create, edit, preview, publish, index, unpublish",flush=True)
+        finally:
+            for row in q("SELECT public_id FROM pages WHERE slug=?",[slug]):
+                status,h,_=req(op,"/api/admin/pages/"+row["public_id"],{"_action":"delete"})
+                assert status==303, f"Temporary article removal HTTP {status}"
+            assert not q("SELECT public_id FROM pages WHERE slug=?",[slug])
+            print("Temporary article cleanup verified",rnd,flush=True)
     status,h,_=req(op,"/admin/logout")
     assert status==303
     status,h,_=req(op,"/admin")
