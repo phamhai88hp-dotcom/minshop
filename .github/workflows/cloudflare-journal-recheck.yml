@@ -1,0 +1,38 @@
+name: Recheck deployed ceramics editorial
+on:
+  push:
+    branches: [demo-vnd-ceramics]
+    paths: ['.github/workflows/cloudflare-journal-recheck.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: minshop-cloudflare-maintenance
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && github.ref == 'refs/heads/demo-vnd-ceramics'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-live-editorial.py
+      - name: Browser QA on the existing deployment
+        run: |
+          mkdir -p "$RUNNER_TEMP/minshop-browser"
+          cp scripts/check-live-gallery.mjs "$RUNNER_TEMP/minshop-browser/"
+          cd "$RUNNER_TEMP/minshop-browser"
+          npm init -y >/dev/null
+          npm install --save-exact playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node check-live-gallery.mjs
+      - name: Preserve public visual checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-visual-review
+          path: ${{ runner.temp }}/minshop-browser/visual-review/*.png
+          if-no-files-found: ignore
+          retention-days: 7
