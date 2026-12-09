@@ -1,7 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { getConfig } from '../../config';
+import { getConfig, toMinorUnits } from '../../config';
 import { zonesRequireWeight, type ShippingConfig } from '../../features/shipping/calculator';
 import { countProductsMissingWeight, sampleProductsMissingWeight } from '../../features/shipping/sellability';
 import { formatWeightValue, type WeightUnit } from '../../features/shipping/weight';
@@ -200,7 +200,7 @@ function parseModelForPreview(m: ShippingFormModel): ShippingValidationError[] {
     zones: m.zones.map((z) => ({
       name: z.name,
       countries: z.countries,
-      freeOverCents: z.freeOverValue === '' ? null : Math.round(Number(z.freeOverValue) * 100),
+      freeOverCents: z.freeOverValue === '' ? null : toMinorUnits(Number(z.freeOverValue), currency),
       rates: z.rates.map((r) => ({
         label: r.label,
         pricing:
@@ -209,10 +209,10 @@ function parseModelForPreview(m: ShippingFormModel): ShippingValidationError[] {
                 type: 'weight' as const,
                 bands: r.bands.map((b) => ({
                   upToGrams: b.noMax ? null : Number(b.upToValue),
-                  amountCents: Math.round(Number(b.amountValue) * 100),
+                  amountCents: toMinorUnits(Number(b.amountValue), currency),
                 })),
               }
-            : { type: 'flat' as const, amountCents: Math.round(Number(r.amountValue) * 100) },
+            : { type: 'flat' as const, amountCents: toMinorUnits(Number(r.amountValue), currency) },
       })),
     })),
   });

@@ -53,7 +53,7 @@ export function formatMoney(cents: number, currency: string): string {
   const code = currency.toUpperCase();
   let formatter = priceFormatters.get(code);
   if (!formatter) {
-    formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: code });
+    formatter = new Intl.NumberFormat(code === 'VND' ? 'vi-VN' : 'en-US', { style: 'currency', currency: code });
     priceFormatters.set(code, formatter);
   }
   return formatter.format(toMajorUnits(cents, currency));

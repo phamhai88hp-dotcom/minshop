@@ -15,4 +15,15 @@ import type { DeepPartial, SiteConfig } from './config';
  *
  * Operational switches and integrations belong in Admin → Settings.
  */
-export const storeOverrides: DeepPartial<SiteConfig> = {};
+export const storeOverrides: DeepPartial<SiteConfig> = {
+  currency: 'vnd',
+  timeZone: 'Asia/Ho_Chi_Minh',
+  shipping: {
+    enabled: true,
+    zones: [{ countries: ['VN'], rates: [
+      { label: 'Giao hàng tiêu chuẩn', amountCents: 35000 },
+      { label: 'Giao hàng nhanh', amountCents: 65000 },
+    ], freeOverCents: 1000000 }],
+  },
+  discounts: { enabled: false },
+};

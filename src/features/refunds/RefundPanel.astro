@@ -1,5 +1,5 @@
 ---
-import { formatPrice, formatDate } from '../../config';
+import { formatPrice, formatDate, toMajorUnits, currencyDecimals } from '../../config';
 import type { Order } from '../orders/db';
 import { listRefunds, reversedRefundIds, refundableCents } from './db';
 import { env } from 'cloudflare:workers';
@@ -53,7 +53,9 @@ const KIND_LABEL: Record<string, string> = {
   legacy: 'Recorded before refund history',
 };
 
-const dollars = (cents: number) => (cents / 100).toFixed(2);
+const decimals = currencyDecimals(order.currency);
+const amountStep = (10 ** -decimals).toFixed(decimals);
+const majorAmount = (minor: number) => toMajorUnits(minor, order.currency).toFixed(decimals);
 ---
 
 <section class="mb-8 rounded-lg border border-line">
@@ -230,10 +232,10 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
               <input
                 type="number"
                 name="amount"
-                step="0.01"
-                min="0.01"
-                max={dollars(remaining)}
-                value={dollars(remaining)}
+                step={amountStep}
+                min={amountStep}
+                max={majorAmount(remaining)}
+                value={majorAmount(remaining)}
                 required
                 aria-label="Refund amount"
                 class="w-28 rounded-md border border-line px-2 py-1.5 text-sm tabular-nums"
@@ -270,12 +272,12 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
               <input
                 type="number"
                 name="amount"
-                step="0.01"
+                step={amountStep}
                 min="0"
-                max={dollars(order.amount_total_cents)}
+                max={majorAmount(order.amount_total_cents)}
                 required
                 aria-label="Total refunded at the provider"
-                placeholder={dollars(order.amount_total_cents)}
+                placeholder={majorAmount(order.amount_total_cents)}
                 class="w-28 rounded-md border border-line px-2 py-1.5 text-sm tabular-nums"
               />
               <input

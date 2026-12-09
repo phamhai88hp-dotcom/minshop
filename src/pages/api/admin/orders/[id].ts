@@ -48,7 +48,7 @@ import { deliverOrderNotifications } from '../../../../features/email/outbox';
 import { getStoreSettings } from '../../../../features/settings/db';
 import { shouldSendCustomerOrderEmail } from '../../../../features/email/orderPolicy';
 import { getPaymentProvider, type PaymentMethod } from '../../../../features/payments';
-import { formatPrice } from '../../../../config';
+import { formatPrice, toMinorUnits } from '../../../../config';
 import { parseOrderOrLegacyPublicId, parsePublicId } from '../../../../features/ids/publicId';
 
 export const prerender = false;
@@ -77,9 +77,10 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     redirect(`/admin/orders/${publicId}?notice=${encodeURIComponent(msg)}`, 303);
   const cents = () => {
     const raw = String(form.get('amount') ?? '').trim();
-    // Merchants type dollars; everything downstream is cents.
-    const n = Math.round(Number(raw) * 100);
-    return Number.isFinite(n) ? n : NaN;
+    // Convert using the recorded order currency, including zero-decimal VND.
+    if (!raw || !Number.isFinite(Number(raw))) return NaN;
+    const n = toMinorUnits(Number(raw), existing.currency);
+    return Number.isSafeInteger(n) ? n : NaN;
   };
   const admin = String(form.get('_admin') ?? '') || null;
   const note = String(form.get('note') ?? '').trim() || null;
