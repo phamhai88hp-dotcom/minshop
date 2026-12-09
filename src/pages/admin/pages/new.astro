@@ -4,9 +4,9 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
 const error = Astro.url.searchParams.get('error');
 ---
 
-<AdminLayout title="New page" active="pages">
-  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; Back to pages</a>
-  <h1 class="mt-4 mb-6 font-serif text-3xl tracking-tight">New page</h1>
+<AdminLayout title="Thêm trang" active="pages">
+  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; Quay lại danh sách trang</a>
+  <h1 class="mt-4 mb-6 font-serif text-3xl tracking-tight">Thêm trang</h1>
 
   {
     error && (
@@ -20,7 +20,7 @@ const error = Astro.url.searchParams.get('error');
       editor. Media can only be attached to a page that already has an id. */}
   <form method="POST" action="/api/admin/pages" class="max-w-xl">
     <label class="block text-xs uppercase tracking-widest text-gray-400">
-      Title
+      Tiêu đề
       <input
         type="text"
         name="title"
@@ -32,7 +32,7 @@ const error = Astro.url.searchParams.get('error');
     </label>
 
     <label class="mt-4 block text-xs uppercase tracking-widest text-gray-400">
-      URL slug <span class="normal-case tracking-normal text-gray-400">(optional)</span>
+      Đường dẫn URL <span class="normal-case tracking-normal text-gray-400">(không bắt buộc)</span>
       <input
         type="text"
         name="slug"
@@ -48,7 +48,7 @@ const error = Astro.url.searchParams.get('error');
       type="submit"
       class="mt-6 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      Create draft
+      Tạo bản nháp
     </button>
   </form>
 </AdminLayout>
