@@ -37,12 +37,12 @@ const thumbCell = (
 /** Shipping / discount / tax / total, in the order they appear on a receipt. */
 function totalRows(order: Order, money: (cents: number) => string): TotalRow[] {
   return [
-    ...(order.shipping_cents > 0 ? [{ label: 'Shipping', amount: money(order.shipping_cents) }] : []),
+    ...(order.shipping_cents > 0 ? [{ label: 'Vận chuyển', amount: money(order.shipping_cents) }] : []),
     ...(order.discount_cents > 0
-      ? [{ label: 'Discount', amount: `&minus;${money(order.discount_cents)}` }]
+      ? [{ label: 'Giảm giá', amount: `&minus;${money(order.discount_cents)}` }]
       : []),
-    ...(order.tax_cents > 0 ? [{ label: 'Tax', amount: money(order.tax_cents) }] : []),
-    { label: 'Total', amount: money(order.amount_total_cents), strong: true },
+    ...(order.tax_cents > 0 ? [{ label: 'Thuế', amount: money(order.tax_cents) }] : []),
+    { label: 'Tổng cộng', amount: money(order.amount_total_cents), strong: true },
   ];
 }
 
@@ -85,23 +85,23 @@ export function orderConfirmationEmail(
   );
 
   const text = [
-    `Thanks for your order!`,
+    `Cảm ơn bạn đã đặt hàng!`,
     ``,
-    `Order #${num}, ${storeName}`,
+    `Đơn hàng #${num}, ${storeName}`,
     ``,
     ...rows,
-    ...(order.shipping_cents > 0 ? [`Shipping: ${money(order.shipping_cents)}`] : []),
-    ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
-    ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
-    `Total: ${money(order.amount_total_cents)}`,
-    ...(hasDigital && orderUrl ? [``, `Your download is ready.`] : []),
-    ...(orderUrl ? [``, `View your order: ${orderUrl}`] : []),
+    ...(order.shipping_cents > 0 ? [`Vận chuyển: ${money(order.shipping_cents)}`] : []),
+    ...(order.discount_cents > 0 ? [`Giảm giá: -${money(order.discount_cents)}`] : []),
+    ...(order.tax_cents > 0 ? [`Thuế: ${money(order.tax_cents)}`] : []),
+    `Tổng cộng: ${money(order.amount_total_cents)}`,
+    ...(hasDigital && orderUrl ? [``, `Tệp tải xuống của bạn đã sẵn sàng.`] : []),
+    ...(orderUrl ? [``, `Xem đơn hàng: ${orderUrl}`] : []),
   ].join('\n');
 
   const html = emailShell({
     storeName,
-    heading: 'Thanks for your order',
-    subheading: `Order #${num} is confirmed. We'll email you again when it ships.`,
+    heading: 'Cảm ơn bạn đã đặt hàng',
+    subheading: `Đơn hàng #${num} đã được xác nhận. Chúng tôi sẽ gửi email khi đơn được giao cho đơn vị vận chuyển.`,
     body:
       emailItemsTable(
         items.map((it) => ({
@@ -113,15 +113,15 @@ export function orderConfirmationEmail(
         totalRows(order, money),
       ) +
       (hasDigital && orderUrl
-        ? `<p style="margin:20px 0 0;font-size:14px;">Your download is ready.</p>`
+        ? `<p style="margin:20px 0 0;font-size:14px;">Tệp tải xuống của bạn đã sẵn sàng.</p>`
         : '') +
-      (orderUrl ? emailButton(orderUrl, 'View your order') : ''),
-    footer: `Questions about this order? Just reply to this email.`,
+      (orderUrl ? emailButton(orderUrl, 'Xem đơn hàng') : ''),
+    footer: `Nếu có câu hỏi về đơn hàng, hãy trả lời email này.`,
   });
 
   return {
     to: order.email!,
-    subject: `Your ${storeName} order #${num}`,
+    subject: `Đơn hàng #${num} tại ${storeName}`,
     html,
     text,
   };
@@ -153,31 +153,31 @@ export function orderNotificationEmail(
   );
 
   const text = [
-    `New order #${order.id}`,
-    `Public ID: ${publicId}`,
+    `Đơn hàng mới #${order.id}`,
+    `Mã công khai: ${publicId}`,
     ``,
-    `Customer: ${order.email ?? '-'}`,
+    `Khách hàng: ${order.email ?? '-'}`,
     ``,
-    `Ship to:`,
+    `Giao đến:`,
     shipText,
     ``,
     ...rows,
-    ...(order.shipping_cents > 0 ? [`Shipping: ${money(order.shipping_cents)}`] : []),
-    ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
-    ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
-    `Total: ${money(order.amount_total_cents)}`,
+    ...(order.shipping_cents > 0 ? [`Vận chuyển: ${money(order.shipping_cents)}`] : []),
+    ...(order.discount_cents > 0 ? [`Giảm giá: -${money(order.discount_cents)}`] : []),
+    ...(order.tax_cents > 0 ? [`Thuế: ${money(order.tax_cents)}`] : []),
+    `Tổng cộng: ${money(order.amount_total_cents)}`,
     ``,
-    `View in admin: ${adminUrl}`,
+    `Xem trong trang quản trị: ${adminUrl}`,
   ].join('\n');
 
   const html = emailShell({
     storeName,
-    heading: `New order #${order.id}`,
+    heading: `Đơn hàng mới #${order.id}`,
     subheading: `${money(order.amount_total_cents)} from ${escapeHtml(order.email ?? 'an unknown address')}`,
     body:
-      emailLabel('Order identifiers') +
+      emailLabel('Mã định danh đơn hàng') +
       `<p style="margin:0;font-size:14px;line-height:1.6;">Order #${order.id}<br><span style="font-family:monospace;">${escapeHtml(publicId)}</span></p>` +
-      emailLabel('Ship to') +
+      emailLabel('Giao đến') +
       `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(shipText).replace(/\n/g, '<br>')}</p>` +
       emailItemsTable(
         items.map((it) => ({
@@ -188,12 +188,12 @@ export function orderNotificationEmail(
         })),
         totalRows(order, money),
       ) +
-      emailButton(adminUrl, 'View in admin'),
+      emailButton(adminUrl, 'Xem trong trang quản trị'),
   });
 
   return {
     to,
-    subject: `New ${storeName} order #${order.id}${subjectPublicId}`,
+    subject: `Đơn hàng mới #${order.id} tại ${storeName}${subjectPublicId}`,
     html,
     text,
   };
@@ -212,20 +212,20 @@ export function orderShippedEmail(
   const orderUrl = guestOrderUrl ?? null;
 
   const text = [
-    `Your order #${num} has shipped!`,
+    `Đơn hàng #${num} đã được gửi đi!`,
     ...(order.tracking_number
       ? [
           ``,
-          `Carrier: ${carrierName(order.tracking_carrier)}`,
-          `Tracking: ${order.tracking_number}`,
-          ...(url ? [`Track it: ${url}`] : []),
+          `Đơn vị vận chuyển: ${carrierName(order.tracking_carrier)}`,
+          `Mã vận đơn: ${order.tracking_number}`,
+          ...(url ? [`Theo dõi: ${url}`] : []),
         ]
       : []),
-    ...(orderUrl ? [``, `View your order: ${orderUrl}`] : []),
+    ...(orderUrl ? [``, `Xem đơn hàng: ${orderUrl}`] : []),
   ].join('\n');
 
   const trackingHtml = order.tracking_number
-    ? emailLabel('Tracking') +
+    ? emailLabel('Mã vận đơn') +
       `<p style="margin:0;font-size:14px;line-height:1.6;">
         ${escapeHtml(carrierName(order.tracking_carrier))}<br>
         ${
@@ -238,21 +238,21 @@ export function orderShippedEmail(
 
   const html = emailShell({
     storeName,
-    heading: 'Your order is on its way',
-    subheading: `Order #${num} shipped.`,
+    heading: 'Đơn hàng đang được vận chuyển',
+    subheading: `Đơn hàng #${num} đã được gửi đi.`,
     body:
       trackingHtml +
       (url
-        ? emailButton(url, 'Track your package')
+        ? emailButton(url, 'Theo dõi kiện hàng')
         : orderUrl
-          ? emailButton(orderUrl, 'View your order')
+          ? emailButton(orderUrl, 'Xem đơn hàng')
           : ''),
-    footer: orderUrl && url ? `Order details: <a href="${orderUrl}" style="color:${PALETTE.muted};">${orderUrl}</a>` : undefined,
+    footer: orderUrl && url ? `Chi tiết đơn hàng: <a href="${orderUrl}" style="color:${PALETTE.muted};">${orderUrl}</a>` : undefined,
   });
 
   return {
     to: order.email!,
-    subject: `Your ${storeName} order #${num} has shipped`,
+    subject: `Đơn hàng #${num} tại ${storeName} đã được gửi đi`,
     html,
     text,
   };
@@ -285,39 +285,39 @@ export function orderRefundedEmail(
   // "it depends on your bank" for cards. Saying nothing invites a support email.
   const timing =
     method === 'stripe' || method === null
-      ? 'Card refunds usually appear within 5-10 business days, depending on your bank.'
-      : 'The refund was sent back over the same payment method you used.';
+      ? 'Tiền hoàn qua thẻ thường được ghi nhận trong 5–10 ngày làm việc, tùy ngân hàng.'
+      : 'Tiền được hoàn qua phương thức thanh toán ban đầu.';
 
   // Prices in the ORDER's currency, not the store's current one — an order
   // placed before a currency change must still read back in what was charged.
   const money = (cents: number) => formatPrice(cents, order.currency);
 
   const priorLine =
-    refundedCents > refundCents ? `Total refunded so far: ${money(refundedCents)}` : null;
+    refundedCents > refundCents ? `Tổng tiền đã hoàn: ${money(refundedCents)}` : null;
 
   const text = [
-    full ? `Your order #${num} has been refunded.` : `A refund was issued for order #${num}.`,
+    full ? `Đơn hàng #${num} đã được hoàn tiền.` : `Đã thực hiện hoàn tiền cho đơn hàng #${num}.`,
     ``,
-    `Refunded: ${money(refundCents)}`,
+    `Đã hoàn: ${money(refundCents)}`,
     ...(priorLine ? [priorLine] : []),
-    ...(full ? [] : [`Still paid: ${money(remaining)}`]),
+    ...(full ? [] : [`Còn thanh toán: ${money(remaining)}`]),
     ``,
     timing,
-    ...(orderUrl ? [``, `View your order: ${orderUrl}`] : []),
+    ...(orderUrl ? [``, `Xem đơn hàng: ${orderUrl}`] : []),
   ].join('\n');
 
   const rows: TotalRow[] = [
-    { label: 'Refunded', amount: money(refundCents), strong: true },
-    ...(priorLine ? [{ label: 'Total refunded', amount: money(refundedCents) }] : []),
-    ...(full ? [] : [{ label: 'Still paid', amount: money(remaining) }]),
+    { label: 'Đã hoàn tiền', amount: money(refundCents), strong: true },
+    ...(priorLine ? [{ label: 'Tổng đã hoàn', amount: money(refundedCents) }] : []),
+    ...(full ? [] : [{ label: 'Còn thanh toán', amount: money(remaining) }]),
   ];
 
   const html = emailShell({
     storeName,
-    heading: full ? 'Your order has been refunded' : 'A refund is on its way',
-    subheading: `Order #${num}`,
+    heading: full ? 'Đơn hàng đã được hoàn tiền' : 'Khoản hoàn tiền đang được xử lý',
+    subheading: `Đơn hàng #${num}`,
     body:
-      emailLabel('Refund') +
+      emailLabel('Hoàn tiền') +
       `<table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">${rows
         .map(
           (r) =>
@@ -326,13 +326,13 @@ export function orderRefundedEmail(
         )
         .join('')}</table>` +
       `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:${PALETTE.muted};">${escapeHtml(timing)}</p>` +
-      (orderUrl ? emailButton(orderUrl, 'View your order') : ''),
+      (orderUrl ? emailButton(orderUrl, 'Xem đơn hàng') : ''),
   });
 
   return {
     to: order.email!,
     subject: full
-      ? `Your ${storeName} order #${num} has been refunded`
+      ? `Đơn hàng #${num} tại ${storeName} đã được hoàn tiền`
       : `A refund for your ${storeName} order #${num}`,
     html,
     text,

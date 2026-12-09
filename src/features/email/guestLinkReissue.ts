@@ -20,9 +20,9 @@ export function guestLinkReissueEmail(
   const num = orderReference(order.public_id, order.id, getConfig().orderNumber);
 
   const text = [
-    `Here is a fresh link to your ${storeName} order #${num}.`,
+    `Đây là liên kết mới đến đơn hàng #${num} tại ${storeName}.`,
     ``,
-    `Any links from earlier emails no longer work — use this one from now on:`,
+    `Các liên kết trong email trước không còn hiệu lực — hãy dùng liên kết mới:`,
     guestOrderUrl,
     ``,
     `If you didn't ask for a new link, you can ignore this email; the new link`,
@@ -31,18 +31,18 @@ export function guestLinkReissueEmail(
 
   const html = emailShell({
     storeName,
-    heading: 'Your new order link',
-    subheading: `A fresh link for order #${escapeHtml(num)}.`,
+    heading: 'Liên kết đơn hàng mới',
+    subheading: `Liên kết mới cho đơn hàng #${escapeHtml(num)}.`,
     body:
       `<p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:${PALETTE.muted};">` +
-      `Any links from earlier emails no longer work — use this one from now on.</p>` +
-      emailButton(guestOrderUrl, 'View your order'),
-    footer: `If you didn't ask for a new link, you can ignore this email.`,
+      `Các liên kết trong email trước không còn hiệu lực — hãy dùng liên kết mới.</p>` +
+      emailButton(guestOrderUrl, 'Xem đơn hàng'),
+    footer: `Nếu bạn không yêu cầu liên kết mới, hãy bỏ qua email này.`,
   });
 
   return {
     to: order.email!,
-    subject: `Your new ${storeName} order link (#${num})`,
+    subject: `Liên kết đơn hàng mới tại ${storeName} (#${num})`,
     html,
     text,
   };
