@@ -48,10 +48,7 @@ const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/
         {model.logo ? (
           <img src={model.logo.src} alt={model.logo.alt} class="mx-auto h-auto max-h-24 max-w-full object-contain lg:mx-0" />
         ) : ceramicsBrand ? (
-          <span class="flex flex-col items-center gap-1 lg:items-start">
-            <span data-store-brand class="font-serif text-[2.5rem] leading-none tracking-tight sm:text-[3.25rem]">Nguyệt Thư</span>
-            <span class="whitespace-nowrap text-sm font-medium uppercase tracking-[0.24em] text-muted">Gốm &amp; Decor</span>
-          </span>
+          <img data-store-brand data-brand-wordmark src="/brand/nguyet-thu-wordmark-v1.svg" alt={model.storeName} width="840" height="226" fetchpriority="high" decoding="async" class="mx-auto block h-auto w-[320px] max-w-full sm:w-[480px] lg:mx-0" />
         ) : (
           <span data-store-brand class="font-serif text-[2.5rem] leading-tight tracking-tight [text-wrap:balance] sm:text-[3.25rem]">{model.storeName}</span>
         )}

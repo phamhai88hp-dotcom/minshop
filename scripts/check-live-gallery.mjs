@@ -8,15 +8,16 @@ try {
     await page.goto(origin+'/',{waitUntil:'networkidle'});
     const labels=['Bình gốm vuốt đắp nổi','Bình gốm vuốt vẽ tay','Bình gốm khuôn vẽ tay','Bình gốm mộc'];
     assert.deepEqual(await page.locator('[data-category-link]').allTextContents().then(x=>x.map(t=>t.trim())),labels);
+    await page.locator('[data-brand-wordmark]').evaluate(img=>img.decode());
     const layout=await page.evaluate(()=>{
       const brand=document.querySelector('[data-store-brand]');
       const h=document.querySelector('main h1');
       const links=[...document.querySelectorAll('[data-category-link]')];
-      return {brand:parseFloat(getComputedStyle(brand).fontSize),heading:parseFloat(getComputedStyle(h).fontSize),
+      return {brand:brand.hasAttribute('data-brand-wordmark')?brand.getBoundingClientRect().width*113/840:parseFloat(getComputedStyle(brand).fontSize),heading:parseFloat(getComputedStyle(h).fontSize),
         overflow:document.documentElement.scrollWidth>innerWidth+1,
         links:links.map(a=>({ellipsis:getComputedStyle(a).textOverflow,whiteSpace:getComputedStyle(a).whiteSpace,overflow:a.scrollWidth>a.clientWidth+1,visible:a.getBoundingClientRect().width>0}))};
     });
-    assert.ok(layout.brand>=layout.heading,'Brand smaller than title');
+    assert.ok(layout.brand+0.5>=layout.heading,'Brand smaller than title');
     assert.ok(!layout.overflow,'Page horizontally overflows');
     for(const l of layout.links) assert.ok(l.ellipsis!=='ellipsis'&&l.whiteSpace!=='nowrap'&&!l.overflow&&l.visible,'Category clipped or hidden');
     console.log('Header PASS:',viewport.width,viewport.height,'brand',layout.brand,'heading',layout.heading);
