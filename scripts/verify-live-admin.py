@@ -135,6 +135,51 @@ for rnd in range(1,4):
                 assert status==303, f"Temporary article removal HTTP {status}"
             assert not q("SELECT public_id FROM pages WHERE slug=?",[slug])
             print("Temporary article cleanup verified",rnd,flush=True)
+    if os.environ.get("CHECK_INVENTORY_WRITES")=="1":
+        import uuid
+        slug="qa-inventory-"+secrets.token_hex(8)
+        label="QA temporary inventory "+slug
+        pid="prod_"+''.join(secrets.choice("0123456789abcdefghjkmnpqrstvwxyz") for _ in range(10))
+        assert not q("SELECT id FROM products WHERE slug=?",[slug])
+        try:
+            q("INSERT INTO products(public_id,slug,name,price_cents,currency,stock,active) VALUES(?,?,?,123000,'vnd',0,0)",[pid,slug,label])
+            assert req(anon,"/products/"+slug)[0]==404
+            route_ok(op,"/admin/product-profiles?product="+pid,"SKU profile",label)
+            route_ok(op,"/admin/inventory","Inventory",label)
+            def stock(): return q("SELECT stock FROM products WHERE public_id=?",[pid])[0]["stock"]
+            def cmd(operation,qty,expected,ok=True,**more):
+                fields={"command_id":str(uuid.uuid4()),"item":pid,"operation":operation,"qty":str(qty),"note":"QA temporary",**more}
+                status,h,_=req(op,"/api/admin/inventory",fields)
+                assert status==303 and ("saved=" if ok else "error=") in h.get("Location",""),"Inventory command did not return expected result"
+                assert stock()==expected
+                return fields
+            status,h,_=req(op,"/api/admin/product-profile",{"product_id":pid,"technique":"relief","height_mm":"250","mouth_mm":"80","body_mm":"160","cost_vnd":"100000","verified":"1","notes":"QA only"})
+            assert status==303 and "saved=" in h.get("Location","")
+            assert q("SELECT cost_vnd,verified FROM nt_profiles WHERE product_id=?",[pid])==[{"cost_vnd":100000,"verified":1}]
+            first=cmd("receive",7,7)
+            status,h,_=req(op,"/api/admin/inventory",first)
+            assert status==303 and "saved=" in h.get("Location","") and stock()==7
+            cmd("issue",2,5)
+            cmd("issue",6,5,False)
+            cmd("damage",1,4)
+            cmd("return",1,5)
+            cmd("external",1,5,False,channel="zalo",reference=slug)
+            cmd("count",3,3)
+            assert q("SELECT SUM(after_qty-before_qty) AS n FROM nt_stock_events WHERE item_id=?",[pid])[0]["n"]==3
+            assert q("SELECT COUNT(*) AS n FROM nt_stock_commands WHERE item_id=?",[pid])[0]["n"]==5
+            cmd("issue",3,0)
+            print("Inventory live round",rnd,"PASS: SKU profile, receive, replay, issue, insufficient stock, damage, return, inactive guard, count, reconciliation",flush=True)
+        finally:
+            # Cleanup only the disposable fixture, never any merchant SKU.
+            row=q("SELECT id FROM products WHERE public_id=? AND slug=? AND active=0",[pid,slug])
+            if row:
+                q("DELETE FROM products WHERE public_id=? AND slug=? AND active=0",[pid,slug])
+                q("DELETE FROM nt_profiles WHERE product_id=?",[pid])
+                q("DELETE FROM nt_stock_commands WHERE item_id=?",[pid])
+                q("DELETE FROM nt_stock_events WHERE item_id=?",[pid])
+                q("DELETE FROM nt_skus WHERE item_id=?",[pid])
+            assert not q("SELECT id FROM products WHERE public_id=?",[pid])
+            print("Temporary inventory fixture cleanup verified",rnd,flush=True)
     status,h,_=req(op,"/admin/logout")
     assert status==303
     status,h,_=req(op,"/admin")
