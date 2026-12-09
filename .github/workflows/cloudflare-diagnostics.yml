@@ -40,6 +40,30 @@ jobs:
                       body = json.load(res)
               except HTTPError as e:
                   print("Cloudflare API HTTP status:", e.code)
+                  try:
+                      errors = json.load(e).get("errors", [])
+                      for err in errors:
+                          msg = str(err.get("message", "")).lower()
+                          code = err.get("code")
+                          if isinstance(code, int):
+                              print("Cloudflare error code:", code)
+                          # Report only fixed classifications, never raw error text.
+                          for pattern, label in [
+                              ("no such table", "missing table"),
+                              ("no such column", "missing column"),
+                              ("permission", "permission issue"),
+                              ("read-only", "read-only restriction"),
+                              ("not authorized", "authorization issue"),
+                              ("authentication", "authentication issue"),
+                              ("no sql statements", "empty SQL"),
+                              ("syntax error", "SQL syntax issue"),
+                              ("database not found", "database missing"),
+                              ("internal", "internal Cloudflare error"),
+                          ]:
+                              if pattern in msg:
+                                  print("Error classification:", label)
+                  except Exception:
+                      pass
                   raise RuntimeError("Cloudflare API request failed") from None
               if not body.get("success"):
                   raise RuntimeError("Cloudflare API reported failure")
@@ -59,6 +83,9 @@ jobs:
               result = api("/d1/database/" + dbid + "/query", {"sql": sql})
               return result[0]["results"]
           checks = [
+              ("constant_probe", "SELECT 1 AS n"),
+              ("schema_table_count", "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table'"),
+              ("required_tables", "SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name IN ('products','product_images','categories','settings','orders','menu_items')"),
               ("products", "SELECT COUNT(*) AS n FROM products"),
               ("product_images", "SELECT COUNT(*) AS n FROM product_images"),
               ("categories", "SELECT COUNT(*) AS n FROM categories"),
@@ -82,6 +109,15 @@ jobs:
           except Exception:
               print("Worker deployment lookup failed")
               failed = True
+
+          try:
+              settings = api("/workers/scripts/minshop/settings")
+              bindings = settings.get("bindings", [])
+              db_bindings = [b for b in bindings if b.get("name") == "DB" and b.get("type") == "d1"]
+              print("Worker DB binding present:", bool(db_bindings))
+              print("Worker DB binding matches minshop-db:", any((b.get("id") or b.get("database_id")) == dbid for b in db_bindings))
+          except Exception:
+              print("Worker binding inspection unavailable")
 
           origin = "https://minshop.eng4kid.workers.dev"
           for path in ["/", "/api/products?limit=5", "/admin", "/admin/setup", "/products/d01", "/demo-nguyet-thu/d01-1.webp"]:
