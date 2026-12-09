@@ -10,13 +10,15 @@ export const prerender = false;
 // editor only opens once the row exists.
 export const POST: APIRoute = async ({ request, redirect }) => {
   const form = await request.formData();
+  const article = form.get('content_type') === 'article';
   const title = String(form.get('title') ?? '').trim();
   if (!title) {
     return redirect(`/admin/pages/new?error=${encodeURIComponent('Title is required.')}`, 303);
   }
 
   const slugBase = String(form.get('slug') ?? '').trim() || title;
-  const slug = await uniquePageSlug(env.DB, slugBase);
+  const articleBase = article && !slugBase.startsWith('bai-viet-') ? `bai-viet-${slugBase}` : slugBase;
+  const slug = await uniquePageSlug(env.DB, articleBase);
   // The editor URL uses the page_ public ID — one read-back after the insert.
   const id = await createDraft(env.DB, title, slug);
   const created = await getPage(env.DB, id);

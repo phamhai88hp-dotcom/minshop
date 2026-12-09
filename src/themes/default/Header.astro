@@ -22,6 +22,7 @@ const { model } = Astro.props;
 const ceramicsBrand = /^Nguyệt Thư\s*[-–—]\s*Gốm & Decor$/u.test(model.storeName);
 const categories = model.headerLinks.filter(link => link.href.startsWith('/categories/'));
 const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/categories/'));
+if (ceramicsBrand && !secondaryLinks.some(link=>link.href==='/bai-viet')) secondaryLinks.push({text:'Bài viết',href:'/bai-viet'});
 ---
 
 {/* Static announcement above the header. */}
@@ -56,7 +57,7 @@ const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/
           <span data-store-brand class="font-serif text-[2.5rem] leading-tight tracking-tight [text-wrap:balance] sm:text-[3.25rem]">{model.storeName}</span>
         )}
       </a>
-      <div data-header-utility class="flex min-w-0 items-center justify-center gap-2 text-xs text-muted sm:gap-5 sm:text-sm lg:justify-end">
+      <div data-header-utility class="flex min-w-0 items-center justify-center gap-2 text-xs text-muted sm:gap-4 sm:text-sm lg:justify-end">
         <StoreSearch
           action={model.search.action}
           query={model.search.query}
@@ -66,8 +67,8 @@ const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/
         {secondaryLinks.length > 0 && (
           <nav aria-label="Liên kết cửa hàng" class="shrink-0">
             <StoreNav links={secondaryLinks}
-              class={secondaryLinks.length <= 2 ? "flex items-center gap-2 whitespace-nowrap sm:gap-5 [&_a]:whitespace-nowrap" : "hidden items-center gap-5 xl:flex"}
-              disclosureClass={secondaryLinks.length <= 2 ? "hidden" : "relative xl:hidden"} />
+              class={secondaryLinks.length <= 3 ? "flex items-center gap-2 whitespace-nowrap sm:gap-4 [&_a]:whitespace-nowrap" : "hidden items-center gap-5 xl:flex"}
+              disclosureClass={secondaryLinks.length <= 3 ? "hidden" : "relative xl:hidden"} />
           </nav>
         )}
         {model.cart.enabled && <StoreCartControl href={model.cart.href} class="inline-flex shrink-0 items-center whitespace-nowrap hover:text-brand" />}

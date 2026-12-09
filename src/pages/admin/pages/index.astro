@@ -4,7 +4,9 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { listPages } from '../../../features/pages/db';
 import { menuReferencesFor } from '../../../features/navigation/admin';
 
-const pages = await listPages(env.DB);
+const articlesOnly = Astro.url.searchParams.get('type') === 'article';
+const allPages = await listPages(env.DB);
+const pages = articlesOnly ? allPages.filter(p => p.slug.startsWith('bai-viet-')) : allPages;
 // Deleting a page that a menu links to silently shrinks the storefront nav.
 // One bounded query for the whole list, so say so before it happens.
 const menuRefs = await menuReferencesFor(
@@ -12,30 +14,36 @@ const menuRefs = await menuReferencesFor(
   'page',
   pages.map((p) => p.id),
 );
-const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
+const dateFmt = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
 ---
 
 <AdminLayout title="Trang nội dung" active="pages">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Trang nội dung</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{articlesOnly ? "Bài viết về gốm" : "Trang nội dung"}</h1>
     <a
-      href="/admin/pages/new"
+      href={articlesOnly ? "/admin/pages/new?type=article" : "/admin/pages/new"}
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      Thêm trang
+      {articlesOnly ? "Thêm bài viết" : "Thêm trang"}
     </a>
   </div>
 
+  <nav class="mb-6 flex flex-wrap gap-4 text-sm" aria-label="Loại nội dung">
+    <a href="/admin/pages" class="hover:underline">Tất cả nội dung</a>
+    <a href="/admin/pages?type=article" class="hover:underline">Bài viết về gốm</a>
+    <a href="/admin/pages/new?type=article" class="font-medium text-brand hover:underline">+ Thêm bài viết</a>
+    <a href="/bai-viet" class="hover:underline">Xem chuyên mục</a>
+  </nav>
   {
     pages.length === 0 ? (
       <p class="py-12 text-center text-sm text-gray-500">
-        No pages yet. Create one for About, Shipping, Returns, or Privacy, then add it to your
+        Chưa có nội dung. Tạo trang hoặc bài viết, sau đó thêm vào
         {' '}
         <a href="/admin/navigation" class="underline hover:text-brand">
-          navigation
+          menu điều hướng
         </a>{' '}
-        so shoppers can find it.
+        nếu cần.
       </p>
     ) : (
       <div class="sm:overflow-x-auto">
@@ -77,14 +85,14 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                         rel="noopener"
                         class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                       >
-                        View
+                        Xem
                       </a>
                     )}
                     <a
                       href={`/admin/pages/${page.public_id}/edit`}
                       class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                     >
-                      Edit
+                      Sửa
                     </a>
                     <form
                       method="POST"
