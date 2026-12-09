@@ -56,22 +56,22 @@ const secondaryLinks = model.headerLinks.filter(link => !link.href.startsWith('/
           <span data-store-brand class="font-serif text-[2.5rem] leading-tight tracking-tight [text-wrap:balance] sm:text-[3.25rem]">{model.storeName}</span>
         )}
       </a>
-      <div class="flex min-w-0 flex-col items-center gap-3 lg:items-end">
-        <div class="flex w-full flex-wrap items-center justify-center gap-x-5 gap-y-3 lg:justify-end">
-          <StoreSearch
-            action={model.search.action}
-            query={model.search.query}
-            class="min-w-0 flex-1 lg:flex-none"
-            inputClass="w-full min-w-0 border-0 border-b border-line bg-transparent px-1 py-2 text-sm focus:border-brand focus:outline-none lg:w-56"
-          />
-          {model.cart.enabled && <StoreCartControl href={model.cart.href} class="inline-flex shrink-0 items-center whitespace-nowrap text-sm hover:text-brand" />}
-          {model.account.enabled && <StoreAccountControl href={model.account.href} />}
-        </div>
+      <div data-header-utility class="flex min-w-0 items-center justify-center gap-2 text-xs text-muted sm:gap-5 sm:text-sm lg:justify-end">
+        <StoreSearch
+          action={model.search.action}
+          query={model.search.query}
+          class="min-w-0 flex-1 sm:max-w-56 lg:w-44"
+          inputClass="w-full min-w-0 border-0 border-b border-line bg-transparent px-1 py-2 text-xs focus:border-brand focus:outline-none sm:text-sm"
+        />
         {secondaryLinks.length > 0 && (
-          <nav aria-label="Liên kết cửa hàng" class="flex min-w-0 items-center justify-center gap-4 text-sm text-muted lg:justify-end">
-            <StoreNav links={secondaryLinks} class="hidden min-w-0 flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:flex" disclosureClass="relative sm:hidden" />
+          <nav aria-label="Liên kết cửa hàng" class="shrink-0">
+            <StoreNav links={secondaryLinks}
+              class={secondaryLinks.length <= 2 ? "flex items-center gap-2 whitespace-nowrap sm:gap-5 [&_a]:whitespace-nowrap" : "hidden items-center gap-5 xl:flex"}
+              disclosureClass={secondaryLinks.length <= 2 ? "hidden" : "relative xl:hidden"} />
           </nav>
         )}
+        {model.cart.enabled && <StoreCartControl href={model.cart.href} class="inline-flex shrink-0 items-center whitespace-nowrap hover:text-brand" />}
+        {model.account.enabled && <StoreAccountControl href={model.account.href} />}
       </div>
     </div>
     {categories.length > 0 && (

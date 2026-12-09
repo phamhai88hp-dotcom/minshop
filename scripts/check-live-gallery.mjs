@@ -14,6 +14,15 @@ try {
     assert.equal(await page.locator('[data-store-brand]').innerText(),'Nguyệt Thư');
     assert.equal(await page.locator('[data-brand-subtitle]').textContent(),'Gốm & Decor');
     assert.equal(await page.locator('[data-brand-wordmark] img, [data-brand-wordmark] svg').count(),0);
+    const utility=page.locator('[data-header-utility]');
+    const controls=await utility.evaluate(root=>{
+      const nodes=[root.querySelector('form'),...root.querySelectorAll('nav a'),root.querySelector('[data-cart-open]')].filter(n=>n&&n.getClientRects().length&&n.getBoundingClientRect().width>0);
+      return nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,right:r.right,y:r.y+r.height/2,text:n.textContent.trim()};});
+    });
+    assert.equal(controls.length,4,'Expected search, products, about and cart');
+    assert.ok(controls.every(x=>Math.abs(x.y-controls[0].y)<=2),'Utility controls not aligned on one row');
+    assert.ok(controls.every((x,i)=>i===0||x.x>=controls[i-1].right-1),'Utility controls overlap');
+    assert.ok(controls[0].x>=0&&controls.at(-1).right<=viewport.width+1,'Utility row overflows');
     const layout=await page.evaluate(()=>{
       const brand=document.querySelector('[data-store-brand]');
       const h=document.querySelector('main h1');
