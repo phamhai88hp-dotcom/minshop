@@ -1,0 +1,45 @@
+name: Publish ceramics journal and concept drafts
+on:
+  push:
+    branches: [demo-vnd-ceramics]
+    paths: ['.github/workflows/cloudflare-journal-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: minshop-cloudflare-maintenance
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && github.ref == 'refs/heads/demo-vnd-ceramics'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Verify before deployment
+        run: npm test && npm run check && npm run theme:check
+      - name: Render existing Worker configuration only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MINSHOP_CONFIG_ONLY: '1'
+        run: python3 scripts/configure-ceramics-categories.py
+      - name: Build and deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run build && npx --no-install wrangler deploy --keep-vars
+      - name: Add new editorial data and concept drafts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 scripts/seed-ceramics-editorial.py
+      - name: Verify public editorial index and drafts
+        run: python3 scripts/check-live-editorial.py

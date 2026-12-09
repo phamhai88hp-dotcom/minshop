@@ -1,0 +1,69 @@
+{
+  "articles": [
+    {
+      "slug": "bai-viet-chon-binh-theo-khong-gian",
+      "title": "Chọn bình gốm theo không gian sống",
+      "body": "Một chiếc bình phù hợp không nhất thiết phải lớn hay cầu kỳ. Hãy bắt đầu từ khoảng trống bạn muốn tạo điểm nhấn, màu nền và chiều cao của đồ nội thất xung quanh.\n\n## Bàn trà và kệ thấp\nChọn dáng tròn hoặc thấp, giữ tầm nhìn thoáng. Đặt bình cách mép bàn đủ xa để tránh va chạm.\n\n## Tủ console và góc phòng\nDáng cao tạo nhịp đứng. Phối cùng một vài cành khô, hoa lụa hoặc để bình đứng riêng để tôn bề mặt gốm.\n\n## Cân bằng màu sắc\nVới nền trung tính, họa tiết nổi có thể làm điểm nhấn. Nếu không gian đã nhiều hoa văn, một dáng bình mộc hoặc màu trầm thường dễ phối hơn.\n\n[Xem các mẫu bình gốm](/products)."
+    },
+    {
+      "slug": "bai-viet-bao-quan-binh-gom",
+      "title": "Chăm sóc và bảo quản bình gốm trang trí",
+      "body": "Bình gốm là vật liệu dễ vỡ; cách chăm sóc cần phù hợp với bề mặt và kết cấu của từng sản phẩm.\n\n## Lau và làm sạch\nDùng khăn mềm. Với họa tiết đắp nổi, lau nhẹ từng vùng, tránh dụng cụ cứng hoặc hóa chất mạnh. Không ngâm sản phẩm nếu chưa biết đặc tính men.\n\n## Sử dụng với hoa\nVới bình chưa được xác nhận khả năng giữ nước, ưu tiên hoa khô hoặc hoa lụa. Nếu cắm hoa tươi, kiểm tra khả năng giữ nước theo hướng dẫn của cửa hàng và bảo vệ mặt bàn khỏi ẩm.\n\n## Đặt và di chuyển\nNâng bằng hai tay, đỡ đáy bình, không nắm vào chi tiết đắp nổi. Tránh thay đổi nhiệt độ đột ngột và đặt ở nơi vững chắc.\n\nĐây là hướng dẫn chung; hãy hỏi người bán về cách chăm sóc riêng của từng mẫu."
+    },
+    {
+      "slug": "bai-viet-phan-biet-bon-dong-gom",
+      "title": "Bốn dòng bình gốm: cách đọc tên và chọn mẫu",
+      "body": "Tên danh mục giúp bạn tìm sản phẩm theo cách tạo dáng và hoàn thiện bề mặt. Tuy nhiên, một bức ảnh không đủ để xác nhận kỹ thuật chế tác.\n\n## Bình gốm vuốt đắp nổi\nTên nhóm nhấn mạnh việc tạo dáng bằng vuốt và trang trí có chi tiết nổi.\n\n## Bình gốm vuốt vẽ tay\nNhóm dự kiến gồm các mẫu tạo dáng bằng vuốt, trang trí bằng nét vẽ tay.\n\n## Bình gốm khuôn vẽ tay\nTên nhóm phân biệt cách tạo dáng bằng khuôn với phần trang trí vẽ tay.\n\n## Bình gốm mộc\nTập trung vào vẻ đẹp giản dị của dáng và bề mặt gốm. Từ “mộc” có thể được cửa hàng sử dụng theo cách riêng, không mặc định là chưa tráng men.\n\nCác cách gọi trên là hệ phân loại của bản demo, không phải chứng nhận quy trình sản xuất. Khi mua thật, cần kiểm tra mô tả và xác nhận kỹ thuật từng mẫu."
+    }
+  ],
+  "models": [
+    {
+      "slug": "vt01-demo",
+      "name": "VT01 – Bình vuốt vẽ cành trúc (mẫu ý tưởng)",
+      "category": "vuot-ve-tay",
+      "price": 329000,
+      "weight": 850,
+      "desc": "Thân thon màu kem, cành trúc xanh xám vẽ thưa, dáng cao dự kiến 26 cm."
+    },
+    {
+      "slug": "vt02-demo",
+      "name": "VT02 – Bình vuốt vẽ cỏ lau (mẫu ý tưởng)",
+      "category": "vuot-ve-tay",
+      "price": 289000,
+      "weight": 750,
+      "desc": "Dáng thấp tròn, họa tiết cỏ lau nâu đất trên nền ngà, cao dự kiến 19 cm."
+    },
+    {
+      "slug": "kv01-demo",
+      "name": "KV01 – Bình khuôn vẽ hoa xanh (mẫu ý tưởng)",
+      "category": "khuon-ve-tay",
+      "price": 269000,
+      "weight": 900,
+      "desc": "Dáng bầu cân đối, cổ mở, họa tiết hoa xanh lam, cao dự kiến 24 cm."
+    },
+    {
+      "slug": "kv02-demo",
+      "name": "KV02 – Bình khuôn vẽ lá ô liu (mẫu ý tưởng)",
+      "category": "khuon-ve-tay",
+      "price": 249000,
+      "weight": 700,
+      "desc": "Thân oval, họa tiết lá ô liu nhẹ nhàng, cao dự kiến 21 cm."
+    },
+    {
+      "slug": "m01-demo",
+      "name": "M01 – Bình mộc dáng chum (mẫu ý tưởng)",
+      "category": "men-dom",
+      "price": 239000,
+      "weight": 1000,
+      "desc": "Dáng chum thấp, màu đất ấm, bề mặt dự kiến nhám nhẹ, cao 20 cm."
+    },
+    {
+      "slug": "dn04-demo",
+      "name": "DN04 – Bình vuốt đắp nổi hoa trắng (mẫu ý tưởng)",
+      "category": "hoa-noi",
+      "price": 389000,
+      "weight": 1200,
+      "desc": "Thân tròn thon cổ, hoa trắng nổi trên nền xám xanh, cao dự kiến 25 cm."
+    }
+  ]
+}
