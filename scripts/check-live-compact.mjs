@@ -20,7 +20,7 @@ try {
    });
    await page.screenshot({path:'visual-review/catalog-'+viewport.width+(path==='/'?'':'-products')+'.png'});
    console.log('Compact metrics',viewport.width,path,JSON.stringify(m));
-   assert.equal(m.categoryCount,4);assert.equal(m.duplicates,0);assert.ok(!m.overflow&&m.linksFit);assert.ok(m.brand>=m.title);assert.ok(m.controls>=4&&m.aligned);assert.ok(m.height<=(viewport.width>=1024?150:235));assert.ok(Number.isFinite(m.productTop)&&m.productTop<(viewport.width>=1024?350:470));
+   assert.equal(m.categoryCount,4);assert.equal(m.duplicates,0);assert.ok(!m.overflow&&m.linksFit);assert.ok(m.brand>=m.title);assert.ok(m.controls>=4&&m.aligned);assert.ok(m.height<=(viewport.width>=1024?150:235),'Header exceeds height budget: '+m.height+'px');assert.ok(Number.isFinite(m.productTop)&&m.productTop<(viewport.width>=1024?350:470));
   }
   console.log('Compact layout PASS',viewport.width);
   await page.close();
