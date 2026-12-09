@@ -9,6 +9,6 @@ Nhánh `demo-vnd-ceramics`. Không đổi tên repository hay Worker hiện có.
 5. Bảo vệ /admin và /api/admin bằng Cloudflare Access trước khi công khai hoặc thiết lập mật khẩu admin an toàn trước lần đầu truy cập công khai. Script gốc có cửa sổ bootstrap công khai, nên chưa đạt yêu cầu an toàn để triển khai không giám sát.
 6. Chọn nạp danh mục thử nghiệm ở /admin/setup khi kho còn trống. Không bật Stripe/Lightning/Email thật. Chỉ test với dữ liệu giả.
 
-Ảnh là URL Wikimedia CC0. Chưa xác minh HTTP tải ảnh trên trình duyệt, chưa lưu JPG vào repo/R2. Xem docs/demo-ceramics-photos.md. Kiểm tra ảnh hiển thị và thông tin sản phẩm sau khi deploy.
+Ảnh demo Nguyệt Thư gồm 15 tệp WebP, cần upload vào public/demo-nguyet-thu trước khi chạy test/build. Xem docs/demo-nguyet-thu.md. Không dùng danh mục Wikimedia cũ. Kiểm tra ảnh hiển thị và thông tin sản phẩm sau khi deploy.
 
 Chưa có Cloudflare credentials trong ChatGPT, chưa có lượt GitHub Actions, chưa có URL web thực tế.
