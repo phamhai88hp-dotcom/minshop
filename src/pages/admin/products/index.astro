@@ -58,14 +58,14 @@ const sortHref = (col: string) =>
 const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
 ---
 
-<AdminLayout title="Products" active="products">
+<AdminLayout title="Sản phẩm" active="products">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Products</h1>
+    <h1 class="font-serif text-3xl tracking-tight">Sản phẩm</h1>
     <a
       href="/admin/products/new"
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      New product
+      Thêm sản phẩm
     </a>
   </div>
 
@@ -75,19 +75,19 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     count={matchCount}
     noun="product"
     hidden={{ sort: sort ?? undefined, dir: dir ?? undefined }}
-    search={{ name: 'q', value: filters.q, placeholder: 'Product name' }}
+    search={{ name: 'q', value: filters.q, placeholder: 'Tên sản phẩm' }}
     selects={[
       {
         name: 'status',
-        label: 'Visibility',
-        anyLabel: 'All products',
+        label: 'Hiển thị',
+        anyLabel: 'Tất cả sản phẩm',
         value: filters.status,
         options: PRODUCT_STATUS_OPTIONS,
       },
       {
         name: 'stock',
-        label: 'Stock',
-        anyLabel: 'Any stock',
+        label: 'Tồn kho',
+        anyLabel: 'Mọi mức tồn kho',
         value: filters.stock,
         options: PRODUCT_STOCK_OPTIONS,
       },
@@ -99,21 +99,21 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('name')} class="hover:text-brand">Product{arrow('name')}</a>
+          <a href={sortHref('name')} class="hover:text-brand">Sản phẩm{arrow('name')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('price')} class="hover:text-brand">Price{arrow('price')}</a>
+          <a href={sortHref('price')} class="hover:text-brand">Giá bán{arrow('price')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('stock')} class="hover:text-brand">Stock{arrow('stock')}</a>
+          <a href={sortHref('stock')} class="hover:text-brand">Tồn kho{arrow('stock')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('sold')} class="hover:text-brand">Sold{arrow('sold')}</a>
+          <a href={sortHref('sold')} class="hover:text-brand">Đã bán{arrow('sold')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('active')} class="hover:text-brand">Active{arrow('active')}</a>
+          <a href={sortHref('active')} class="hover:text-brand">Đang bán{arrow('active')}</a>
         </th>
-        <th class="py-3 text-right font-normal">Actions</th>
+        <th class="py-3 text-right font-normal">Thao tác</th>
       </tr>
     </thead>
     <tbody>
@@ -134,12 +134,12 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 <span class="font-medium">{p.name}</span>
               </a>
             </td>
-            <td data-label="Price" class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
-            <td data-label="Stock" class="py-3 pr-4 tabular-nums">{p.stock}</td>
-            <td data-label="Sold" class="py-3 pr-4 tabular-nums">
+            <td data-label="Giá bán" class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
+            <td data-label="Tồn kho" class="py-3 pr-4 tabular-nums">{p.stock}</td>
+            <td data-label="Đã bán" class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
             </td>
-            <td data-label="Active" class="py-3 pr-4">{p.active ? 'Yes' : <span class="text-gray-400">No</span>}</td>
+            <td data-label="Đang bán" class="py-3 pr-4">{p.active ? 'Có' : <span class="text-gray-400">Không</span>}</td>
             <td data-label="" class="py-3 text-right">
               <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
                 <a
@@ -151,7 +151,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                   View ↗
                 </a>
                 <a href={`/admin/products/${p.public_id}/edit`} class="text-accent hover:underline">
-                  Edit
+                  Sửa
                 </a>
                 <form
                   method="POST"
@@ -164,7 +164,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 >
                   <input type="hidden" name="_action" value="delete" />
                   <button type="submit" class="text-red-600 hover:underline">
-                    Delete
+                    Xóa
                   </button>
                 </form>
               </div>
