@@ -25,8 +25,8 @@ export function guestLinkReissueEmail(
     `Các liên kết trong email trước không còn hiệu lực — hãy dùng liên kết mới:`,
     guestOrderUrl,
     ``,
-    `If you didn't ask for a new link, you can ignore this email; the new link`,
-    `still shows your order as usual.`,
+    `Nếu bạn không yêu cầu liên kết mới, hãy bỏ qua email này; liên kết mới`,
+    `vẫn hiển thị đơn hàng của bạn như bình thường.`,
   ].join('\n');
 
   const html = emailShell({

@@ -46,9 +46,9 @@ if (Astro.request.method === 'POST') {
   const pwOk = await cred.verify(form.get('password')?.toString() ?? '');
 
   if (!tsOk) {
-    error = 'Verification failed — please try again.';
+    error = 'Xác minh thất bại — vui lòng thử lại.';
   } else if (!pwOk) {
-    error = 'Incorrect password.';
+    error = 'Mật khẩu không đúng.';
   } else {
     const token = await signSession(signingKey, cred.tagSource, SESSION_TTL, now);
     Astro.cookies.set('admin_session', token, {

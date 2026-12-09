@@ -13,7 +13,7 @@ const error = Astro.url.searchParams.get('error');
   <h1 class="mt-4 mb-6 text-2xl font-bold">Thêm danh mục</h1>
   <CategoryForm
     action="/api/admin/categories"
-    submitLabel="Create category"
+    submitLabel="Tạo danh mục"
     parentOptions={parentOptions}
     error={error}
   />

@@ -17,7 +17,7 @@ if (!(await accountsEnabled())) return Astro.redirect('/', 303);
 if (await getCustomerEmail(Astro.cookies)) return Astro.redirect('/account', 303);
 
 let sent = false;
-let error = Astro.url.searchParams.get('error') === 'expired' ? 'That link expired — request a new one.' : '';
+let error = Astro.url.searchParams.get('error') === 'expired' ? 'Liên kết đã hết hạn — hãy yêu cầu liên kết mới.' : '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -34,9 +34,9 @@ if (Astro.request.method === 'POST') {
     Astro.request.headers.get('CF-Connecting-IP'),
   );
   if (!tsOk) {
-    error = 'Verification failed — please try again.';
+    error = 'Xác minh thất bại — vui lòng thử lại.';
   } else if (!isValidEmail(email)) {
-    error = 'Enter a valid email address.';
+    error = 'Nhập địa chỉ email hợp lệ.';
   } else {
     await requestLogin(email, Astro.url.origin);
     sent = true;
