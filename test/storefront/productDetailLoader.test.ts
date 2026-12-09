@@ -101,7 +101,7 @@ const galleryRow = (overrides: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
-  rows.product = { ...rows.product, public_id: 'prod_k7m2qx8vn6' };
+  rows.product = { ...rows.product, public_id: 'prod_k7m2qx8vn6', active: 1 };
   rows.variants = [];
   rows.extras = [];
   rows.images = [];
@@ -154,6 +154,11 @@ describe('loadProductDetail public-ID policy', () => {
     rows.variants = [variant({ image_id: 11 })];
 
     await expect(load()).rejects.toThrow(/product image row 11 has no public_id/);
+  });
+
+  it('does not expose inactive product detail by direct slug', async () => {
+    rows.product = { ...rows.product, active: 0 };
+    await expect(load()).resolves.toEqual({ status: 'not_found' });
   });
 
   it('reports not_found rather than throwing for a missing slug', async () => {

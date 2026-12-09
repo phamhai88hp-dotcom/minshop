@@ -15,6 +15,8 @@ for i in range(1,4):
         status,html=get("/pages/"+a["slug"])
         assert status==200 and a["title"] in html, "Article route failed: "+a["slug"]
     for model in data["models"]:
-        assert get("/products/"+model["slug"])[0]==404, "Draft model exposed"
+        for route in ["/products/","/api/products/"]:
+            code,_=get(route+model["slug"])
+            assert code==404, "Draft route "+route+model["slug"]+" HTTP "+str(code)
     assert "/bai-viet" in get("/sitemap.xml")[1]
     print("Editorial round",i,"PASS: index, 3 articles, sitemap, private concept products",flush=True)
