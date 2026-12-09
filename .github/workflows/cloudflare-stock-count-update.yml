@@ -1,4 +1,4 @@
-name: Compact storefront and independent stock counts
+name: Compact storefront and independent stock counts (architecture fix)
 on:
   push:
     branches: [demo-vnd-ceramics]
@@ -13,7 +13,7 @@ jobs:
   update:
     if: github.repository == 'phamhai88hp-dotcom/minshop' && github.ref == 'refs/heads/demo-vnd-ceramics'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
@@ -44,3 +44,20 @@ jobs:
           CHECK_INVENTORY_WRITES: '1'
           CHECK_PHYSICAL_COUNTS: '1'
         run: python3 scripts/verify-live-admin.py
+      - name: Verify compact public layout on three viewports
+        run: |
+          mkdir -p "$RUNNER_TEMP/minshop-browser"
+          cp scripts/check-live-compact.mjs "$RUNNER_TEMP/minshop-browser/"
+          cd "$RUNNER_TEMP/minshop-browser"
+          npm init -y >/dev/null
+          npm install --save-exact playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node check-live-compact.mjs
+      - name: Preserve public screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compact-layout-review
+          path: ${{ runner.temp }}/minshop-browser/visual-review/*.png
+          if-no-files-found: ignore
+          retention-days: 7

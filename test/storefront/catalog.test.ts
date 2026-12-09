@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import Catalog from '#theme/Catalog.astro';
 import AltCatalog from './fixtures/catalog/AltCatalog.astro';
-import { buildPaginationModel, buildSortModel } from '../../src/features/storefront/catalog';
+import { buildPaginationModel, buildSortModel, uniqueCatalogCategoryLinks } from '../../src/features/storefront/catalog';
 import { buildProductCard } from '../../src/features/storefront/productCard';
 import type { CatalogPageModel } from '../../src/features/storefront/models';
 import type { Product } from '../../src/features/products/db';
@@ -203,5 +203,14 @@ describe('an independently authored catalog', () => {
     const html = await render(AltCatalog, model({ products: [] }));
 
     expect(html).toContain('Nothing to show');
+  });
+});
+
+describe('catalog category navigation', () => {
+  it('omits duplicates but keeps categories absent from the header', () => {
+    const links = [{ href: '/categories/a', text: 'A' }, { href: '/categories/b', text: 'B' }];
+    expect(uniqueCatalogCategoryLinks(links, ['/categories/a'])).toEqual([links[1]]);
+    expect(uniqueCatalogCategoryLinks(links)).toEqual(links);
+    expect(uniqueCatalogCategoryLinks(links, links.map(x=>x.href))).toEqual([]);
   });
 });

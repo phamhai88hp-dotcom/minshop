@@ -133,7 +133,7 @@ const shell = buildShellModel({
   <body class="flex min-h-screen flex-col bg-paper text-ink antialiased">
     <StoreHeader model={shell} />
 
-    <main class="page-shell" style={Astro.url.pathname === '/' || Astro.url.pathname === '/products' ? '--page-pad-y: 1.5rem' : undefined}>
+    <main class="page-shell">
       <slot />
     </main>
 

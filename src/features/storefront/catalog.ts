@@ -115,6 +115,13 @@ export interface CatalogPageOptions {
   currency: string;
   eyebrow: string;
   heading: string;
+  /** Omit categories already visible in the header. */
+  headerCategoryHrefs?: readonly string[];
+}
+
+export function uniqueCatalogCategoryLinks<T extends { href: string }>(links: readonly T[], headerHrefs: readonly string[] = []): T[] {
+  const alreadyVisible = new Set(headerHrefs);
+  return links.filter(link => !alreadyVisible.has(link.href));
 }
 
 export async function loadCatalogPage(
@@ -144,10 +151,10 @@ export async function loadCatalogPage(
   return {
     eyebrow: options.eyebrow,
     heading: options.heading,
-    categories: childrenOf(categories, null).map((category) => ({
+    categories: uniqueCatalogCategoryLinks(childrenOf(categories, null).map((category) => ({
       text: category.name,
       href: `/categories/${category.slug}`,
-    })),
+    })), options.headerCategoryHrefs),
     products: products.map((product, index) =>
       buildProductCard(product, {
         baseUrl: options.imageBaseUrl,
