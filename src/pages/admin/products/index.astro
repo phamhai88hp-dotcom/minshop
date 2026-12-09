@@ -86,7 +86,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
       },
       {
         name: 'stock',
-        label: 'Tồn kho',
+        label: 'Cho bán',
         anyLabel: 'Mọi mức tồn kho',
         value: filters.stock,
         options: PRODUCT_STOCK_OPTIONS,
@@ -105,7 +105,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
           <a href={sortHref('price')} class="hover:text-brand">Giá bán{arrow('price')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('stock')} class="hover:text-brand">Tồn kho{arrow('stock')}</a>
+          <a href={sortHref('stock')} class="hover:text-brand">Cho bán{arrow('stock')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('sold')} class="hover:text-brand">Đã bán{arrow('sold')}</a>
@@ -135,7 +135,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
               </a>
             </td>
             <td data-label="Giá bán" class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
-            <td data-label="Tồn kho" class="py-3 pr-4 tabular-nums">{p.stock}</td>
+            <td data-label="Cho bán" class="py-3 pr-4 tabular-nums">{p.stock}</td>
             <td data-label="Đã bán" class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
             </td>

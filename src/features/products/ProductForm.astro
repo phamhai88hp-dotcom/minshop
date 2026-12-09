@@ -98,9 +98,9 @@ const inputClass =
       <input id="price" name="price" type="number" step={priceStep} min="0" required value={price} class={inputClass} />
     </div>
     <div>
-      <label class="block text-sm font-medium" for="stock">Tồn kho</label>
+      <label class="block text-sm font-medium" for="stock">Cho bán</label>
       <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} readonly={Boolean(product)} class={inputClass} />
-      {product && <a href="/admin/inventory" class="mt-1 block text-xs underline">Thay đổi tồn khả dụng tại Quản lý kho</a>}
+      {product && <a href="/admin/inventory" class="mt-1 block text-xs underline">Thay đổi số cho bán tại Quản lý kho</a>}
     </div>
   </div>
 

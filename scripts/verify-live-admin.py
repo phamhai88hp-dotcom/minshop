@@ -167,6 +167,26 @@ for rnd in range(1,4):
             cmd("count",3,3)
             assert q("SELECT SUM(after_qty-before_qty) AS n FROM nt_stock_events WHERE item_id=?",[pid])[0]["n"]==3
             assert q("SELECT COUNT(*) AS n FROM nt_stock_commands WHERE item_id=?",[pid])[0]["n"]==5
+            if os.environ.get("CHECK_PHYSICAL_COUNTS")=="1":
+                assert not q("SELECT id FROM nt_physical_counts WHERE item_id=?",[pid])
+                def snapshot(total,sale,ok=True,fields=None):
+                    last=q("SELECT COALESCE(MAX(id),0) AS n FROM nt_physical_counts WHERE item_id=?",[pid])[0]["n"]
+                    event=q("SELECT COALESCE(MAX(id),0) AS n FROM nt_stock_events WHERE item_id=?",[pid])[0]["n"]
+                    fields=fields or {"command_id":str(uuid.uuid4()),"item":pid,"total":str(total),"sale":str(sale),"expected_sale":str(stock()),"expected_count":str(last),"expected_event":str(event),"note":"QA physical count"}
+                    status,h,_=req(op,"/api/admin/inventory-count",fields)
+                    assert status==303 and ("saved=" if ok else "error=") in h.get("Location","")
+                    return fields
+                first_count=snapshot(10,3)
+                snapshot(10,3,fields=first_count)
+                assert stock()==3 and q("SELECT total_qty,sale_qty FROM nt_physical_counts WHERE item_id=?",[pid])==[{"total_qty":10,"sale_qty":3}]
+                snapshot(2,3,False)
+                assert stock()==3
+                cmd("issue",1,2)
+                snapshot(9,2)
+                assert stock()==2
+                route_ok(op,"/admin/inventory","Stock table","Tồn tổng")
+                print("Physical count live round",rnd,"PASS",flush=True)
+                cmd("receive",1,3)
             cmd("issue",3,0)
             print("Inventory live round",rnd,"PASS: SKU profile, receive, replay, issue, insufficient stock, damage, return, inactive guard, count, reconciliation",flush=True)
         finally:
@@ -174,6 +194,7 @@ for rnd in range(1,4):
             row=q("SELECT id FROM products WHERE public_id=? AND slug=? AND active=0",[pid,slug])
             if row:
                 q("DELETE FROM products WHERE public_id=? AND slug=? AND active=0",[pid,slug])
+                if os.environ.get("CHECK_PHYSICAL_COUNTS")=="1": q("DELETE FROM nt_physical_counts WHERE item_id=?",[pid])
                 q("DELETE FROM nt_profiles WHERE product_id=?",[pid])
                 q("DELETE FROM nt_stock_commands WHERE item_id=?",[pid])
                 q("DELETE FROM nt_stock_events WHERE item_id=?",[pid])

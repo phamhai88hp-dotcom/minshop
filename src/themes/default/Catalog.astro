@@ -1,5 +1,6 @@
 ---
 import type { CatalogPageModel } from '../../features/storefront/models';
+import { visibleItems } from '../../features/navigation/db';
 import ProductCard from './ProductCard.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
@@ -22,17 +23,19 @@ interface Props {
 }
 
 const { model } = Astro.props;
+const headerHrefs = new Set(visibleItems(Astro.locals?.menus?.header ?? []).map(item => item.href));
+const remainingCategories = model.categories.filter(category => !headerHrefs.has(category.href));
 ---
 
-<div class="mb-10">
+<div class="mb-4" data-catalog-heading>
   <p class="text-xs uppercase tracking-[0.25em] text-muted">{model.eyebrow}</p>
   <h1 class="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">{model.heading}</h1>
 </div>
 
 {
-  model.categories.length > 0 && (
-    <div class="mb-12 flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-widest text-muted">
-      {model.categories.map((category) => (
+  remainingCategories.length > 0 && (
+    <div data-catalog-category-links class="mb-4 flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-widest text-muted">
+      {remainingCategories.map((category) => (
         <a
           href={category.href}
           class="border-b border-transparent pb-0.5 hover:border-brand hover:text-brand"
@@ -44,7 +47,7 @@ const { model } = Astro.props;
   )
 }
 
-<CatalogSort model={model.sort} />
+<CatalogSort model={model.sort} class="mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs uppercase tracking-widest text-muted" />
 
 {
   /* role="status" is the contract, not the wording: an empty catalog must

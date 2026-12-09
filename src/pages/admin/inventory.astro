@@ -1,22 +1,22 @@
 ---
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-const {results:units}=await env.DB.prepare('SELECT * FROM nt_stock_units ORDER BY sku LIMIT 200').all<{item_id:string;sku:string;name:string;available:number;active:number}>();
+const {results:units}=await env.DB.prepare('SELECT u.*,c.total_qty,c.id AS count_id,c.event_id AS count_event,COALESCE((SELECT MAX(e.id) FROM nt_stock_events e WHERE e.item_id=u.item_id),0) AS latest_event FROM nt_stock_units u LEFT JOIN nt_physical_counts c ON c.id=(SELECT MAX(x.id) FROM nt_physical_counts x WHERE x.item_id=u.item_id) ORDER BY u.sku LIMIT 200').all<{item_id:string;sku:string;name:string;available:number;active:number;total_qty:number|null;count_id:number|null;count_event:number|null;latest_event:number}>();
 const {results:events}=await env.DB.prepare('SELECT e.*,s.sku FROM nt_stock_events e LEFT JOIN nt_skus s ON s.item_id=e.item_id ORDER BY e.id DESC LIMIT 50').all<{sku:string;before_qty:number;after_qty:number;source:string;created_at:string}>();
 const {results:commands}=await env.DB.prepare('SELECT c.*,s.sku FROM nt_stock_commands c JOIN nt_skus s ON s.item_id=c.item_id ORDER BY c.rowid DESC LIMIT 50').all<{sku:string;operation:string;qty:number;channel:string;reference:string;note:string;price_vnd:number|null;created_at:string}>();
 const msg=Astro.url.searchParams.get('error')??Astro.url.searchParams.get('saved');
-const labels:Record<string,string>={opening:'Số dư đầu',system:'Hệ thống / giữ hàng',deleted:'Xóa sản phẩm',receive:'Nhập',issue:'Xuất',damage:'Hư hỏng',return:'Hoàn nhập',count:'Điều chỉnh khả dụng',external:'Đơn ngoài web',cancel:'Hủy đơn ngoài web'};
+const labels:Record<string,string>={opening:'Số dư đầu',system:'Hệ thống / giữ hàng',deleted:'Xóa sản phẩm',receive:'Nhập',issue:'Xuất',damage:'Hư hỏng',return:'Hoàn nhập',count:'Điều chỉnh cho bán',external:'Đơn ngoài web',cancel:'Hủy đơn ngoài web'};
 ---
 <AdminLayout title="Quản lý kho" active="inventory">
  <h1 class="font-serif text-3xl">Quản lý kho</h1>
- <p class="mt-2 text-sm text-muted">Một số dư khả dụng dùng chung với checkout. Giữ hàng đã được trừ khỏi số này. Không phải tồn vật lý; điều chỉnh chỉ sau đối chiếu hàng đang giữ.</p>
+ <p class="mt-2 text-sm text-muted">Tồn tổng là số kiểm kê gần nhất; Cho bán là số khả dụng hiện tại của website. Khi có biến động sau kiểm kê, hệ thống nhắc đối chiếu lại tồn tổng.</p>
  {msg&&<p class="my-4 rounded border border-line p-3">{msg}</p>}
  <section class="my-6 rounded border border-line p-4">
  <h2 class="mb-3 font-medium">Ghi phiếu / đơn ngoài website</h2>
  <form action="/api/admin/inventory" method="POST" class="grid gap-3 sm:grid-cols-2">
  <input type="hidden" name="command_id" value={crypto.randomUUID()}/>
  <label class="sm:col-span-2">SKU<select name="item" required class="mt-1 block w-full rounded border border-line p-2">{units.map(u=><option value={u.item_id}>{u.sku} — {u.name} ({u.available})</option>)}</select></label>
- <label>Loại phiếu<select name="operation" class="mt-1 block w-full rounded border border-line p-2">{Object.entries(labels).filter(([k])=>!['opening','system','deleted'].includes(k)).map(([k,v])=><option value={k}>{v}</option>)}</select></label>
+ <label>Loại phiếu<select name="operation" class="mt-1 block w-full rounded border border-line p-2">{Object.entries(labels).filter(([k])=>!['opening','system','deleted','count'].includes(k)).map(([k,v])=><option value={k}>{v}</option>)}</select></label>
  <label>Số lượng<input name="qty" type="number" min="0" max="1000000" required class="mt-1 block w-full rounded border border-line p-2"/></label>
  <label>Kênh (đơn ngoài web)<select name="channel" class="mt-1 block w-full rounded border border-line p-2">{[['','Không áp dụng'],['facebook','Facebook'],['zalo','Zalo'],['tiktok','TikTok'],['shopee','Shopee'],['offline','Tại cửa hàng'],['other','Khác']].map(([k,v])=><option value={k}>{v}</option>)}</select></label>
  <label>Mã đơn / chứng từ<input name="reference" maxlength="100" class="mt-1 block w-full rounded border border-line p-2"/></label>
@@ -26,10 +26,12 @@ const labels:Record<string,string>={opening:'Số dư đầu',system:'Hệ thố
  <button class="w-fit rounded bg-brand px-5 py-3 text-white" type="submit">Ghi phiếu</button>
  </form>
  </section>
- <h2 class="mb-3 text-xl font-medium">Tồn khả dụng theo SKU</h2>
- <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr class="border-b border-line"><th class="p-2">SKU</th><th class="p-2">Sản phẩm</th><th class="p-2">Khả dụng</th><th class="p-2">Bán</th></tr></thead><tbody>{units.map(u=><tr class="border-b border-line"><td class="p-2">{u.sku}</td><td class="p-2">{u.name}</td><td class="p-2 tabular-nums">{u.available}</td><td class="p-2">{u.active?'Có':'Không'}</td></tr>)}</tbody></table></div>
+ <h2 class="mb-2 text-xl font-medium">Tồn kho theo SKU</h2>
+ <p class="mb-3 text-xs text-muted">Chưa nhập: chưa có số kiểm kê. Đối chiếu: đã có biến động từ lần kiểm kê cuối. Lưu cả hai số sau khi kiểm tra thực tế.</p>
+ {units.map(u=><form id={`count-${u.item_id}`} action="/api/admin/inventory-count" method="POST"><input type="hidden" name="item" value={u.item_id}/><input type="hidden" name="command_id" value={crypto.randomUUID()}/><input type="hidden" name="expected_sale" value={u.available}/><input type="hidden" name="expected_count" value={u.count_id??0}/><input type="hidden" name="expected_event" value={u.latest_event}/><input type="hidden" name="note" value="Đối chiếu tồn tổng và số cho bán"/></form>)}
+ <div class="overflow-x-auto"><table class="w-full text-left text-sm" data-stock-table><thead><tr class="border-b border-line"><th class="p-2">SKU</th><th class="p-2">Sản phẩm</th><th class="p-2">Tồn tổng</th><th class="p-2">Cho bán</th><th class="p-2"><span class="sr-only">Thao tác</span></th></tr></thead><tbody>{units.map(u=><tr class="border-b border-line"><td class="p-2">{u.sku}</td><td class="p-2">{u.name}</td><td class="p-2"><input aria-label={`Tồn tổng ${u.sku}`} form={`count-${u.item_id}`} name="total" type="number" min="0" max="1000000" required placeholder="Chưa nhập" value={u.total_qty??''} class="w-28 rounded border border-line p-2 tabular-nums"/>{u.count_id!==null&&u.count_event!==u.latest_event&&<span class="block text-xs text-amber-700">Cần đối chiếu</span>}</td><td class="p-2"><input aria-label={`Cho bán ${u.sku}`} form={`count-${u.item_id}`} name="sale" type="number" min="0" max="1000000" required value={u.available} class="w-20 rounded border border-line p-2 tabular-nums"/></td><td class="p-2"><button form={`count-${u.item_id}`} type="submit" class="rounded border border-line px-3 py-2 hover:border-brand">Lưu</button></td></tr>)}</tbody></table></div>
  <h2 class="my-4 text-xl font-medium">50 phiếu gần nhất</h2>
  <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th>SKU</th><th>Loại</th><th>SL</th><th>Kênh / mã</th><th>Lý do</th><th>Thời gian UTC</th></tr></thead><tbody>{commands.map(c=><tr class="border-b border-line"><td class="p-2">{c.sku}</td><td>{labels[c.operation]}</td><td>{c.qty}</td><td>{c.channel} {c.reference}</td><td>{c.note}</td><td>{c.created_at}</td></tr>)}</tbody></table></div>
- <h2 class="my-4 text-xl font-medium">50 biến động tồn khả dụng gần nhất</h2>
+ <h2 class="my-4 text-xl font-medium">50 biến động số cho bán gần nhất</h2>
  <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th>SKU</th><th>Nguồn</th><th>Trước</th><th>Sau</th><th>Thời gian UTC</th></tr></thead><tbody>{events.map(e=><tr class="border-b border-line"><td class="p-2">{e.sku}</td><td>{labels[e.source]??e.source}</td><td>{e.before_qty}</td><td>{e.after_qty}</td><td>{e.created_at}</td></tr>)}</tbody></table></div>
 </AdminLayout>
