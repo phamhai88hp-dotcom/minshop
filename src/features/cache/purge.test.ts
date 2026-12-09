@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:workers';
 import { describe, expect, it, vi } from 'vitest';
 import {
   purgeCacheTags,
@@ -13,6 +14,19 @@ const result = (success: boolean): CachePurgeResult => ({
 });
 
 describe('Workers cache purge', () => {
+  it('skips runtime purges on an explicitly uncached deployment', async () => {
+    const previous = env.WORKERS_CACHE_DISABLED;
+    env.WORKERS_CACHE_DISABLED = '1';
+    try {
+      await expect(purgeCacheTags(['catalog'])).resolves.toBeUndefined();
+      await expect(purgeProductCache(['prod_a'])).resolves.toBeUndefined();
+      await expect(purgeStockProductCache(['prod_a'])).resolves.toBeUndefined();
+    } finally {
+      if (previous === undefined) delete env.WORKERS_CACHE_DISABLED;
+      else env.WORKERS_CACHE_DISABLED = previous;
+    }
+  });
+
   it('purges normalized tags once on success', async () => {
     const purge = vi.fn(async () => result(true));
     await purgeCacheTags(['shell', 'catalog', 'shell'], { purge });

@@ -63,6 +63,7 @@
     { "binding": "FILES", "bucket_name": "__FILES_BUCKET__" }
   ],
   "vars": {
+    "WORKERS_CACHE_DISABLED": "1",
     "STORE_NAME": "Nguyệt Thư - Gốm & Decor",
     "TIME_ZONE": "Asia/Ho_Chi_Minh"
     // Serve product images from an R2 custom domain (bypasses the Worker /images
