@@ -1,4 +1,4 @@
-name: Deploy SKU and inventory foundation
+name: Deploy verified SKU and inventory foundation
 on:
   push:
     branches: [demo-vnd-ceramics]
@@ -36,9 +36,10 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm run build && npx --no-install wrangler d1 migrations apply DB --remote && npx --no-install wrangler deploy --keep-vars
-      - name: Verify authenticated inventory and product profiles
+      - name: Verify authenticated inventory and product profiles (three rounds)
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OWNER_PASSWORD: ${{ secrets.MINSHOP_ADMIN_PASSWORD }}
+          CHECK_INVENTORY_WRITES: '1'
         run: python3 scripts/verify-live-admin.py
