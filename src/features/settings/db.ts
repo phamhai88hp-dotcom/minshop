@@ -94,6 +94,8 @@ export interface StoreSettings {
   /** Announcement bar message, or null to hide the bar entirely. The message IS
    *  the on/off switch — an empty value deletes the row, so there is no separate
    *  enabled flag to fall out of sync with it. */
+  facebookUrl?: string;
+  zaloUrl?: string;
   announcement: string | null;
   /** Optional destination making the whole announcement bar clickable. */
   announcementHref: string | null;
@@ -198,6 +200,8 @@ export function parseStoreSettings(
     emailProvider: map.get('email_provider') === 'cloudflare' ? 'cloudflare' : 'resend',
     logoImageKey: map.get('logo_image_key') ?? null,
     homePage: map.get('home_page') ?? null,
+    facebookUrl: map.get('nt_facebook'),
+    zaloUrl: map.get('nt_zalo'),
     announcement: map.get('announcement') ?? null,
     announcementHref: map.get('announcement_href') ?? null,
     emailFrom: map.get('email_from') ?? null,

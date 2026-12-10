@@ -6,7 +6,7 @@ import { formatPrice } from '../config';
 import { getProductByPublicId } from '../features/products/db';
 import { listVariants, getExtrasByPublicIds } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId.ts';
-import { lineUnitPriceCents } from '../features/cart/key';
+import { cartKey, lineUnitPriceCents } from '../features/cart/key';
 import { shippingFor } from '../features/shipping/effective';
 import { shipmentWeightFor } from '../features/shipping/lines';
 import { stripeDestination } from '../features/shipping/destination';
@@ -122,7 +122,8 @@ const totalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
 
 // Only the actually-usable rails, default first. None → no checkout (cart-style).
 const methods = Astro.locals.settings ? enabledMethods(Astro.locals.settings) : [];
-if (methods.length === 0) return Astro.redirect(backHref, 303);
+const item = productPublicId ? cartKey(productPublicId,carry.find(c=>c.name==='variant_id')?.value,carry.filter(c=>c.name==='extra').map(c=>c.value)) : '';
+const manualHref=(method:string)=>'/dat-hang?'+new URLSearchParams(item?{method,item}:{method}).toString();
 
 const effectiveShipping = shippingFor(Astro.locals.settings).config;
 const destination = stripeDestination(
@@ -132,7 +133,7 @@ const destination = stripeDestination(
   Astro.request.headers.get('cf-ipcountry'),
 );
 
-const heading = isBuyNow ? 'Buy now' : 'Checkout';
+const heading = isBuyNow ? 'Mua ngay' : 'Đặt hàng';
 const METHOD: Record<string, { label: string; hint: string }> = {
   stripe: { label: 'Pay with card', hint: 'Visa, Mastercard, Apple Pay & more' },
   lightning: { label: 'Pay with Lightning ⚡', hint: 'Instant — from any Lightning wallet' },
@@ -175,6 +176,8 @@ const METHOD: Record<string, { label: string; hint: string }> = {
     {/* One button per enabled method (first = the store's default → primary). Each
         re-sends the same source to /api/checkout with its method. */}
     <div class="mt-6 space-y-2">
+      <a href={manualHref('cod')} class="block rounded bg-brand px-5 py-3 text-on-brand">Thanh toán khi nhận hàng (COD)</a>
+      <a href={manualHref('transfer')} class="block rounded border px-5 py-3">Chuyển khoản ngân hàng</a>
       {
         methods.map((m, i) => (
           <form method="POST" action="/api/checkout">
