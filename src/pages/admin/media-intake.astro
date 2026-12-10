@@ -7,7 +7,7 @@ const selected=Astro.url.searchParams.get('item');
 const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false}));
 const setup=Astro.url.searchParams.get('setup');
 ---
-<AdminLayout title="Nạp tài nguyên gốc" active="inventory">
+<AdminLayout title="Nạp tài nguyên gốc" active="intake">
  <h1 class="font-serif text-2xl">Nạp ảnh / video gốc</h1>
  <p class="mt-2 text-sm text-muted">Tải trực tiếp lên Google Drive. Bản gốc không bị chỉnh sửa. AI nhận việc sau khi xác minh SHA-256 và SKU.</p>
  {setup&&<p class="my-3 rounded border p-3">{setup==='drive-ready'?'Đã kết nối Drive.':'Chưa kết nối được Drive. Kiểm tra cấu hình OAuth.'}</p>}
