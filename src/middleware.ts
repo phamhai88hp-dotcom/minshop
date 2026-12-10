@@ -175,7 +175,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     if (path.startsWith('/api/')) {
       return new Response('Authentication required.', { status: 401 });
     }
-    return context.redirect('/admin/login', 303);
+    return context.redirect('/login', 303);
   }
 
   // 3. Cloudflare Access. The edge injects a signed JWT into the origin request.
