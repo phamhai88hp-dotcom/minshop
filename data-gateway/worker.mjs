@@ -35,7 +35,7 @@ async function upload(req,e){
  await db(e,"nt_assets","?id=eq."+asset.id+"&state=neq.verified","PATCH",{state:"verified"});
  return json({id:asset.id,state:"verified"},201);
 }
-export default {async fetch(req,e){try{const path=new URL(req.url).pathname;if(path==="/"&&req.method==="GET")return e.ASSETS.fetch(req);if(path==="/health"&&req.method==="GET")return json({service:"Nguyet Thu AI",status:"online"});if(!await equal(req.headers.get("authorization"),"Bearer "+(e.OPERATOR_TOKEN||""))||!e.OPERATOR_TOKEN||e.OPERATOR_TOKEN.length<32)return json({error:"Unauthorized"},401);
+export default {async fetch(req,e){try{const path=new URL(req.url).pathname;if((path==="/"||path==="/app.js")&&req.method==="GET")return e.ASSETS.fetch(req);if(path==="/health"&&req.method==="GET")return json({service:"Nguyet Thu AI",status:"online"});if(!await equal(req.headers.get("authorization"),"Bearer "+(e.OPERATOR_TOKEN||""))||!e.OPERATOR_TOKEN||e.OPERATOR_TOKEN.length<32)return json({error:"Unauthorized"},401);
  if(path==="/api/v1/products"&&req.method==="POST"){if(Number(req.headers.get("content-length")||0)>16384)return json({error:"Body too large"},413);const p=await req.json();if(!SKU.test(p.sku||"")||typeof p.name!=="string"||!p.name.trim()||p.name.length>200||!Number.isSafeInteger(p.total_stock)||!Number.isSafeInteger(p.sale_stock)||p.sale_stock<0||p.total_stock<p.sale_stock)throw fail(400,"Invalid product");const [v]=await db(e,"nt_products","","POST",{sku:p.sku,name:p.name.trim(),total_stock:p.total_stock,sale_stock:p.sale_stock});return json(v,201);}
  if(path==="/api/v1/assets"&&req.method==="POST")return await upload(req,e);
  return json({error:"Not found or method not allowed"},404);
