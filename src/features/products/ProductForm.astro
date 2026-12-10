@@ -16,6 +16,7 @@ interface Props {
   selectedCategoryIds?: number[];
   /** Show the single-image upload (true on create; edit uses the gallery). */
   showImage?: boolean;
+  intakeMode?: boolean;
   /** Optional form id, so out-of-tree inputs (e.g. the variants editor) can submit
       with this form via the HTML `form="..."` attribute. */
   formId?: string;
@@ -34,6 +35,7 @@ const {
   categoryOptions = [],
   selectedCategoryIds = [],
   showImage = true,
+  intakeMode = false,
   formId,
   weightUnit = 'g',
   weightRequired = false,
@@ -201,10 +203,11 @@ const inputClass =
   }
 
   <label class="flex items-center gap-2 text-sm">
-    <input name="active" type="checkbox" checked={product ? product.active === 1 : true} class="h-4 w-4" />
-    Đang bán (hiển thị trên cửa hàng)
+    <input name="active" type="checkbox" checked={product ? product.active === 1 : !intakeMode} disabled={intakeMode} class="h-4 w-4" />
+    Hiển thị trên cửa hàng
   </label>
 
+  {intakeMode && <p class="text-xs text-muted">Sản phẩm mới sẽ được lưu riêng tư; bật hiển thị sau khi duyệt ảnh.</p>}
   <input type="hidden" name="currency" value={defaultCurrency} />
 
   <div class="flex gap-3 pt-2">
