@@ -7,7 +7,7 @@ import {
 } from './rateLimit';
 
 describe('rateLimitBucket', () => {
-  it.each(['/admin/login', '/account/login'])('limits auth POST %s', (path) => {
+  it.each(['/login', '/admin/login', '/account/login'])('limits auth POST %s', (path) => {
     expect(rateLimitBucket('POST', path)).toBe('auth');
   });
 
@@ -46,7 +46,8 @@ it('passes the scoped key to the Cloudflare binding and honors its decision', as
   });
 
   await expect(checkRateLimit(limiter, request, '/admin/login')).resolves.toBe(false);
-  expect(limit).toHaveBeenCalledWith({ key: 'shop.example:/admin/login:203.0.113.8' });
+  expect(limit).toHaveBeenCalledWith({ key: 'shop.example:/login:203.0.113.8' });
+  expect(anonymousRateLimitKey(request, '/login')).toBe(anonymousRateLimitKey(request, '/admin/login'));
   await expect(checkRateLimit(undefined, request, '/admin/login')).resolves.toBe(true);
 });
 
