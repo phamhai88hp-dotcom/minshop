@@ -1,0 +1,85 @@
+import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
+import { catalogItem,coreEnvironment,loadMediaConfig,saveMediaConfig,publishWebImage } from '../../../../features/integrations/nt-media';
+import { checkScope,db,fail,finishUpload,json,preview,readJson,safeError,startUpload,status } from '../../../../features/integrations/nt-media-core.mjs';
+import { decryptSecret,encryptSecret } from '../../../../features/secrets/crypto';
+export const prerender=false;
+const scope='https://www.googleapis.com/auth/drive.file';
+const callbackPath='/api/admin/nt-media/google-callback';
+const base='/admin/media-intake';
+const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+const base64url=(a:ArrayBuffer)=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function googleFolder(access:string,stored?:string):Promise<string>{
+ const headers={authorization:'Bearer '+access,'content-type':'application/json'};
+ const root='https://www.googleapis.com/drive/v3/files';
+ const fields='id,mimeType,trashed,appProperties';
+ const valid=(v:{id?:string;mimeType?:string;trashed?:boolean;appProperties?:Record<string,string>})=>Boolean(v.id&&v.mimeType==='application/vnd.google-apps.folder'&&v.trashed===false&&v.appProperties?.nt_app==='nguyet-thu-ai-originals');
+ if(stored){const r=await fetch(root+'/'+encodeURIComponent(stored)+'?fields='+fields,{headers,redirect:'error'});if(!r.ok||!valid(await r.json()))throw fail(409,'Không thể truy cập thư mục gốc cũ. Không tạo thư mục thay thế tự động.');return stored;}
+ const q="trashed = false and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='nt_app' and value='nguyet-thu-ai-originals' }";
+ const r=await fetch(root+'?'+new URLSearchParams({q,fields:'nextPageToken,files('+fields+')',pageSize:'100'}),{headers,redirect:'error'});
+ if(!r.ok)throw fail(502,'Không kiểm tra được thư mục Drive.');
+ const data=await r.json() as {nextPageToken?:string;files?:Array<{id:string;mimeType:string;trashed:boolean;appProperties?:Record<string,string>}>};
+ if(data.nextPageToken||!data.files||data.files.length>1)throw fail(409,'Có nhiều thư mục gốc; cần đối chiếu thủ công.');
+ if(data.files.length===1){if(!valid(data.files[0]))throw fail(409,'Thư mục không hợp lệ.');return data.files[0].id;}
+ const created=await fetch(root+'?fields='+fields,{method:'POST',headers,redirect:'error',body:JSON.stringify({name:'NguyetThuAI - Originals',mimeType:'application/vnd.google-apps.folder',appProperties:{nt_app:'nguyet-thu-ai-originals'}})});
+ if(!created.ok)throw fail(502,'Không tạo được thư mục Drive.');
+ const folder=await created.json() as {id:string;mimeType:string;trashed:boolean;appProperties?:Record<string,string>};if(!valid(folder))throw fail(502,'Không xác minh được thư mục Drive.');return folder.id;
+}
+export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
+ try{
+ if(request.headers.get('origin')!==url.origin)throw fail(403,'Yêu cầu khác nguồn bị từ chối.');
+ const action=params.action;
+ if(action==='google-authorize'){
+  const {config}=await loadMediaConfig();const kek=env.SECRETS_KEK;
+  if(!kek||!config.googleClientId||!config.googleClientSecret)throw fail(503,'Cần thiết lập OAuth client trước.');
+  if(url.protocol!=='https:')throw fail(400,'OAuth yêu cầu HTTPS.');
+  const state=random(),verifier=random()+random().slice(0,16);
+  const challenge=base64url(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  cookies.set('nt_drive_oauth',await encryptSecret(kek,JSON.stringify({state,verifier,origin:url.origin,client:config.googleClientId,expires:Date.now()+600000})),{httpOnly:true,secure:true,sameSite:'lax',path:callbackPath,maxAge:600});
+  return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:config.googleClientId,redirect_uri:url.origin+callbackPath,response_type:'code',scope,access_type:'offline',prompt:'consent',include_granted_scopes:'false',state,code_challenge:challenge,code_challenge_method:'S256'}),303);
+ }
+ const m=await readJson(request);
+ if(action==='configure'){
+  const {config,cipher}=await loadMediaConfig();
+  const ref=typeof m.projectRef==='string'?m.projectRef.trim():'',key=typeof m.supabaseKey==='string'?m.supabaseKey.trim():'',client=typeof m.googleClientId==='string'?m.googleClientId.trim():'',secret=typeof m.googleClientSecret==='string'?m.googleClientSecret.trim():'';
+  if(ref||key){if(!/^[a-z0-9]{20}$/.test(ref)||!key.startsWith('sb_secret_')||key.length>1000)throw fail(400,'Cần project ref và khóa sb_secret_ hợp lệ.');await db({...await coreEnvironment(),projectRef:ref,supabaseKey:key},'rpc/nt_ai_health','','POST',{});config.projectRef=ref;config.supabaseKey=key;}
+  if(client||secret){if(!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(client)||!secret||secret.length>500)throw fail(400,'OAuth client không hợp lệ.');if(config.googleRefreshToken&&config.googleClientId!==client)throw fail(409,'Không đổi OAuth client của kho đã liên kết tự động.');config.googleClientId=client;config.googleClientSecret=secret;}
+  await saveMediaConfig(config,cipher);return json({saved:true});
+ }
+ if(action==='agent-token'){
+  const {config,cipher}=await loadMediaConfig();if(config.agentToken)throw fail(409,'Mã AI đã tồn tại; không tự động thay mã đang dùng.');
+  config.agentToken=random();await saveMediaConfig(config,cipher);return json({token:config.agentToken});
+ }
+ const e=await coreEnvironment();
+ if(action==='start'){const item=await catalogItem(String(m.item_id??''));return json(await startUpload(e,m,item,url.origin));}
+ if(action==='finish')return json(await finishUpload(e,m.id));
+ if(action==='publish'){if(m.confirm!==true)throw fail(400,'Cần xác nhận duyệt ảnh.');return json(await publishWebImage(String(m.id??'')));}
+ return json({error:'Not found'},404);
+ }catch(err){return safeError(err);}
+};
+export const GET:APIRoute=async({url,params,cookies,redirect})=>{
+ try{
+ const action=params.action;
+ if(action==='google-callback'){
+  const kek=env.SECRETS_KEK;const encrypted=cookies.get('nt_drive_oauth')?.value;
+  cookies.delete('nt_drive_oauth',{path:callbackPath});
+  if(!kek||!encrypted)throw fail(403,'OAuth state missing.');
+  const plaintext=await decryptSecret(kek,encrypted);if(!plaintext)throw fail(403,'Invalid OAuth state.');
+  const state=JSON.parse(plaintext) as {state:string;verifier:string;origin:string;client:string;expires:number};
+  const code=url.searchParams.get('code');
+  if(!code||url.searchParams.get('state')!==state.state||state.origin!==url.origin||Date.now()>state.expires)throw fail(403,'OAuth state expired.');
+  const {config,cipher}=await loadMediaConfig();if(!config.googleClientId||!config.googleClientSecret||config.googleClientId!==state.client)throw fail(409,'OAuth client changed.');
+  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',body:new URLSearchParams({client_id:config.googleClientId,client_secret:config.googleClientSecret,code,code_verifier:state.verifier,redirect_uri:url.origin+callbackPath,grant_type:'authorization_code'})});
+  if(!r.ok)throw fail(502,'OAuth exchange failed.');
+  const t=await r.json() as {access_token?:string;refresh_token?:string;scope?:string};
+  if(!t.access_token||!t.refresh_token||!checkScope(t.scope))throw fail(403,'Ứng dụng chỉ chấp nhận quyền drive.file.');
+  const folder=await googleFolder(t.access_token,config.googleFolderId);
+  config.googleRefreshToken=t.refresh_token;config.googleFolderId=folder;await saveMediaConfig(config,cipher);
+  return redirect(base+'?setup=drive-ready',303);
+ }
+ const e=await coreEnvironment();
+ if(action==='status'){const item=await catalogItem(url.searchParams.get('item')??'');return json(await status(e,item.item_id));}
+ if(action==='preview')return await preview(e,url.searchParams.get('id')??'');
+ return json({error:'Not found'},404);
+ }catch(err){if(params.action==='google-callback')return redirect(base+'?setup=drive-error',303);return safeError(err);}
+};
