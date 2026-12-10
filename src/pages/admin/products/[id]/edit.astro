@@ -91,27 +91,8 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       <span class="text-xs text-gray-400">Thay đổi tại đây được lưu tự động</span>
     </div>
 
-    <form
-      method="POST"
-      action={`/api/admin/products/${product.public_id}/images`}
-      enctype="multipart/form-data"
-      class="mb-6 flex flex-wrap items-center gap-3"
-    >
-      <input type="hidden" name="_action" value="add" />
-      <input
-        type="file"
-        name="images"
-        accept="image/*"
-        multiple
-        class="block w-full text-sm text-gray-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-white hover:file:bg-brand-hover sm:w-auto"
-      />
-      <button
-        type="submit"
-        class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
-      >
-        Thêm ảnh
-      </button>
-    </form>
+    <a class="mb-6 inline-block rounded border border-line px-4 py-2" href={`/admin/media-intake?item=${encodeURIComponent(product.public_id ?? "")}`}>Nạp ảnh gốc lên Google Drive</a>
+
 
     {/* Reuse a file already in the library. The picker is outside the upload
         form above — it posts its own attach request, and a nested form would be
