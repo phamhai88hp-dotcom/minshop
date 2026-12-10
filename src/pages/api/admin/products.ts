@@ -1,3 +1,4 @@
+import { parseProfile, saveProfile } from '../../../features/products/profile';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -41,14 +42,18 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   });
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
 
-  let mediaId: number | null = null;
-  const file = form.get('image');
-  if (file instanceof File && file.size > 0) {
-    const imgErr = validateImage(file);
-    if (imgErr) return redirect(fail(imgErr), 303);
-    // Every upload becomes a library item, whichever screen it came from.
-    const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
-    mediaId = media.id;
+  const profile = form.has('technique') ? parseProfile(form) : null;
+  if (typeof profile === 'string') return redirect(fail(profile),303);
+
+  const files = form.getAll('image').filter((file): file is File => file instanceof File && file.size > 0);
+  for (const file of files) {
+    const error = validateImage(file);
+    if (error) return redirect(fail(error),303);
+  }
+  const mediaIds:number[] = [];
+  for (const file of files) {
+    const media = await uploadMedia(env.DB,getStorage(),await optimizeUpload(file),file.name);
+    mediaIds.push(media.id);
   }
 
   const deliverable = form.get('deliverable');
@@ -69,7 +74,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     await setProductFile(env.DB, productId, await uploadDigitalFile(getFileStorage(), deliverable));
   }
-  if (mediaId !== null) {
+  for (const mediaId of mediaIds) {
     const attached = await attachMediaToProduct(env.DB, productId, mediaId);
     if (!attached.ok) {
       // The claim needs a product id, so the row has to exist first. Undo it
@@ -78,8 +83,8 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
       await deleteProduct(env.DB, productId);
       return redirect(fail(attached.error), 303);
     }
-    await syncPrimaryImage(env.DB, productId); // promotes it to products.image_key
   }
+  if (mediaIds.length) await syncPrimaryImage(env.DB, productId);
 
   // Category membership arrives as cat_ public IDs; resolve to row ids at the
   // boundary (unknown/stale values are dropped, matching the old invalid-id path).
@@ -93,6 +98,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // Keep the semantic-search index in sync (no-op unless vector search is on).
   // Never let an indexing hiccup block the create.
   const created = await getProduct(env.DB, productId);
+  if (profile && created?.public_id) await saveProfile(env.DB,created.public_id,profile);
   try {
     if (created) await indexProduct(created);
   } catch (err) {

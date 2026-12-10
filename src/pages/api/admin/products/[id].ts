@@ -1,3 +1,4 @@
+import { parseProfile, saveProfile } from '../../../../features/products/profile';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -139,6 +140,9 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   });
   if ('error' in parsed) return fail(parsed.error);
 
+  const profile = form.has('technique') ? parseProfile(form) : null;
+  if (typeof profile === 'string') return fail(profile);
+
   // Weights are checked before ANY write. applyVariantForm runs last, after the
   // image, product, and category mutations — reporting the error from there left
   // a half-saved edit behind the failure page.
@@ -215,6 +219,8 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   // validates every weight before it writes anything.
   const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit, managedStock);
   if (variantResult.error) return fail(variantResult.error);
+
+  if (profile) await saveProfile(env.DB,publicId,profile);
 
   // Re-embed for semantic search (no-op unless vector search is on).
   try {

@@ -73,6 +73,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     </a>
   </div>
   <ProductForm
+    profile={await env.DB.prepare("SELECT * FROM nt_profiles WHERE product_id=?").bind(product.public_id).first<Record<string,string|number|null>>()}
     action={`/api/admin/products/${product.public_id}`}
     submitLabel="Lưu thay đổi"
     product={product}
