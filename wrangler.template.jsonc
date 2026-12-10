@@ -65,7 +65,8 @@
   "vars": {
     "WORKERS_CACHE_DISABLED": "1",
     "NT_INVENTORY_ENABLED": "1",
-    "STORE_NAME": "Nguyệt Thư - Gốm & Decor",
+    "STORE_NAME": "Nguyệt Thu - Gốm & Decor",
+    "CANONICAL_ORIGIN": "https://gomnguyetthu.cv",
     "TIME_ZONE": "Asia/Ho_Chi_Minh"
     // Serve product images from an R2 custom domain (bypasses the Worker /images
     // route and unlocks on-demand delivery in Admin); connect a public custom
