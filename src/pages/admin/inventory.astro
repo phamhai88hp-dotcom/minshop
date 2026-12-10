@@ -8,7 +8,7 @@ const msg=Astro.url.searchParams.get('error')??Astro.url.searchParams.get('saved
 const labels:Record<string,string>={opening:'Số dư đầu',system:'Hệ thống / giữ hàng',deleted:'Xóa sản phẩm',receive:'Nhập',issue:'Xuất',damage:'Hư hỏng',return:'Hoàn nhập',count:'Điều chỉnh cho bán',external:'Đơn ngoài web',cancel:'Hủy đơn ngoài web'};
 ---
 <AdminLayout title="Quản lý kho" active="inventory">
- <h1 class="font-serif text-3xl">Quản lý kho</h1>
+ <div class="flex flex-wrap items-center justify-between gap-3"><h1 class="font-serif text-3xl">Quản lý kho</h1><div class="flex gap-2"><a href="/admin/products/new?intake=1" class="rounded border border-line px-3 py-2">Khai báo sản phẩm</a><a href="/admin/media-intake" class="rounded bg-brand px-3 py-2 text-white">Nạp ảnh / video gốc</a></div></div>
  <p class="mt-2 text-sm text-muted">Tồn tổng là số kiểm kê gần nhất; Cho bán là số khả dụng hiện tại của website. Khi có biến động sau kiểm kê, hệ thống nhắc đối chiếu lại tồn tổng.</p>
  {msg&&<p class="my-4 rounded border border-line p-3">{msg}</p>}
  <section class="my-6 rounded border border-line p-4">
