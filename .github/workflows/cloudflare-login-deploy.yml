@@ -2,7 +2,7 @@ name: Deploy canonical login and domain
 on:
   push:
     branches: [demo-vnd-ceramics]
-    paths: ['.github/workflows/cloudflare-login-deploy.yml']
+    paths: ['.github/workflows/cloudflare-login-deploy.yml', 'src/features/auth/rateLimit*', 'src/pages/login.astro']
   workflow_dispatch:
 permissions:
   contents: read
