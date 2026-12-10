@@ -44,8 +44,10 @@ jobs:
           import http.cookiejar, os, urllib.request, urllib.parse
           base = 'https://gomnguyetthu.cv'
           client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          client.addheaders = [('User-Agent','Minshop-Admin-QA/1.0')]
+          client.open(base+'/login', timeout=30).close()
           data = urllib.parse.urlencode({'password':os.environ['MINSHOP_ADMIN_PASSWORD']}).encode()
-          client.open(urllib.request.Request(base+'/login', data=data, headers={'Origin':base}), timeout=30).close()
+          client.open(urllib.request.Request(base+'/login', data=data, headers={'Origin':base,'Referer':base+'/login','Content-Type':'application/x-www-form-urlencoded'}), timeout=30).close()
           with client.open(base+'/admin/products/new',timeout=30) as response:
               html=response.read().decode()
               assert response.url.endswith('/admin/products/new')
