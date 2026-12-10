@@ -1,0 +1,42 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { mediaReadiness } from '../../features/integrations/nt-media';
+const {results:items}=await env.DB.prepare("SELECT s.item_id,s.sku,CASE WHEN s.kind='variant' THEN p.name||' / '||v.label ELSE p.name END name FROM nt_skus s JOIN products p ON p.public_id=s.product_id LEFT JOIN product_variants v ON v.public_id=s.item_id AND v.product_id=p.id WHERE s.kind='product' OR v.public_id IS NOT NULL ORDER BY s.sku LIMIT 500").all<{item_id:string;sku:string;name:string}>();
+const selected=Astro.url.searchParams.get('item');
+const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false}));
+const setup=Astro.url.searchParams.get('setup');
+---
+<AdminLayout title="Nạp tài nguyên gốc" active="inventory">
+ <h1 class="font-serif text-2xl">Nạp ảnh / video gốc</h1>
+ <p class="mt-2 text-sm text-muted">Tải trực tiếp lên Google Drive. Bản gốc không bị chỉnh sửa. AI nhận việc sau khi xác minh SHA-256 và SKU.</p>
+ {setup&&<p class="my-3 rounded border p-3">{setup==='drive-ready'?'Đã kết nối Drive.':'Chưa kết nối được Drive. Kiểm tra cấu hình OAuth.'}</p>}
+ <details class="my-4 rounded border border-line p-4" open={!readiness.drive||!readiness.supabase}>
+ <summary>Thiết lập kết nối · Supabase {readiness.supabase?'đã cấu hình':'chưa cấu hình'} · Drive {readiness.drive?'đã kết nối':'chưa kết nối'}</summary>
+ <p class="my-2 text-xs">Khóa bí mật được mã hóa trong kho D1 hiện có. Không gửi khóa qua chat. {readiness.vault?'':'Kho bí mật chưa sẵn sàng.'}</p>
+ <p class="my-2 break-all text-xs">Redirect URI: <code>{Astro.url.origin}/api/admin/nt-media/google-callback</code></p>
+ <form id="nt-config" class="grid gap-2 sm:grid-cols-2">
+ <label>Supabase project ref<input name="projectRef" class="block w-full border p-2"/></label>
+ <label>Supabase secret key<input name="supabaseKey" type="password" autocomplete="off" class="block w-full border p-2"/></label>
+ <label>Google OAuth client ID<input name="googleClientId" class="block w-full border p-2"/></label>
+ <label>Google OAuth client secret<input name="googleClientSecret" type="password" autocomplete="off" class="block w-full border p-2"/></label>
+ <button class="border p-2">Lưu cấu hình</button>
+ </form>
+ <form action="/api/admin/nt-media/google-authorize" method="POST" class="my-3"><button disabled={!readiness.googleClient} class="rounded border p-2">Kết nối Google Drive (drive.file)</button></form>
+ <button id="nt-agent" disabled={readiness.agent} class="rounded border p-2">Tạo mã kết nối AI Local</button>
+ <pre id="nt-agent-result" class="break-all whitespace-pre-wrap"></pre>
+ </details>
+ <section class="my-4 rounded border border-line p-4">
+ <div class="flex flex-wrap gap-3"><a href="/admin/products/new?intake=1" class="underline">Khai báo sản phẩm mới</a><a href="/admin/product-profiles" class="underline">Hồ sơ sản phẩm</a><a href="/admin/inventory" class="underline">Tồn tổng / Cho bán</a></div>
+ <form id="nt-upload" class="mt-4 grid gap-3">
+ <label>SKU<select id="nt-item" required class="block w-full rounded border p-2"><option value="">Chọn sản phẩm</option>{items.map(x=><option value={x.item_id} selected={x.item_id===selected}>{x.sku} — {x.name}</option>)}</select></label>
+ <label>Ảnh / video nguyên bản<input id="nt-files" type="file" multiple accept="image/*,video/*,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" required class="block w-full"/></label>
+ <p class="text-xs text-muted">Tối đa 20 GiB/tệp. Chọn lại cùng tệp để khôi phục phiên tải. Ảnh RAW/HEIC có thể cần bộ giải mã bổ sung trên máy AI.</p>
+ <button disabled={!readiness.drive||!readiness.supabase} class="rounded bg-brand px-4 py-2 text-white">Tải trực tiếp lên Drive</button>
+ <progress id="nt-progress" max="100" value="0" class="w-full"></progress><p id="nt-status" aria-live="polite"></p>
+ </form>
+ <pre id="nt-log" aria-live="polite" class="whitespace-pre-wrap text-sm"></pre>
+ </section>
+ <section><h2 class="text-xl">Ảnh gốc và bản web chờ duyệt</h2><button id="nt-refresh" class="my-2 rounded border p-2">Làm mới trạng thái</button><div id="nt-results" class="grid gap-3"></div></section>
+ <script is:inline type="module" src="/nt-media/intake.mjs"></script>
+</AdminLayout>
