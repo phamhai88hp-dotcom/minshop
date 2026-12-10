@@ -14,5 +14,5 @@
 ## Accepted demo checkpoint — 2026-12-10
 See [demo-v1 handover](nguyet-thu-demo-v1.md) for evidence, limitations and recovery boundaries. Keep the website as the control plane; never make a media-generation engine run inline with storefront requests. GitHub stores code, not the live business database or original media archive.
 
-## Supabase integration — proposed next phase
-See [architecture decision and integration gates](nguyet-thu-supabase.md). Supabase will own AI/media orchestration, quality review, publishing jobs and derived analytics; D1 remains the only authority for sellable stock, product publication and orders. No runtime changes until project credentials, schema tests and isolation checks are verified.
+## Supabase integration — foundation active
+See [architecture decision and integration gates](nguyet-thu-supabase.md). Supabase will own AI/media orchestration, quality review, publishing jobs and derived analytics; D1 remains the only authority for sellable stock, product publication and orders. Hosted foundation is applied; no production runtime changes until project credentials and isolation checks are verified. See [resource and workflow allocation](nguyet-thu-operating-model.md).

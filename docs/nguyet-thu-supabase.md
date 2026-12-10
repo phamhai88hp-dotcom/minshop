@@ -1,5 +1,5 @@
 # GitHub – Supabase – Cloudflare: integration decision
-Date: 2026-12-10. Status: proposed architecture; no Supabase project or runtime integration verified yet.
+Date: 2026-12-10. Status: hosted foundation applied and tested; runtime connection to Cloudflare and Drive pending. Resource/workflow allocation is defined in [operating model](nguyet-thu-operating-model.md).
 Baseline: demo-v1-stable. Implement on demo-vnd-ceramics without modifying the accepted checkpoint.
 
 ## Ownership
