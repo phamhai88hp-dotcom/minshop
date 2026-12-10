@@ -1,0 +1,21 @@
+name: Nguyet Thu AI direct upload checks
+on:
+  push:
+    branches: ['nguyet-thu-ai/data-channels']
+    paths: ['data-gateway/**','.github/workflows/nt-direct-upload.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - run: node --check data-gateway/worker.mjs && node --input-type=module --check < data-gateway/public/app.js
+      - run: node --test data-gateway/worker.test.mjs
