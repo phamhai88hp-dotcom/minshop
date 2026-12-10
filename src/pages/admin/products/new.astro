@@ -15,9 +15,12 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 <AdminLayout title="Thêm sản phẩm" active="products">
   <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; Quay lại danh sách sản phẩm</a>
   <h1 class="mt-4 mb-6 text-2xl font-bold">Thêm sản phẩm</h1>
+  <p class="mb-4 text-sm text-muted">Sản phẩm mới được lưu ở trạng thái chưa công khai. Nạp ảnh gốc lên Drive sau khi hệ thống cấp SKU.</p>
   <ProductForm
-    action="/api/admin/products"
-    submitLabel="Tạo sản phẩm"
+    action="/api/admin/products?intake=1"
+    submitLabel="Lưu sản phẩm và nạp ảnh gốc"
+    showImage={false}
+    intakeMode={true}
     categoryOptions={categoryOptions}
     error={error}
     weightUnit={weightUnit}
