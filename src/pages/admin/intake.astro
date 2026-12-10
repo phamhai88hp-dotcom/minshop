@@ -1,0 +1,56 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { generatePublicId } from '../../features/ids/publicId';
+import { purgeCacheTags } from '../../features/cache/purge';
+
+const fields = [
+  {key:'nt_facebook', label:'Link Facebook'},
+  {key:'nt_zalo', label:'Link Zalo'},
+  {key:'nt_bank', label:'Hướng dẫn chuyển khoản (ngân hàng, số tài khoản, chủ tài khoản)'}
+];
+let error='';
+if (Astro.request.method==='POST') {
+ const form=await Astro.request.formData();
+ try {
+   if (form.get('action')==='contacts') {
+     const writes=fields.map(({key})=>{
+       const value=String(form.get(key) ?? '').trim();
+       if (value.length>400) throw Error('Thông tin quá dài.');
+       if (value && key!=='nt_bank') {
+         let url:URL;
+         try {url=new URL(value);} catch {throw Error('Link cần bắt đầu bằng https://.');}
+         const hosts=key==='nt_zalo'?['zalo.me']:['facebook.com','www.facebook.com','m.facebook.com','fb.com','m.me'];
+         if (url.protocol!=='https:' || !hosts.includes(url.hostname) || url.username || url.password || url.port || url.pathname==='/') throw Error('Kiểm tra lại link đến trang liên hệ của cửa hàng.');
+       }
+       return env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key,value);
+     });
+     await env.DB.batch(writes);
+     await purgeCacheTags(['shell']).catch(()=>console.warn('Contact cache purge failed'));
+   } else if (form.get('action')==='import') {
+     const file=form.get('data');
+     if (!(file instanceof File) || file.size>100000) throw Error('Chọn tệp JSON tối đa 100 KB.');
+     let rows;
+     try {rows=JSON.parse(await file.text());} catch {throw Error('Tệp JSON không hợp lệ.');}
+     if (!Array.isArray(rows) || !rows.length || rows.length>50) throw Error('Mỗi tệp cần từ 1 đến 50 sản phẩm.');
+     const statements=rows.map((r,i)=>{
+       if (!r || typeof r.name!=='string' || !r.name.trim() || r.name.length>150 || typeof r.slug!=='string' || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(r.slug) || r.slug.length>100 || !Number.isSafeInteger(r.price_vnd) || r.price_vnd<0 || r.price_vnd>1000000000) throw Error('Kiểm tra tên, slug và giá tại dòng '+(i+1)+'.');
+       return env.DB.prepare("INSERT INTO products(public_id,name,slug,price_cents,currency,stock,active,requires_shipping) VALUES(?,?,?,?,'vnd',0,0,1)").bind(generatePublicId('product'),r.name.trim(),r.slug,r.price_vnd);
+     });
+     try {await env.DB.batch(statements);} catch {throw Error('Chưa nhập tệp. Kiểm tra slug trùng với sản phẩm hiện có hoặc trong tệp.');}
+   } else throw Error('Thao tác không hợp lệ.');
+   return Astro.redirect('/admin/intake?saved=1',303);
+ } catch(e) {error=e instanceof Error && !e.message.includes('D1') ? e.message : 'Chưa lưu được. Vui lòng thử lại.';}
+}
+const values=await env.DB.prepare("SELECT key,value FROM settings WHERE key IN ('nt_facebook','nt_zalo','nt_bank')").all<{key:string;value:string}>();
+const current=Object.fromEntries(values.results.map(r=>[r.key,r.value]));
+---
+<AdminLayout title="Nhập hàng & dữ liệu" active="intake">
+<h1 class="mb-5 font-serif text-3xl">Nhập hàng & dữ liệu</h1>
+{error && <p role="alert">{error}</p>}{Astro.url.searchParams.has('saved') && <p role="status">Đã lưu.</p>}
+<div class="grid gap-5">
+<section class="rounded border p-4"><h2 class="mb-3 text-xl">Nhập hàng</h2><div class="flex flex-wrap gap-4"><a class="underline" href="/admin/inventory">Ghi phiếu nhập kho</a><a class="underline" href="/admin/products/new">Thêm sản phẩm</a><a class="underline" href="/admin/product-profiles">Nhập thông số SKU</a></div></section>
+<form method="post" action="/api/admin/media" enctype="multipart/form-data" class="grid gap-3 rounded border p-4"><h2 class="text-xl">Tải ảnh sản phẩm</h2><label>Chọn một hoặc nhiều ảnh, tối đa 5 MB/ảnh<input class="block" name="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple required/></label><button class="w-fit rounded bg-brand px-4 py-2 text-white">Tải vào thư viện ảnh</button><a class="underline" href="/admin/products">Gắn ảnh vào sản phẩm</a></form>
+<form method="post" enctype="multipart/form-data" class="grid gap-3 rounded border p-4"><input type="hidden" name="action" value="import"/><h2 class="text-xl">Nhập danh sách sản phẩm</h2><label>Tệp JSON, tối đa 50 sản phẩm<input type="file" name="data" accept=".json" required class="block"/></label><pre class="overflow-x-auto text-xs">{JSON.stringify([{name:'Bình men lam',slug:'binh-men-lam',price_vnd:350000}],null,2)}</pre><p>Sản phẩm được lưu ở dạng nháp, tồn ban đầu bằng 0.</p><button class="w-fit rounded bg-brand px-4 py-2 text-white">Nhập dữ liệu</button></form>
+<form method="post" class="grid gap-3 rounded border p-4"><input type="hidden" name="action" value="contacts"/><h2 class="text-xl">Liên hệ và chuyển khoản</h2>{fields.map(f=><label>{f.label}<input class="block w-full rounded border p-2" type={f.key==='nt_bank'?'text':'url'} name={f.key} maxlength="400" value={current[f.key] ?? ''}/></label>)}<button class="w-fit rounded bg-brand px-4 py-2 text-white">Lưu thông tin cửa hàng</button></form>
+</div></AdminLayout>

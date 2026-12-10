@@ -161,11 +161,11 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
               <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
             </div>
 
-            {methods.length === 0 ? (
-              <p class="mt-4 rounded-lg border border-dashed border-line px-5 py-4 text-center text-sm text-muted">
-                Chưa thể thanh toán lúc này.
-              </p>
-            ) : (
+            <div class="my-4 grid gap-2">
+              <a class="rounded-lg bg-brand px-5 py-3 text-on-brand" href="/dat-hang?method=cod">Thanh toán khi nhận hàng (COD)</a>
+              <a class="rounded-lg border border-line px-5 py-3" href="/dat-hang?method=transfer">Chuyển khoản ngân hàng</a>
+            </div>
+            {methods.length === 0 ? null : (
             <form method="POST" action="/api/checkout" class="mt-4 space-y-2">
               <input type="hidden" name="source" value="cart" />
               {destination.showSelect && (

@@ -1,0 +1,26 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { formatPrice } from '../../config';
+import { purgeCacheTags } from '../../features/cache/purge';
+const states:Record<string,string>={new:'Chờ thu tiền',paid:'Đã thu tiền',cancelled:'Đã hủy'};
+let error='';
+if (Astro.request.method==='POST') {
+ const data=await Astro.request.formData();
+ const next=String(data.get('status'));
+ if (next==='paid' || next==='cancelled') {
+   try {
+     const updated=await env.DB.prepare("UPDATE nt_manual_orders SET status=? WHERE id=? AND status='new'").bind(next,String(data.get('id'))).run();
+     if (updated.meta.changes && next==='cancelled') await purgeCacheTags(['catalog','shell']).catch(()=>console.warn('Manual cancellation cache purge failed'));
+     return Astro.redirect('/admin/manual-orders',303);
+   } catch {error='Chưa cập nhật được đơn. Kiểm tra SKU và tồn kho.';}
+ }
+}
+const page=Math.max(1,Math.min(100000,Number.parseInt(Astro.url.searchParams.get('page') ?? '1') || 1));
+const rows=await env.DB.prepare('SELECT * FROM nt_manual_orders ORDER BY created_at DESC,id DESC LIMIT 26 OFFSET ?').bind((page-1)*25).all<{id:string;method:string;status:string;name:string;phone:string;address:string;total_vnd:number;items:string;created_at:string}>();
+---
+<AdminLayout title="Đơn COD / chuyển khoản" active="manual">
+<h1 class="mb-4 font-serif text-3xl">Đơn COD / chuyển khoản</h1>{error && <p role="alert">{error}</p>}
+{!rows.results.length && <p>Chưa có đơn hàng.</p>}
+{rows.results.slice(0,25).map(r=><section class="mb-4 grid gap-2 rounded border p-4"><h2 class="font-semibold">{r.id.slice(0,8).toUpperCase()} · {r.method==='cod'?'COD':'Chuyển khoản'} · {states[r.status]}</h2><p>{r.created_at} UTC · {r.name} · {r.phone}</p><p>{r.address}</p>{JSON.parse(r.items).map((i:{name:string;qty:number;price:number})=><p>{i.name} × {i.qty} · {formatPrice(i.price*i.qty)}</p>)}<strong>{formatPrice(r.total_vnd)}</strong>{r.status==='new' && <form method="post" class="flex flex-wrap gap-4"><input type="hidden" name="id" value={r.id}/><button class="rounded border p-2" name="status" value="paid">Xác nhận đã thu tiền</button><button class="rounded border p-2" name="status" value="cancelled">Hủy đơn và trả tồn</button></form>}</section>)}
+<nav class="flex gap-4">{page>1 && <a href={'?page='+(page-1)}>Trang trước</a>}{rows.results.length>25 && <a href={'?page='+(page+1)}>Trang sau</a>}</nav></AdminLayout>

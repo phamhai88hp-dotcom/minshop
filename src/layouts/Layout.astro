@@ -137,6 +137,15 @@ const shell = buildShellModel({
       <slot />
     </main>
 
+    {(Astro.locals.settings?.facebookUrl || Astro.locals.settings?.zaloUrl) && (
+      <details class="fixed bottom-3 right-3 z-30 rounded-lg border border-line bg-surface px-4 py-2 text-sm shadow-lg">
+        <summary class="cursor-pointer font-medium">Liên hệ cửa hàng</summary>
+        <nav aria-label="Liên hệ cửa hàng" class="grid gap-1 pt-2">
+          {Astro.locals.settings.facebookUrl && <a class="py-2 underline" href={Astro.locals.settings.facebookUrl} target="_blank" rel="noopener noreferrer">Facebook ↗</a>}
+          {Astro.locals.settings.zaloUrl && <a class="py-2 underline" href={Astro.locals.settings.zaloUrl} target="_blank" rel="noopener noreferrer">Zalo ↗</a>}
+        </nav>
+      </details>
+    )}
     <StoreFooter model={shell} />
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS

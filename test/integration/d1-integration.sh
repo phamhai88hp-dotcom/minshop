@@ -707,3 +707,15 @@ ceramic_stock="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --
   --command "SELECT stock FROM products WHERE slug='d01';" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
 [[ "$ceramic_stock" == "3" ]] || { echo "Ceramic stock mismatch: $ceramic_stock" >&2; exit 1; }
 echo "Nguyệt Thư demo passed: 5 products, 15 served photos, VND checkout and stock settlement"
+
+# A bookmarked checkout must respect the merchant disabling demo after it was opened.
+npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT OR REPLACE INTO settings (key,value) VALUES ('payment_methods_disabled','demo')" >/dev/null
+product_id="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
+  --command "SELECT public_id FROM products WHERE slug='d01'" | node -p 'JSON.parse(require("fs").readFileSync(0))[0].results[0].public_id')"
+blocked_checkout="$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{redirect_url}' \
+  "http://127.0.0.1:$test_port/checkout?method=demo&product_id=$product_id")"
+[[ "$blocked_checkout" == "303 http://127.0.0.1:$test_port/cart" ]] || {
+  echo "Disabled demo checkout returned $blocked_checkout" >&2
+  exit 1
+}

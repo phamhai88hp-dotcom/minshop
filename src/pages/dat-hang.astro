@@ -1,0 +1,68 @@
+---
+import { env } from 'cloudflare:workers';
+import {parseCartKey} from '../features/cart/key';
+import Layout from '../layouts/Layout.astro';
+import { readCart, resolveCart, clearCart } from '../features/cart/cart';
+import { formatPrice } from '../config';
+import { quoteShipping } from '../features/shipping/calculator';
+import { shipmentWeightFor } from '../features/shipping/lines';
+import { shippingFor } from '../features/shipping/effective';
+import { purgeCacheTags } from '../features/cache/purge';
+import { CACHE_TAG } from '../features/cache/tags';
+
+const item=Astro.url.searchParams.get('item');
+if (!(item ? Astro.locals.settings?.buyNowEnabled : Astro.locals.settings?.cartEnabled)) return Astro.redirect('/cart',303);
+if (item && !parseCartKey(item)) return Astro.redirect('/products',303);
+const form = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
+const field = (key:string) => String(form?.get(key) ?? '').trim();
+const receipt = Astro.cookies.get('nt_receipt')?.value;
+const done = !form && receipt && Astro.url.searchParams.get('order') === receipt;
+const savedOrder = done ? await env.DB.prepare('SELECT method,total_vnd FROM nt_manual_orders WHERE id=?').bind(receipt).first<{method:string;total_vnd:number}>() : null;
+const bank = savedOrder?.method==='transfer' ? await env.DB.prepare("SELECT value FROM settings WHERE key='nt_bank'").first<string>('value') : null;
+const method = (field('method') || Astro.url.searchParams.get('method')) === 'transfer' ? 'transfer' : 'cod';
+const { lines, subtotalCents } = await resolveCart(env.DB,item ? {[item]:1} : readCart(Astro.cookies));
+if (!done && !lines.length) return Astro.redirect('/cart',303);
+const ship = shippingFor(Astro.locals.settings);
+const weight = shipmentWeightFor(lines);
+const rates = quoteShipping(ship.config,{country:'VN',subtotalCents,...weight}).options;
+const rate = rates.filter(r=>!r.pickup).sort((a,b)=>a.amountCents-b.amountCents)[0];
+const fee = rate?.amountCents ?? 0;
+const total = subtotalCents + fee;
+let error = '';
+if (!done && (ship.issue || !ship.config.enabled || !rate || lines.some(l=>!l.product.requires_shipping))) error='Cửa hàng chưa có phương án giao phù hợp cho giỏ hàng này.';
+const token = form ? field('token') : crypto.randomUUID();
+if (form && !error) {
+  if (!/^[0-9a-f-]{36}$/.test(token) || field('total') !== String(total)) error='Giỏ hàng hoặc phí giao đã thay đổi. Vui lòng kiểm tra lại.';
+  else if (!field('name') || field('name').length>100 || !/^[+0-9 ()-]{8,20}$/.test(field('phone')) || !field('address') || field('address').length>450) error='Vui lòng kiểm tra tên, số điện thoại và địa chỉ.';
+  else {
+    const items = lines.map(l=>({sku:l.variant?.public_id ?? l.product.public_id,name:[l.product.name,l.variant?.label,...l.extras.map(e=>e.label)].filter(Boolean).join(' · '),qty:l.qty,price:l.unitPriceCents}));
+    try {
+      await env.DB.prepare('INSERT INTO nt_manual_orders(id,method,name,phone,address,items,total_vnd,shipping_vnd) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING')
+        .bind(token,method,field('name'),field('phone'),field('address'),JSON.stringify(items),total,fee).run();
+    } catch { error='Chưa ghi được đơn. Hãy kiểm tra lại số lượng trong giỏ hoặc liên hệ cửa hàng.'; }
+    if (!error) {
+      if (!item) clearCart(Astro.cookies);
+      Astro.cookies.set('nt_receipt',token,{path:'/dat-hang',httpOnly:true,sameSite:'lax',secure:Astro.url.protocol==='https:',maxAge:86400});
+      await purgeCacheTags([CACHE_TAG.catalog,...lines.map(l=>CACHE_TAG.product(l.product.public_id!))]).catch(()=>console.warn('Manual checkout cache purge failed'));
+      return Astro.redirect('/dat-hang?order='+token,303);
+    }
+  }
+}
+---
+<Layout title="Đặt hàng">
+  <div class="mx-auto max-w-lg space-y-4">
+  {done ? <><h1 class="font-serif text-3xl">Đã nhận đơn hàng</h1><p>Mã đơn <strong>{receipt?.slice(0,8).toUpperCase()}</strong>. Cửa hàng sẽ liên hệ qua số điện thoại đã cung cấp.</p>{savedOrder && <p>{savedOrder.method==='cod'?'Trả khi nhận hàng':'Chuyển khoản'} · {formatPrice(savedOrder.total_vnd)}</p>}{bank && <p>{bank} · Nội dung chuyển khoản: {receipt?.slice(0,8).toUpperCase()}</p>}<a href="/products" class="underline">Tiếp tục mua sắm</a></> :
+  <><h1 class="font-serif text-3xl">Đặt hàng</h1>
+  {lines.map(l=><p>{l.product.name} × {l.qty} · {formatPrice(l.lineTotalCents)}</p>)}
+  <p>Giao nội địa Việt Nam · {rate?.label} · {formatPrice(fee)}</p><strong>Tổng cộng {formatPrice(total)}</strong>
+  {error && <p role="alert">{error}</p>}
+  <form method="post" class="grid gap-4">
+    <input type="hidden" name="token" value={token}/><input type="hidden" name="total" value={total}/>
+    <label>Hình thức thanh toán<select name="method" class="block w-full rounded border p-2"><option value="cod" selected={method==='cod'}>COD – trả khi nhận hàng</option><option value="transfer" selected={method==='transfer'}>Chuyển khoản – cửa hàng gửi thông tin sau khi xác nhận</option></select></label>
+    <label>Người nhận<input name="name" autocomplete="name" required maxlength="100" value={field('name')} class="block w-full rounded border p-2"/></label>
+    <label>Số điện thoại<input type="tel" name="phone" autocomplete="tel" required maxlength="20" value={field('phone')} class="block w-full rounded border p-2"/></label>
+    <label>Địa chỉ giao hàng<textarea name="address" autocomplete="street-address" required maxlength="450" class="block w-full rounded border p-2">{field('address')}</textarea></label>
+    <button class="rounded bg-brand p-3 text-on-brand">Xác nhận đặt hàng</button>
+  </form><a class="underline" href="/cart">Quay lại giỏ</a></>}
+  </div>
+</Layout>

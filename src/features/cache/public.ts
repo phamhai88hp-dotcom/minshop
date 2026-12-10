@@ -48,6 +48,7 @@ export function isPrivatePath(pathname: string): boolean {
     pathname.startsWith('/partials/') ||
     pathname === '/express' ||
     pathname === '/cart' ||
+    pathname === '/dat-hang' ||
     pathname === '/checkout' ||
     pathname === '/api/cart' ||
     pathname === '/api/checkout'
