@@ -30,6 +30,7 @@ const fail = (msg: string) => `/admin/products/new?error=${encodeURIComponent(ms
 
 // POST /api/admin/products — create a product (with optional image), then redirect.
 export const POST: APIRoute = async ({ request, redirect, locals }) => {
+  const intake = new URL(request.url).searchParams.get('intake') === '1';
   const form = await request.formData();
   // The store's display unit, plus whether a blank weight would make this product
   // unsellable (every enabled zone prices by weight). Both come from settings the
@@ -44,6 +45,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   let mediaId: number | null = null;
   const file = form.get('image');
   if (file instanceof File && file.size > 0) {
+    if (intake) return redirect(fail('Nạp ảnh gốc qua cổng Google Drive sau khi lưu sản phẩm.'),303);
     const imgErr = validateImage(file);
     if (imgErr) return redirect(fail(imgErr), 303);
     // Every upload becomes a library item, whichever screen it came from.
@@ -65,7 +67,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // Writing the uploaded key here directly would be an UNGUARDED reference: the
   // media row is unreferenced until the attach lands, so a concurrent library
   // delete could leave the product pointing at an object that no longer exists.
-  const productId = await createProduct(env.DB, { ...parsed.data, image_key: null, slug });
+  const productId = await createProduct(env.DB, { ...parsed.data, ...(intake ? { active: 0 } : {}), image_key: null, slug });
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     await setProductFile(env.DB, productId, await uploadDigitalFile(getFileStorage(), deliverable));
   }
@@ -103,5 +105,6 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     CACHE_TAG.catalog,
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
+  if (intake && created?.public_id) return redirect('/admin/media-intake?item='+encodeURIComponent(created.public_id),303);
   return redirect('/admin/products', 303);
 };
