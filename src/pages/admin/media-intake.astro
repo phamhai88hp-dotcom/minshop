@@ -6,11 +6,13 @@ const {results:items}=await env.DB.prepare("SELECT s.item_id,s.sku,CASE WHEN s.k
 const selected=Astro.url.searchParams.get('item');
 const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false}));
 const setup=Astro.url.searchParams.get('setup');
+const step=Astro.url.searchParams.get('step')??'';
+const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc cookie không hợp lệ. Hãy bắt đầu lại từ trang này.',consent:'Google chưa cấp quyền. Kiểm tra tài khoản Test users và xác nhận quyền.',config:'Không đọc được cấu hình OAuth đã lưu.',client:'Google từ chối Client ID hoặc Client Secret.',grant:'Mã xác thực hết hạn hoặc không hợp lệ. Hãy kết nối lại.',token:'Không đổi được mã xác thực với Google.',scope:'Thiếu refresh token hoặc quyền drive.file không đúng.',root:'Không truy cập hoặc tạo được thư mục gốc. Kiểm tra Drive API và tài khoản.',folders:'Không tạo hoặc xác minh được các thư mục con.',save:'Không lưu được kết nối đã xác thực.'};
 ---
 <AdminLayout title="Nạp tài nguyên gốc" active="intake">
  <h1 class="font-serif text-2xl">Nạp ảnh / video gốc</h1>
  <p class="mt-2 text-sm text-muted">Tải trực tiếp lên Google Drive. Bản gốc không bị chỉnh sửa. AI nhận việc sau khi xác minh SHA-256 và SKU.</p>
- {setup&&<p class="my-3 rounded border p-3">{setup==='drive-ready'?'Đã kết nối Drive.':'Chưa kết nối được Drive. Kiểm tra cấu hình OAuth.'}</p>}
+ {setup&&<p class="my-3 rounded border p-3">{setup==='drive-ready'?'Đã kết nối Drive.':(errors[step]??'Chưa kết nối được Drive. Kiểm tra cấu hình OAuth.')}</p>}
  <details class="my-4 rounded border border-line p-4" open={!readiness.drive||!readiness.supabase}>
  <summary>Thiết lập kết nối · Supabase {readiness.supabase?'đã cấu hình':'chưa cấu hình'} · Drive {readiness.drive?'đã kết nối':'chưa kết nối'}</summary>
  <p class="my-2 text-xs">Khóa bí mật được mã hóa trong kho D1 hiện có. Không gửi khóa qua chat. {readiness.vault?'':'Kho bí mật chưa sẵn sàng.'}</p>

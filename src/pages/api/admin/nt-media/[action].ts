@@ -78,6 +78,7 @@ export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
  }catch(err){return safeError(err);}
 };
 export const GET:APIRoute=async({url,params,cookies,redirect})=>{
+ let stage='state';
  try{
  const action=params.action;
  if(action==='google-callback'){
@@ -86,15 +87,22 @@ export const GET:APIRoute=async({url,params,cookies,redirect})=>{
   if(!kek||!encrypted)throw fail(403,'OAuth state missing.');
   const plaintext=await decryptSecret(kek,encrypted);if(!plaintext)throw fail(403,'Invalid OAuth state.');
   const state=JSON.parse(plaintext) as {state:string;verifier:string;origin:string;client:string;expires:number};
+  if(url.searchParams.has('error')){stage='consent';throw fail(403,'Consent not completed');}
   const code=url.searchParams.get('code');
   if(!code||url.searchParams.get('state')!==state.state||state.origin!==url.origin||Date.now()>state.expires)throw fail(403,'OAuth state expired.');
+  stage='config';
   const {config,cipher}=await loadMediaConfig();if(!config.googleClientId||!config.googleClientSecret||config.googleClientId!==state.client)throw fail(409,'OAuth client changed.');
+  stage='token';
   const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',body:new URLSearchParams({client_id:config.googleClientId,client_secret:config.googleClientSecret,code,code_verifier:state.verifier,redirect_uri:url.origin+callbackPath,grant_type:'authorization_code'})});
-  if(!r.ok)throw fail(502,'OAuth exchange failed.');
+  if(!r.ok){const v=await r.json().catch(()=>({})) as {error?:string};if(v.error==='invalid_client')stage='client';else if(v.error==='invalid_grant')stage='grant';throw fail(502,'OAuth exchange failed.');}
   const t=await r.json() as {access_token?:string;refresh_token?:string;scope?:string};
+  stage='scope';
   if(!t.access_token||!t.refresh_token||!checkScope(t.scope))throw fail(403,'Ứng dụng chỉ chấp nhận quyền drive.file.');
+  stage='root';
   const folder=await googleFolder(t.access_token,config.googleFolderId);
+  stage='folders';
   await ensureIntakeFolders(t.access_token,folder);
+  stage='save';
   config.googleRefreshToken=t.refresh_token;config.googleFolderId=folder;await saveMediaConfig(config,cipher);
   return redirect(base+'?setup=drive-ready',303);
  }
@@ -102,5 +110,5 @@ export const GET:APIRoute=async({url,params,cookies,redirect})=>{
  if(action==='status'){const item=await catalogItem(url.searchParams.get('item')??'');return json(await status(e,item.item_id));}
  if(action==='preview')return await preview(e,url.searchParams.get('id')??'');
  return json({error:'Not found'},404);
- }catch(err){if(params.action==='google-callback')return redirect(base+'?setup=drive-error',303);return safeError(err);}
+ }catch(err){if(params.action==='google-callback'){console.warn(JSON.stringify({event:'nt_drive_callback_failed',stage}));return redirect(base+'?setup=drive-error&step='+stage,303);}return safeError(err);}
 };
