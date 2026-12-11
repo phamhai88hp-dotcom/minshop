@@ -150,8 +150,8 @@ const inputClass =
   </label>
 
   <script>
-    const category = document.querySelector<HTMLSelectElement>('[data-sku-category]');
-    const skuField = document.querySelector<HTMLInputElement>('#sku');
+    const category = document.querySelector('[data-sku-category]') as unknown as HTMLSelectElement | null;
+    const skuField = document.querySelector('#sku') as unknown as HTMLInputElement | null;
     let manuallyEdited = Boolean(skuField?.value);
     skuField?.addEventListener('input', () => { manuallyEdited = true; });
     category?.addEventListener('change', () => {
