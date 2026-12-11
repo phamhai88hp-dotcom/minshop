@@ -11,6 +11,7 @@ interface Props {
   submitLabel: string;
   product?: Product | null;
   sku?: string | null;
+  skuCategoryId?: number | null;
   error?: string | null;
   /** Depth-tagged categories to choose from (empty = no categories yet). */
   categoryOptions?: CategoryOption[];
@@ -34,6 +35,7 @@ const {
   submitLabel,
   product = null,
   sku = null,
+  skuCategoryId = null,
   error = null,
   categoryOptions = [],
   selectedCategoryIds = [],
@@ -72,7 +74,7 @@ const inputClass =
 
   {categoryOptions.length > 0 && (
     <fieldset class="rounded-md border border-line p-4">
-      <legend class="px-1 text-sm font-medium">1. Chọn danh mục chính trước</legend>
+      <legend class="px-1 text-sm font-medium">1. Chọn danh mục trước</legend>
       <label for="sku-category" class="block text-sm">Danh mục chính</label>
       <select id="sku-category" name="sku_category" required class={inputClass} data-sku-category>
         <option value="">Chọn danh mục</option>
@@ -103,7 +105,7 @@ const inputClass =
   </div>
 
   <div>
-    <label class="block text-sm font-medium" for="description">Mô tả</label>
+    <label class="block text-sm font-medium" for="description">Mô tả sản phẩm</label>
     <textarea id="description" name="description" rows="3" class={inputClass}
       >{product?.description ?? ''}</textarea>
       <p class="mt-1 text-xs text-gray-500">Mô tả sản phẩm hiển thị trên cửa hàng.</p>
@@ -111,11 +113,11 @@ const inputClass =
 
   <div class="grid grid-cols-2 gap-4">
     <div>
-      <label class="block text-sm font-medium" for="price">Giá bán ({defaultCurrency.toUpperCase()})</label>
+      <label class="block text-sm font-medium" for="price">Giá bán (VNĐ)</label>
       <input id="price" name="price" type="number" step={priceStep} min="0" required value={price} class={inputClass} />
     </div>
     <div>
-      <label class="block text-sm font-medium" for="stock">Số lượng cho bán</label>
+      <label class="block text-sm font-medium" for="stock">Số lượng tồn ban đầu</label>
       <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} readonly={Boolean(product)} class={inputClass} />
       {product && <a href="/admin/inventory" class="mt-1 block text-xs underline">Thay đổi số cho bán tại Quản lý kho</a>}
     </div>
@@ -164,7 +166,7 @@ const inputClass =
 
   <label class="flex items-center gap-2 text-sm">
     <input name="active" type="checkbox" checked={product ? product.active === 1 : true} class="h-4 w-4" />
-    Đang bán (hiển thị trên cửa hàng)
+    Đăng bán sản phẩm
   </label>
 
   <script>
