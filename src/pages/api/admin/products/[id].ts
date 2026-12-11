@@ -140,8 +140,12 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   });
   if ('error' in parsed) return fail(parsed.error);
 
-  const profile = form.has('technique') ? parseProfile(form) : null;
+  const profile = parseProfile(form);
   if (typeof profile === 'string') return fail(profile);
+  const sku = String(form.get('sku') ?? '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(sku)) return fail('Mã sản phẩm cần từ 2 đến 32 ký tự chữ, số, gạch ngang hoặc gạch dưới.');
+  const duplicateSku = await env.DB.prepare('SELECT 1 FROM nt_skus WHERE sku=? COLLATE NOCASE AND item_id<>?').bind(sku,publicId).first();
+  if (duplicateSku) return fail('Mã sản phẩm đã tồn tại. Hãy chọn mã khác.');
 
   // Weights are checked before ANY write. applyVariantForm runs last, after the
   // image, product, and category mutations — reporting the error from there left
@@ -207,8 +211,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
 
   // Replace category links (empty set clears them). Membership arrives as cat_
   // public IDs and is resolved to row ids here at the boundary.
-  const categoryPublicIds = form
-    .getAll('category')
+  const categoryPublicIds = [form.get('sku_category'), ...form.getAll('category')]
     .map((v) => parsePublicId(v, 'category'))
     .filter((v): v is string => v !== null);
   const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map((c) => c.id);
@@ -222,7 +225,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
 
   if (profile) await saveProfile(env.DB,publicId,profile);
 
-  // Re-embed for semantic search (no-op unless vector search is on).
+  if (profile) await saveProfile(env.DB,publicId,profile,sku);\n\n  // Re-embed for semantic search (no-op unless vector search is on).
   try {
     const updated = await getProduct(env.DB, id);
     if (updated) await indexProduct(updated);
