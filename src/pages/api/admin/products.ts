@@ -98,7 +98,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // Keep the semantic-search index in sync (no-op unless vector search is on).
   // Never let an indexing hiccup block the create.
   const created = await getProduct(env.DB, productId);
-  if (profile && created?.public_id) await saveProfile(env.DB,created.public_id,profile);
+  if (created?.public_id) await saveProfile(env.DB,created.public_id,profile,sku);
   try {
     if (created) await indexProduct(created);
   } catch (err) {
