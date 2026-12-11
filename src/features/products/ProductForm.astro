@@ -85,6 +85,7 @@ const inputClass =
   <div>
     <label class="block text-sm font-medium" for="name">Tên sản phẩm</label>
     <input id="name" name="name" type="text" required value={product?.name ?? ''} class={inputClass} />
+    <p class="mt-1 text-xs text-muted">Đường dẫn cửa hàng được tạo tự động từ tên sản phẩm, không cần nhập.</p>
   </div>
 
   <input type="hidden" name="slug" value={product?.slug ?? ""} />
@@ -93,7 +94,7 @@ const inputClass =
     <label class="block text-sm font-medium" for="description">Mô tả sản phẩm</label>
     <textarea id="description" name="description" rows="3" class={inputClass}
       >{product?.description ?? ''}</textarea>
-      <p class="mt-1 text-xs text-gray-500">Đường dẫn cửa hàng tự tạo từ tên sản phẩm.</p>
+
   </div>
 
   <div class="grid grid-cols-2 gap-4">
@@ -102,7 +103,7 @@ const inputClass =
       <input id="price" name="price" type="number" step={priceStep} min="0" required value={price} class={inputClass} />
     </div>
     <div>
-      <label class="block text-sm font-medium" for="stock">Số lượng tồn ban đầu</label>
+      <label class="block text-sm font-medium" for="stock">{product ? 'Số lượng cho bán' : 'Tồn ban đầu'}</label>
       <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} readonly={Boolean(product)} class={inputClass} />
       {product && <a href="/admin/inventory" class="mt-1 block text-xs underline">Thay đổi số cho bán tại Quản lý kho</a>}
     </div>
