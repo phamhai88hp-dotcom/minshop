@@ -1,8 +1,8 @@
-name: Deploy canonical login and domain
+name: Verify and deploy Google Drive intake
 on:
   push:
     branches: [demo-vnd-ceramics]
-    paths: ['.github/workflows/cloudflare-login-deploy.yml', 'src/features/auth/rateLimit*', 'src/pages/login.astro']
+    paths: ['.github/workflows/cloudflare-login-deploy.yml', 'src/features/auth/rateLimit*', 'src/pages/login.astro', 'src/features/integrations/nt-media*', 'src/pages/api/admin/nt-media/**', 'src/pages/admin/media-intake.astro', 'public/nt-media/**', 'tests/nt-media-core.test.mjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify before deployment
-        run: python3 scripts/test-nt-inventory.py && npm test && npm run check && npm run theme:check
+        run: python3 scripts/test-nt-inventory.py && node --test tests/nt-media-core.test.mjs && npm test && npm run check && npm run theme:check
       - name: Render existing Worker configuration only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -52,16 +52,16 @@ def route_ok(op,route,label,needle=None):
 anon=opener()
 for route in ["/admin","/admin/products","/admin/settings","/admin/setup"]:
     status,h,_=req(anon,route)
-    assert status in (302,303) and h.get("Location","").endswith("/admin/login"),"Anonymous admin gate failed"
+    assert status in (302,303) and h.get("Location","").endswith("/login"),"Anonymous admin gate failed"
 status,_,_=req(anon,"/api/admin/products",{"name":"blocked"})
 assert status==401,"Unauthenticated write gate failed"
-status,_,body=req(anon,"/admin/login",{"password":secrets.token_urlsafe(30)})
+status,_,body=req(anon,"/login",{"password":secrets.token_urlsafe(30)})
 assert status==200 and "Mật khẩu không đúng" in body.decode(),"Wrong password rejected incorrectly"
 print("Anonymous UI/API and wrong-password gates PASS",flush=True)
 routes=[("/admin","Tổng quan"),("/admin/products","Sản phẩm"),("/admin/categories","Danh mục"),("/admin/orders","Đơn hàng"),("/admin/customers","Khách hàng"),("/admin/pages","Trang nội dung"),("/admin/navigation","Menu"),("/admin/shipping","Vận chuyển"),("/admin/media","Thư viện ảnh"),("/admin/settings","Cài đặt"),("/admin/products/new",None),("/admin/categories/new",None),("/admin/pages/new",None)]
 for rnd in range(1,4):
     op=opener()
-    status,h,_=req(op,"/admin/login",{"password":pw})
+    status,h,_=req(op,"/login",{"password":pw})
     assert status==303 and h.get("Location","").endswith("/admin"),"Owner login failed; no credential reset"
     cookie=h.get("Set-Cookie","").lower()
     assert "admin_session=" in cookie and "httponly" in cookie and "secure" in cookie and "samesite=lax" in cookie
@@ -204,6 +204,6 @@ for rnd in range(1,4):
     status,h,_=req(op,"/admin/logout")
     assert status==303
     status,h,_=req(op,"/admin")
-    assert status in (302,303) and h.get("Location","").endswith("/admin/login")
+    assert status in (302,303) and h.get("Location","").endswith("/login")
     print("Admin round",rnd,"PASS: login, 13 admin screens, available details, CSV, CSRF and logout",flush=True)
 print("Admin live read-only verification complete.",flush=True)
