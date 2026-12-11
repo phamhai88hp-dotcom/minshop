@@ -25,6 +25,26 @@ async function googleFolder(access:string,stored?:string):Promise<string>{
  if(!created.ok)throw fail(502,'Không tạo được thư mục Drive.');
  const folder=await created.json() as {id:string;mimeType:string;trashed:boolean;appProperties?:Record<string,string>};if(!valid(folder))throw fail(502,'Không xác minh được thư mục Drive.');return folder.id;
 }
+// Create only app-owned subfolders; never move or delete existing assets.
+async function ensureIntakeFolders(access:string,parent:string){
+ const endpoint='https://www.googleapis.com/drive/v3/files';
+ const headers={authorization:'Bearer '+access,'content-type':'application/json'};
+ const names=['01_Nhap_san_pham_moi','02_San_pham_that','03_Cho_kiem_duyet','04_Da_xu_ly','90_Demo','99_Loi_nhap_lieu'];
+ if(!/^[A-Za-z0-9_-]+$/.test(parent))throw fail(400,'Invalid folder ID');
+ for(const name of names){
+  const q="'"+parent+"' in parents and trashed = false and name = '"+name+"'";
+  const r=await fetch(endpoint+'?'+new URLSearchParams({q,fields:'nextPageToken,files(id,name,mimeType,parents,appProperties)',pageSize:'100'}),{headers,redirect:'error'});
+  if(!r.ok)throw fail(502,'Không kiểm tra được thư mục nhập liệu.');
+  const data=await r.json() as {nextPageToken?:string;files?:Array<{id:string;mimeType:string;appProperties?:Record<string,string>}>};
+  if(!data.files||data.nextPageToken||data.files.length>1)throw fail(409,'Trùng thư mục: '+name);
+  if(data.files.length){if(data.files[0].mimeType!=='application/vnd.google-apps.folder'||data.files[0].appProperties?.nt_folder!==name)throw fail(409,'Thư mục cần đối chiếu: '+name);continue;}
+  const created=await fetch(endpoint+'?fields=id,mimeType,parents,appProperties',{method:'POST',headers,redirect:'error',body:JSON.stringify({name,parents:[parent],mimeType:'application/vnd.google-apps.folder',appProperties:{nt_folder:name}})});
+  if(!created.ok)throw fail(502,'Không tạo được thư mục: '+name);
+  const folder=await created.json() as {id?:string;mimeType?:string;parents?:string[];appProperties?:Record<string,string>};
+  if(!folder.id||folder.mimeType!=='application/vnd.google-apps.folder'||!folder.parents?.includes(parent)||folder.appProperties?.nt_folder!==name)throw fail(502,'Không xác minh được thư mục.');
+ }
+}
+
 export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
  try{
  if(request.headers.get('origin')!==url.origin)throw fail(403,'Yêu cầu khác nguồn bị từ chối.');
@@ -74,6 +94,7 @@ export const GET:APIRoute=async({url,params,cookies,redirect})=>{
   const t=await r.json() as {access_token?:string;refresh_token?:string;scope?:string};
   if(!t.access_token||!t.refresh_token||!checkScope(t.scope))throw fail(403,'Ứng dụng chỉ chấp nhận quyền drive.file.');
   const folder=await googleFolder(t.access_token,config.googleFolderId);
+  await ensureIntakeFolders(t.access_token,folder);
   config.googleRefreshToken=t.refresh_token;config.googleFolderId=folder;await saveMediaConfig(config,cipher);
   return redirect(base+'?setup=drive-ready',303);
  }
