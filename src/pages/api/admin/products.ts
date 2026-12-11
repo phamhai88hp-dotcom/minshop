@@ -42,8 +42,11 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   });
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
 
-  const profile = form.has('technique') ? parseProfile(form) : null;
+  const profile = parseProfile(form);
   if (typeof profile === 'string') return redirect(fail(profile),303);
+  const sku = String(form.get('sku') ?? '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(sku)) return redirect(fail('Mã sản phẩm cần từ 2 đến 32 ký tự chữ, số, gạch ngang hoặc gạch dưới.'),303);
+  if (await env.DB.prepare('SELECT 1 FROM nt_skus WHERE sku=? COLLATE NOCASE').bind(sku).first()) return redirect(fail('Mã sản phẩm đã tồn tại. Hãy chọn mã khác.'),303);
 
   const files = form.getAll('image').filter((file): file is File => file instanceof File && file.size > 0);
   for (const file of files) {
@@ -88,8 +91,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
 
   // Category membership arrives as cat_ public IDs; resolve to row ids at the
   // boundary (unknown/stale values are dropped, matching the old invalid-id path).
-  const categoryPublicIds = form
-    .getAll('category')
+  const categoryPublicIds = [form.get('sku_category'), ...form.getAll('category')]
     .map((v) => parsePublicId(v, 'category'))
     .filter((v): v is string => v !== null);
   const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map((c) => c.id);
