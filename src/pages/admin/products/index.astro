@@ -72,7 +72,8 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
       </label>
       <button class="rounded-md border border-line px-4 py-2 hover:border-brand">Mở sản phẩm để cập nhật</button>
     </form>
-  )}\n  <script>
+  )}
+  <script>
     const picker=document.querySelector('[data-product-edit-picker]') as unknown as HTMLFormElement | null;
     picker?.addEventListener('submit',event=>{
       event.preventDefault();
