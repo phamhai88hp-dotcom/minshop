@@ -2,7 +2,7 @@ name: Deploy product entry form
 on:
   push:
     branches: [demo-vnd-ceramics]
-    paths: ['.github/workflows/cloudflare-admin-entry.yml', 'src/features/products/ProfileFields.astro', 'src/features/products/profile.ts']
+    paths: ['.github/workflows/cloudflare-admin-entry.yml', 'src/features/products/**', 'src/pages/admin/products/**', 'src/pages/admin/product-profiles.astro', 'src/pages/api/admin/products.ts', 'src/pages/api/admin/products/**', 'src/pages/admin/index.astro']
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,5 +52,8 @@ jobs:
               html=response.read().decode()
               assert response.url.endswith('/admin/products/new')
               assert all('name="'+field+'"' in html for field in ['image','height_mm','mouth_mm','body_mm','technique','glaze'])
-          print('Authenticated product entry form verified.')
+          assert 'Đường kính miệng (mm)' in html and 'cost_vnd' in html
+          public = client.open(base+'/api/products', timeout=30).read().decode()
+          assert 'cost_vnd' not in public and 'nt_profiles' not in public
+          print('Authenticated product entry and public cost isolation verified.')
           PYTHON
