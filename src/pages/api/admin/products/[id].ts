@@ -225,7 +225,9 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
 
   if (profile) await saveProfile(env.DB,publicId,profile);
 
-  if (profile) await saveProfile(env.DB,publicId,profile,sku);\n\n  // Re-embed for semantic search (no-op unless vector search is on).
+  if (profile) await saveProfile(env.DB,publicId,profile,sku);
+
+  // Re-embed for semantic search (no-op unless vector search is on).
   try {
     const updated = await getProduct(env.DB, id);
     if (updated) await indexProduct(updated);
