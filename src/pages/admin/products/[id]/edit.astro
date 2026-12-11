@@ -26,7 +26,7 @@ if (!product) {
   return new Response('Not found', { status: 404 });
 }
 
-const categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
+const productSku = await env.DB.prepare('SELECT sku FROM nt_skus WHERE item_id=?').bind(product.public_id).first<{sku:string}>();\nconst productProfile = await env.DB.prepare('SELECT * FROM nt_profiles WHERE product_id=?').bind(product.public_id).first<Record<string,string|number|null>>();\nconst categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
 const selectedCategoryIds = (await categoriesForProduct(env.DB, product.id)).map((c) => c.id);
 const images = await listProductImages(env.DB, product.id);
 const error = Astro.url.searchParams.get('error');
@@ -75,8 +75,8 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
   <ProductForm
     profile={await env.DB.prepare("SELECT * FROM nt_profiles WHERE product_id=?").bind(product.public_id).first<Record<string,string|number|null>>()}
     action={`/api/admin/products/${product.public_id}`}
-    submitLabel="Lưu thay đổi"
-    product={product}
+    submitLabel="Cập nhật sản phẩm"
+    product={product}\n    sku={productSku?.sku}\n    profile={productProfile}
     categoryOptions={categoryOptions}
     selectedCategoryIds={selectedCategoryIds}
     error={error}
