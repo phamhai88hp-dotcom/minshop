@@ -10,7 +10,7 @@ interface Props {
   action: string;
   submitLabel: string;
   product?: Product | null;
-  sku?: string;
+  sku?: string | null;
   error?: string | null;
   /** Depth-tagged categories to choose from (empty = no categories yet). */
   categoryOptions?: CategoryOption[];
@@ -168,8 +168,8 @@ const inputClass =
   </label>
 
   <script>
-    const category = document.querySelector('[data-sku-category]');
-    const skuField = document.querySelector('#sku');
+    const category = document.querySelector<HTMLSelectElement>('[data-sku-category]');
+    const skuField = document.querySelector<HTMLInputElement>('#sku');
     let manuallyEdited = Boolean(skuField?.value);
     skuField?.addEventListener('input', () => { manuallyEdited = true; });
     category?.addEventListener('change', () => {
