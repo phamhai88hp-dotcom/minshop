@@ -3,6 +3,7 @@ import ProfileFields from './ProfileFields.astro';
 import type { Product } from './db';
 import type { CategoryOption } from '../categories/db';
 import { getConfig, toMajorUnits, currencyDecimals } from '../../config';
+import { formatWeightValue, type WeightUnit } from '../shipping/weight';
 
 interface Props {
   profile?: Record<string,string|number|null> | null;
@@ -11,6 +12,8 @@ interface Props {
   product?: Product | null;
   sku?: string | null;
   skuCategoryId?: number | null;
+  weightUnit?: WeightUnit;
+  weightRequired?: boolean;
   error?: string | null;
   /** Depth-tagged categories to choose from (empty = no categories yet). */
   categoryOptions?: CategoryOption[];
@@ -30,6 +33,8 @@ const {
   product = null,
   sku = null,
   skuCategoryId = null,
+  weightUnit = 'g',
+  weightRequired = false,
   error = null,
   categoryOptions = [],
   selectedCategoryIds = [],
@@ -104,6 +109,12 @@ const inputClass =
   </div>
 
   <input type="hidden" name="requires_shipping" value="1" />
+  <fieldset class="rounded-md border border-line p-4">
+    <legend class="px-1 text-sm font-medium">Thông tin giao hàng</legend>
+    <label class="block text-sm font-medium" for="weight">Khối lượng đóng gói ({weightUnit})</label>
+    <input id="weight" name="weight" type="text" inputmode="decimal" value={product?.weight_grams != null ? formatWeightValue(product.weight_grams, weightUnit) : ''} class={inputClass}/>
+    <p class="mt-1 text-xs text-muted">Dùng để tính phí giao hàng nếu biểu phí được cài theo khối lượng. {weightRequired ? 'Cần nhập vì tất cả biểu phí hiện tại đều tính theo khối lượng.' : 'Có thể để trống nếu cửa hàng chỉ dùng biểu phí cố định.'}</p>
+  </fieldset>
 
   <ProfileFields profile={profile} />
 
