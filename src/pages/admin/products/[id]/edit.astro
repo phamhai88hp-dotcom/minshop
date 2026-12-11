@@ -247,12 +247,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     <div class="mb-5">
       <h2 class="text-xs uppercase tracking-widest text-gray-400">Biến thể và tùy chọn bổ sung</h2>
       <p class="mt-1 max-w-prose text-xs text-gray-500">
-        Optional. <strong class="font-medium text-gray-700">Biến thể</strong> are pickable options
-        with their own price &amp; stock (e.g. Size) — the buyer chooses one, and the variant becomes
-        the inventory unit. <strong class="font-medium text-gray-700">Tùy chọn bổ sung</strong> are checkbox
-        extras that add to the line price (e.g. Gift wrap), with no stock of their own. Everything
-        here saves together with the <strong class="font-medium text-gray-700">Lưu thay đổi</strong>
-        button at the top.
+        Tùy chọn thêm cho sản phẩm. <strong class="font-medium text-gray-700">Biến thể</strong> có giá và số lượng riêng, ví dụ kích cỡ hoặc kiểu dáng để khách chọn. <strong class="font-medium text-gray-700">Tùy chọn bổ sung</strong> là lựa chọn cộng thêm vào giá, ví dụ gói quà, không quản lý tồn riêng. Nhấn <strong class="font-medium text-gray-700">Cập nhật sản phẩm</strong> để lưu cùng thông tin phía trên.
       </p>
     </div>
 
@@ -270,7 +265,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     </label>
 
     {/* Variants — one inline blank row is always present (no-JS can add one per
-        save); "+ Add variant" clones it for adding several at once. All inputs use
+        save); "+ Thêm biến thể" clones it for adding several at once. All inputs use
         form="product-form" so they submit with the product's Save changes. */}
     <h3 class="mb-3 text-sm font-medium">Biến thể</h3>
     <div data-variant-rows data-default-price={major(product.price_cents)} class="space-y-3">
@@ -367,7 +362,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Price ({product.currency.toUpperCase()})
+              Giá bán ({product.currency.toUpperCase()})
               <input
                 form="product-form"
                 type="number"
@@ -404,7 +399,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Weight ({weightUnit})
+              Khối lượng ({weightUnit})
               <input
                 form="product-form"
                 type="text"
@@ -416,7 +411,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                     ? formatWeightValue(product.weight_grams, weightUnit)
                     : 'inherits'
                 }
-                title="Blank inherits the product weight. Enter 0 for a weightless variant."
+                title="Để trống để dùng khối lượng của sản phẩm chính. Nhập 0 nếu không tính khối lượng."
                 class="w-24 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
@@ -464,7 +459,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Price delta ({product.currency.toUpperCase()})
+              Giá cộng thêm ({product.currency.toUpperCase()})
               <input
                 form="product-form"
                 type="number"
@@ -495,7 +490,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       data-add-extra
       class="mt-3 hidden rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
     >
-      + Add add-on
+      + Thêm tùy chọn
     </button>
 
     {/* Submits the product form too (via form="product-form"), so changes here can
@@ -584,7 +579,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           const btn = form.querySelector('button[type="submit"]');
           if (btn) {
             const original = btn.textContent;
-            btn.textContent = 'Saved';
+            btn.textContent = 'Đã lưu';
             setTimeout(() => {
               btn.textContent = original;
             }, 1200);
