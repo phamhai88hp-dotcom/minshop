@@ -10,6 +10,6 @@ const field=(k:string)=>String(profile?.[k]??'');
  <div class="grid gap-3 sm:grid-cols-3">{[['height_mm','Chiều cao (mm)'],['mouth_mm','Miệng (mm)'],['body_mm','Phình (mm)']].map(([k,label])=><label>{label}<input type="number" min="1" max="100000" name={k} value={field(k)} class="mt-1 block w-full rounded border border-line p-2"/></label>)}</div>
  { [['glaze','Màu men'],['supplier','Nguồn nhập']].map(([k,label])=><label>{label}<input name={k} value={field(k)} maxlength="120" class="mt-1 block w-full rounded border border-line p-2"/></label>) }
  <label>Giá vốn (VNĐ, chỉ Admin xem)<input name="cost_vnd" type="number" min="0" max="1000000000" value={field('cost_vnd')} class="mt-1 block w-full rounded border border-line p-2"/></label>
- <label>Ghi chú nội bộ<textarea name="notes" rows="4" maxlength="2000" class="mt-1 block w-full rounded border border-line p-2">{field('notes')}</textarea></label>
+ <label>Ghi chú nội bộ (không hiển thị cho khách)<textarea name="notes" rows="4" maxlength="2000" class="mt-1 block w-full rounded border border-line p-2">{field('notes')}</textarea></label>
  <label class="flex gap-2"><input type="checkbox" name="verified" checked={profile?.verified===1}/> Đã kiểm tra kỹ thuật và kích thước trên sản phẩm thật</label>
 </fieldset>
