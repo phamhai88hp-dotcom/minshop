@@ -14,14 +14,14 @@ async function googleFolder(access:string,stored?:string):Promise<string>{
  const root='https://www.googleapis.com/drive/v3/files';
  const fields='id,mimeType,trashed,appProperties';
  const valid=(v:{id?:string;mimeType?:string;trashed?:boolean;appProperties?:Record<string,string>})=>Boolean(v.id&&v.mimeType==='application/vnd.google-apps.folder'&&v.trashed===false&&v.appProperties?.nt_app==='nguyet-thu-ai-originals');
- if(stored){const r=await fetch(root+'/'+encodeURIComponent(stored)+'?fields='+fields,{headers,redirect:'error'});if(!r.ok||!valid(await r.json()))throw fail(409,'Không thể truy cập thư mục gốc cũ. Không tạo thư mục thay thế tự động.');return stored;}
+ if(stored){const r=await fetch(root+'/'+encodeURIComponent(stored)+'?fields='+fields,{headers,redirect:'manual'});if(!r.ok||!valid(await r.json()))throw fail(409,'Không thể truy cập thư mục gốc cũ. Không tạo thư mục thay thế tự động.');return stored;}
  const q="trashed = false and mimeType = 'application/vnd.google-apps.folder' and appProperties has { key='nt_app' and value='nguyet-thu-ai-originals' }";
- const r=await fetch(root+'?'+new URLSearchParams({q,fields:'nextPageToken,files('+fields+')',pageSize:'100'}),{headers,redirect:'error'});
+ const r=await fetch(root+'?'+new URLSearchParams({q,fields:'nextPageToken,files('+fields+')',pageSize:'100'}),{headers,redirect:'manual'});
  if(!r.ok)throw fail(502,'Không kiểm tra được thư mục Drive.');
  const data=await r.json() as {nextPageToken?:string;files?:Array<{id:string;mimeType:string;trashed:boolean;appProperties?:Record<string,string>}>};
  if(data.nextPageToken||!data.files||data.files.length>1)throw fail(409,'Có nhiều thư mục gốc; cần đối chiếu thủ công.');
  if(data.files.length===1){if(!valid(data.files[0]))throw fail(409,'Thư mục không hợp lệ.');return data.files[0].id;}
- const created=await fetch(root+'?fields='+fields,{method:'POST',headers,redirect:'error',body:JSON.stringify({name:'NguyetThuAI - Originals',mimeType:'application/vnd.google-apps.folder',appProperties:{nt_app:'nguyet-thu-ai-originals'}})});
+ const created=await fetch(root+'?fields='+fields,{method:'POST',headers,redirect:'manual',body:JSON.stringify({name:'NguyetThuAI - Originals',mimeType:'application/vnd.google-apps.folder',appProperties:{nt_app:'nguyet-thu-ai-originals'}})});
  if(!created.ok)throw fail(502,'Không tạo được thư mục Drive.');
  const folder=await created.json() as {id:string;mimeType:string;trashed:boolean;appProperties?:Record<string,string>};if(!valid(folder))throw fail(502,'Không xác minh được thư mục Drive.');return folder.id;
 }
@@ -33,12 +33,12 @@ async function ensureIntakeFolders(access:string,parent:string){
  if(!/^[A-Za-z0-9_-]+$/.test(parent))throw fail(400,'Invalid folder ID');
  for(const name of names){
   const q="'"+parent+"' in parents and trashed = false and name = '"+name+"'";
-  const r=await fetch(endpoint+'?'+new URLSearchParams({q,fields:'nextPageToken,files(id,name,mimeType,parents,appProperties)',pageSize:'100'}),{headers,redirect:'error'});
+  const r=await fetch(endpoint+'?'+new URLSearchParams({q,fields:'nextPageToken,files(id,name,mimeType,parents,appProperties)',pageSize:'100'}),{headers,redirect:'manual'});
   if(!r.ok)throw fail(502,'Không kiểm tra được thư mục nhập liệu.');
   const data=await r.json() as {nextPageToken?:string;files?:Array<{id:string;mimeType:string;appProperties?:Record<string,string>}>};
   if(!data.files||data.nextPageToken||data.files.length>1)throw fail(409,'Trùng thư mục: '+name);
   if(data.files.length){if(data.files[0].mimeType!=='application/vnd.google-apps.folder'||data.files[0].appProperties?.nt_folder!==name)throw fail(409,'Thư mục cần đối chiếu: '+name);continue;}
-  const created=await fetch(endpoint+'?fields=id,mimeType,parents,appProperties',{method:'POST',headers,redirect:'error',body:JSON.stringify({name,parents:[parent],mimeType:'application/vnd.google-apps.folder',appProperties:{nt_folder:name}})});
+  const created=await fetch(endpoint+'?fields=id,mimeType,parents,appProperties',{method:'POST',headers,redirect:'manual',body:JSON.stringify({name,parents:[parent],mimeType:'application/vnd.google-apps.folder',appProperties:{nt_folder:name}})});
   if(!created.ok)throw fail(502,'Không tạo được thư mục: '+name);
   const folder=await created.json() as {id?:string;mimeType?:string;parents?:string[];appProperties?:Record<string,string>};
   if(!folder.id||folder.mimeType!=='application/vnd.google-apps.folder'||!folder.parents?.includes(parent)||folder.appProperties?.nt_folder!==name)throw fail(502,'Không xác minh được thư mục.');
@@ -93,7 +93,7 @@ export const GET:APIRoute=async({url,params,cookies,redirect})=>{
   stage='config';
   const {config,cipher}=await loadMediaConfig();if(!config.googleClientId||!config.googleClientSecret||config.googleClientId!==state.client)throw fail(409,'OAuth client changed.');
   stage='token';
-  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',body:new URLSearchParams({client_id:config.googleClientId,client_secret:config.googleClientSecret,code,code_verifier:state.verifier,redirect_uri:url.origin+callbackPath,grant_type:'authorization_code'})});
+  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:config.googleClientId,client_secret:config.googleClientSecret,code,code_verifier:state.verifier,redirect_uri:url.origin+callbackPath,grant_type:'authorization_code'})});
   if(!r.ok){const v=await r.json().catch(()=>({})) as {error?:string};if(v.error==='invalid_client')stage='client';else if(v.error==='invalid_grant')stage='grant';throw fail(502,'OAuth exchange failed.');}
   const t=await r.json() as {access_token?:string;refresh_token?:string;scope?:string};
   stage='scope';
