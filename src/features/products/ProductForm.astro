@@ -3,7 +3,6 @@ import ProfileFields from './ProfileFields.astro';
 import type { Product } from './db';
 import type { CategoryOption } from '../categories/db';
 import { getConfig, toMajorUnits, currencyDecimals } from '../../config';
-import type { WeightUnit } from '../shipping/weight';
 
 interface Props {
   profile?: Record<string,string|number|null> | null;
@@ -22,11 +21,6 @@ interface Props {
   /** Optional form id, so out-of-tree inputs (e.g. the variants editor) can submit
       with this form via the HTML `form="..."` attribute. */
   formId?: string;
-  /** Store-wide weight unit (Admin → Settings). Storage is always grams. */
-  weightUnit?: WeightUnit;
-  /** True when every enabled zone prices by weight, so a blank weight would make
-   *  this product unsellable. Shown as a requirement rather than discovered later. */
-  weightRequired?: boolean;
 }
 
 const {
@@ -41,8 +35,6 @@ const {
   selectedCategoryIds = [],
   showImage = true,
   formId,
-  weightUnit = 'g',
-  weightRequired = false,
 } = Astro.props;
 const selected = new Set(selectedCategoryIds);
 // New products default to the store currency; edits keep their own.
