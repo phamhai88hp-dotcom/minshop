@@ -72,12 +72,11 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
       </label>
       <button class="rounded-md border border-line px-4 py-2 hover:border-brand">Mở sản phẩm để cập nhật</button>
     </form>
-  )
-  <script>
-    const picker=document.querySelector<HTMLFormElement>('[data-product-edit-picker]');
+  )}\n  <script>
+    const picker=document.querySelector('[data-product-edit-picker]') as unknown as HTMLFormElement | null;
     picker?.addEventListener('submit',event=>{
       event.preventDefault();
-      const selected=picker.querySelector<HTMLSelectElement>('select[name="product"]')?.value;
+      const selected=(picker.querySelector('select[name="product"]') as unknown as HTMLSelectElement | null)?.value;
       if(selected)window.location.href='/admin/products/'+encodeURIComponent(selected)+'/edit';
     });
   </script>
