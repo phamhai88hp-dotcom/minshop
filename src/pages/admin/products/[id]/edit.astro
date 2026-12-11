@@ -76,7 +76,6 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     </a>
   </div>
   <ProductForm
-    profile={await env.DB.prepare("SELECT * FROM nt_profiles WHERE product_id=?").bind(product.public_id).first<Record<string,string|number|null>>()}
     action={`/api/admin/products/${product.public_id}`}
     submitLabel="Cập nhật sản phẩm"
     product={product}
@@ -88,8 +87,6 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     error={error}
     showImage={false}
     formId="product-form"
-    weightUnit={weightUnit}
-    weightRequired={weightRequired}
   />
 
   <section id="gallery" class="mt-12 scroll-mt-20 border-t border-line pt-8">
