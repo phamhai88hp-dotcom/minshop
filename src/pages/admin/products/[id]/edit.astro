@@ -14,9 +14,7 @@ import {
 } from '../../../../features/categories/db';
 import { toMajorUnits, minorUnitsPerMajor, getConfig } from '../../../../config';
 import { productImageSources } from '../../../../features/products/image';
-import { zonesRequireWeight } from '../../../../features/shipping/calculator';
 import { formatWeightValue } from '../../../../features/shipping/weight';
-import { shippingFor } from '../../../../features/shipping/effective';
 
 // The route param is the prod_ public ID; numeric row ids are not accepted.
 const publicId = parsePublicId(Astro.params.id, 'product');
@@ -59,7 +57,6 @@ const mainPhoto = product.image_key ? thumbnailSources(product.image_key).src : 
 const priceStep = 1 / minorUnitsPerMajor(product.currency);
 const major = (cents: number) => toMajorUnits(cents, product.currency);
 const weightUnit = Astro.locals.settings?.weightUnit ?? 'g';
-const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).config);
 ---
 
 <AdminLayout title={`Sửa ${product.name}`} active="products">
