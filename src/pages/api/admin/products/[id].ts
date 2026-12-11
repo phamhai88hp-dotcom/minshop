@@ -223,8 +223,6 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit, managedStock);
   if (variantResult.error) return fail(variantResult.error);
 
-  if (profile) await saveProfile(env.DB,publicId,profile);
-
   if (profile) await saveProfile(env.DB,publicId,profile,sku);
 
   // Re-embed for semantic search (no-op unless vector search is on).
