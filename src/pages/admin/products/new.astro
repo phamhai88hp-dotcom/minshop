@@ -11,7 +11,7 @@ const error = Astro.url.searchParams.get('error');
 <AdminLayout title="Thêm sản phẩm" active="products">
   <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; Quay lại danh sách sản phẩm</a>
   <h1 class="mt-4 mb-2 text-2xl font-bold">Thêm sản phẩm mới</h1>
-  <p class="mb-6 text-sm text-muted">Chọn danh mục để tạo mã sản phẩm tự động. Có thể sửa mã ngay tại ô nhập.</p>
+  <p class="mb-6 text-sm text-muted">Chọn danh mục trước để tạo mã sản phẩm tương ứng. Có thể nhập mã riêng nếu cần.</p>
   <ProductForm
     action="/api/admin/products"
     submitLabel="Thêm sản phẩm mới"
