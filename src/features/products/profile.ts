@@ -7,7 +7,12 @@ export function parseProfile(f:FormData) {
  return {technique,nums,glaze:v('glaze'),supplier:v('supplier'),notes:v('notes'),verified:f.has('verified')?1:0};
 }
 
-export async function saveProfile(db:D1Database,id:string,profile:Exclude<ReturnType<typeof parseProfile>,string>) {
+export async function saveProfile(db:D1Database,id:string,profile:Exclude<ReturnType<typeof parseProfile>,string>,sku?:string) {
+ if (sku !== undefined) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(sku)) throw new Error('Mã sản phẩm gồm 2–32 ký tự chữ, số, gạch ngang hoặc gạch dưới.');
+  const result=await db.prepare('UPDATE nt_skus SET sku=? WHERE item_id=?').bind(sku,id).run();
+  if (!result.meta.changes) throw new Error('Không tìm thấy mã sản phẩm.');
+ }
  const {technique,nums,glaze,supplier,notes,verified}=profile;
  await db.prepare("INSERT INTO nt_profiles(product_id,technique,height_mm,mouth_mm,body_mm,glaze,supplier,cost_vnd,verified,notes) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(product_id) DO UPDATE SET technique=excluded.technique,height_mm=excluded.height_mm,mouth_mm=excluded.mouth_mm,body_mm=excluded.body_mm,glaze=excluded.glaze,supplier=excluded.supplier,cost_vnd=excluded.cost_vnd,verified=excluded.verified,notes=excluded.notes,updated_at=datetime('now')").bind(id,technique,...nums.slice(0,3),glaze,supplier,nums[3],verified,notes).run();
 }
