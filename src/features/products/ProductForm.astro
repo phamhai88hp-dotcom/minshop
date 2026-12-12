@@ -79,7 +79,8 @@ const inputClass =
     <fieldset class="rounded-md border border-line p-4" data-nt-originals>
       <legend class="px-1 text-sm font-medium">Ảnh và video sản phẩm (từ điện thoại hoặc máy ảnh)</legend>
       <input id="nt-originals" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v,.3gp,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
-      <p class="mt-1 text-xs text-muted">Chọn ảnh và video cùng lúc, bao nhiêu cũng được. File gốc lưu trên Google Drive; hệ thống tự tạo ảnh web nhẹ để bạn duyệt. Giữ màn hình mở cho tới khi tải xong.</p>
+      <p class="mt-1 text-xs text-muted">Chọn ảnh và video cùng lúc, bao nhiêu cũng được. File gốc lưu trên Google Drive; hệ thống tự tạo ảnh web nhẹ để bạn duyệt. Có video thì app lấy sẵn vài ảnh từ video để bạn chọn. Giữ màn hình mở cho tới khi tải xong.</p>
+      <div id="nt-frames"></div>
       <progress id="nt-originals-progress" max="100" value="0" class="mt-2 hidden w-full"></progress>
       <p id="nt-originals-status" aria-live="polite" class="text-sm"></p>
       <pre id="nt-originals-log" aria-live="polite" class="whitespace-pre-wrap text-xs"></pre>
