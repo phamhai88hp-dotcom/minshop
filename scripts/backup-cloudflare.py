@@ -5,7 +5,7 @@ Read-only on production: the only writes go to minshop-backups and to a temporar
 D1 database that is always deleted at the end. The repository is public, so this
 script prints only counts, sizes and hashes - never row contents, keys or secrets.
 """
-import gzip, hashlib, json, os, re, sqlite3, sys, tempfile, time, urllib.error, urllib.parse, urllib.request as u
+import gzip, hashlib, io, json, os, re, sqlite3, tarfile, sys, tempfile, time, urllib.error, urllib.parse, urllib.request as u
 
 ACCOUNT = os.environ["CLOUDFLARE_ACCOUNT_ID"]
 TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
@@ -78,6 +78,60 @@ def d1_query(dbid, sql):
 def put_backup(key, data, content_type="application/octet-stream"):
     path = f"/r2/buckets/{BACKUP_BUCKET}/objects/" + urllib.parse.quote(key, safe="/")
     call("PUT", path, raw=data, headers={"Content-Type": content_type}, want_json=False)
+
+
+def gdrive_upload(files):
+    """Copy the backup files into the owner's Google Drive (drive.file scope: the
+    workflow only sees folders it created). Skipped when the secrets are absent."""
+    cid, secret, refresh = (os.environ.get(k, "") for k in ("GDRIVE_CLIENT_ID", "GDRIVE_CLIENT_SECRET", "GDRIVE_REFRESH_TOKEN"))
+    if not (cid and secret and refresh):
+        step("gdrive", "skipped: GDRIVE_* secrets not configured")
+        return
+    form = urllib.parse.urlencode({"client_id": cid, "client_secret": secret, "refresh_token": refresh, "grant_type": "refresh_token"}).encode()
+    try:
+        with u.urlopen(u.Request("https://oauth2.googleapis.com/token", data=form), timeout=30) as r:
+            access = json.load(r)["access_token"]
+    except urllib.error.HTTPError as ex:
+        raise RuntimeError(f"Google token refresh failed HTTP {ex.code}") from None
+    api = "https://www.googleapis.com/drive/v3/files"
+    auth = {"Authorization": "Bearer " + access}
+
+    def g(method, url, body=None, raw=None, ctype=None):
+        h = dict(auth)
+        data = json.dumps(body).encode() if body is not None else raw
+        if body is not None: h["Content-Type"] = "application/json"
+        if ctype: h["Content-Type"] = ctype
+        try:
+            with u.urlopen(u.Request(url, data=data, method=method, headers=h), timeout=120) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as ex:
+            raise RuntimeError(f"Google Drive {method} -> HTTP {ex.code}") from None
+
+    def folder(name, parent=None, marker=None):
+        q = ["trashed = false", "mimeType = 'application/vnd.google-apps.folder'"]
+        q.append(f"appProperties has {{ key='nt_backup' and value='{marker}' }}" if marker else f"name = '{name}'")
+        if parent: q.append(f"'{parent}' in parents")
+        found = g("GET", api + "?" + urllib.parse.urlencode({"q": " and ".join(q), "fields": "files(id)", "pageSize": "10"}))["files"]
+        if len(found) > 1: raise RuntimeError("more than one backup folder in Drive; check manually")
+        if found: return found[0]["id"]
+        meta = {"name": name, "mimeType": "application/vnd.google-apps.folder"}
+        if parent: meta["parents"] = [parent]
+        if marker: meta["appProperties"] = {"nt_backup": marker}
+        return g("POST", api + "?fields=id", meta)["id"]
+
+    root = folder("NguyetThu - Sao luu", marker="root")
+    target = folder(STAMP, parent=folder(DAY, parent=root))
+    total = 0
+    for name, data, ctype in files:
+        boundary = "nt" + hashlib.sha256(data[:64] + name.encode()).hexdigest()[:24]
+        meta = json.dumps({"name": name, "parents": [target]}).encode()
+        body = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n").encode() + meta + \
+               (f"\r\n--{boundary}\r\nContent-Type: {ctype}\r\n\r\n").encode() + data + f"\r\n--{boundary}--".encode()
+        res = g("POST", "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,size",
+                raw=body, ctype=f"multipart/related; boundary={boundary}")
+        if int(res.get("size", -1)) != len(data): raise RuntimeError("Drive upload size mismatch")
+        total += len(data)
+    step("gdrive", {"files": len(files), "bytes": total, "folder": f"NguyetThu - Sao luu/{DAY}/{STAMP}"})
 
 
 def table_order(con):
@@ -188,9 +242,11 @@ def main():
 
     # 4. Store the backup files before the drill, so a drill failure still leaves a backup.
     prefix = f"d1/{DAY}/{STAMP}/"
-    put_backup(prefix + "minshop-db.sqlite3cli.sql.gz", gzip.compress(dump), "application/gzip")
+    drive_files = [("minshop-db.sqlite3cli.sql.gz", gzip.compress(dump), "application/gzip")]
+    put_backup(prefix + drive_files[0][0], drive_files[0][1], "application/gzip")
     con.close()
-    put_backup(prefix + "minshop-db.sqlite.gz", gzip.compress(open(db_path, "rb").read()), "application/gzip")
+    drive_files.append(("minshop-db.sqlite.gz", gzip.compress(open(db_path, "rb").read()), "application/gzip"))
+    put_backup(prefix + drive_files[1][0], drive_files[1][1], "application/gzip")
     con = sqlite3.connect(db_path)
     step("d1_backup_stored", prefix)
 
@@ -242,15 +298,19 @@ def main():
             objects += b["result"]
             cursor = (b.get("result_info") or {}).get("cursor")
             if not (b.get("result_info") or {}).get("is_truncated") or not cursor: break
-        entries, total = [], 0
+        entries, total, archive = [], 0, io.BytesIO()
+        tar = tarfile.open(fileobj=archive, mode="w:gz")
         for o in objects:
             key = o["key"]
             data = call("GET", f"/r2/buckets/{bucket}/objects/" + urllib.parse.quote(key, safe="/"), want_json=False)
             if len(data) != int(o.get("size", len(data))):
                 raise RuntimeError(f"size mismatch in {bucket}")
             put_backup(f"r2/{DAY}/{STAMP}/{bucket}/{key}", data, o.get("http_metadata", {}).get("contentType") or "application/octet-stream")
+            info = tarfile.TarInfo(key); info.size = len(data); tar.addfile(info, io.BytesIO(data))
             entries.append({"key": key, "size": len(data), "etag": o.get("etag"), "sha256": hashlib.sha256(data).hexdigest()})
             total += len(data)
+        tar.close()
+        drive_files.append((f"r2-{bucket}.tar.gz", archive.getvalue(), "application/gzip"))
         r2_manifest[bucket] = entries
         step(f"r2_copy_{bucket}", {"objects": len(entries), "bytes": total})
     media_keys = {r[0] for r in con.execute("SELECT image_key FROM media")}
@@ -260,8 +320,11 @@ def main():
 
     manifest = {**report, "d1": {"database": DB_NAME, "dump_sha256": dump_sha, "row_counts": local_counts,
                                  "table_sha256": local_fp}, "r2": r2_manifest}
-    put_backup(f"manifests/{STAMP}.json", json.dumps(manifest, indent=1).encode(), "application/json")
+    manifest_bytes = json.dumps(manifest, indent=1).encode()
+    put_backup(f"manifests/{STAMP}.json", manifest_bytes, "application/json")
     step("manifest", f"manifests/{STAMP}.json")
+    drive_files.append(("manifest.json", manifest_bytes, "application/json"))
+    gdrive_upload(drive_files)
     print("BACKUP OK", flush=True)
 
 
