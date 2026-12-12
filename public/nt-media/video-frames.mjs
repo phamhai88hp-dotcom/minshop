@@ -14,22 +14,37 @@ function sharpness(canvas){
  return n?s2/n-(s/n)**2:0;
 }
 /** Returns [{time, blob, url, score}] in time order. Throws if the browser can't decode the video. */
+// iPhone Safari notes: it ignores preload="auto" (so "loadeddata" may never
+// fire until playback), and may paint nothing for a detached video. So: attach
+// a hidden muted inline video, wait for metadata, nudge it with play()/pause()
+// (muted inline playback needs no tap), then seek and wait for the frame to be
+// presented before drawing.
+const frameReady=v=>new Promise(res=>{if(v.requestVideoFrameCallback){const t=setTimeout(res,600);v.requestVideoFrameCallback(()=>{clearTimeout(t);res();});}else setTimeout(res,150);});
+/** Returns [{time, blob, url, score}] in time order. Throws if the browser can't decode the video. */
 export async function extractFrames(file,{count=6,maxSide=2400}={}){
  const src=URL.createObjectURL(file);
- const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=src;
+ const v=document.createElement('video');
+ v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('muted','');v.preload='auto';
+ v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+ document.body.append(v);
  try{
-  await once(v,'loadeddata');
+  const meta=once(v,'loadedmetadata',20000);v.src=src;v.load();await meta;
+  try{await v.play();v.pause();}catch{}
+  if(v.readyState<2)await once(v,'loadeddata',8000).catch(()=>{});
   const d=v.duration;if(!Number.isFinite(d)||d<=0||!v.videoWidth)throw Error('Video không có hình');
   const k=Math.min(1,maxSide/Math.max(v.videoWidth,v.videoHeight));
   const canvas=document.createElement('canvas');canvas.width=Math.round(v.videoWidth*k);canvas.height=Math.round(v.videoHeight*k);
   const ctx=canvas.getContext('2d');const frames=[];
   for(let i=0;i<count;i++){
    const t=Math.min(d-0.05,d*(i+0.5)/count);
-   v.currentTime=t;await once(v,'seeked');
+   const seeked=once(v,'seeked');v.currentTime=t;await seeked;await frameReady(v);
    ctx.drawImage(v,0,0,canvas.width,canvas.height);
+   const score=sharpness(canvas);
+   if(score<1)continue; // blank/black frame: the browser gave us nothing to keep
    const blob=await new Promise(r=>canvas.toBlob(r,'image/jpeg',0.92));
-   if(blob)frames.push({time:t,blob,url:URL.createObjectURL(blob),score:sharpness(canvas)});
+   if(blob)frames.push({time:t,blob,url:URL.createObjectURL(blob),score});
   }
+  if(!frames.length)throw Error('Trình duyệt không vẽ được khung hình nào');
   return frames;
- }finally{v.removeAttribute('src');v.load();URL.revokeObjectURL(src);}
+ }finally{v.pause();v.removeAttribute('src');v.load();v.remove();URL.revokeObjectURL(src);}
 }
