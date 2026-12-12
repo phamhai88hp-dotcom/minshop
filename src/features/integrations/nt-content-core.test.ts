@@ -80,3 +80,13 @@ describe('parseDraft tolerance', () => {
     expect(answerShape('nope')).toBe('string');
   });
 });
+
+describe('plain web wording', () => {
+  it('flags flowery intro wording so it is not auto-published', () => {
+    const d = parseDraft({ ...ai, intro: 'Bình gốm sở hữu kiểu dáng đèn lồng, khoác lên mình sắc đỏ.' })!;
+    expect(draftFlags(d, base)).toContain('Văn phong hoa mỹ, nên viết lại đơn giản');
+  });
+  it('accepts a plain intro', () => {
+    expect(draftFlags(parseDraft(ai)!, base)).toEqual([]);
+  });
+});

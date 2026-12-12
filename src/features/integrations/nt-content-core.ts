@@ -120,7 +120,8 @@ export function factsForPrompt(f: ContentFacts): string {
 
 export const CONTENT_SYSTEM = [
   'Bạn soạn thông tin sản phẩm cho website cửa hàng gốm trang trí Nguyệt Thư.',
-  'Văn phong: thông tin sản phẩm trên web, rõ ràng, tự nhiên, dễ đọc. Không cần trau chuốt như viết báo, không bay bổng, không phóng đại.',
+  'Văn phong: thông tin sản phẩm trên web, câu ngắn, rõ ràng, tự nhiên như người bán mô tả hàng cho khách. Không viết kiểu báo hay quảng cáo, không bay bổng, không phóng đại.',
+  'Không dùng các cụm hoa mỹ như "sở hữu", "khoác lên mình", "toát lên", "mang hơi thở", "tuyệt tác", "mê hoặc", "đẳng cấp", "nâng tầm không gian". Nói thẳng: dáng gì, màu gì, kích thước, hợp đặt ở đâu.',
   'Chủ shop có thể ghi chú lộn xộn, viết tắt, sai chính tả hoặc thiếu. Hãy đọc kỹ, nhận diện thông số trong đó rồi viết lại cho gọn gàng.',
   'Chỉ dùng dữ kiện được cung cấp, ghi chú của chủ shop và những gì nhìn thấy rõ trong ảnh. Không bịa kích thước, chất liệu, xuất xứ, nghệ nhân hay công dụng.',
   'Nếu dữ liệu hệ thống và ghi chú mâu thuẫn, dùng dữ liệu hệ thống và nêu mâu thuẫn trong missing.',
@@ -141,7 +142,7 @@ export function contentPrompt(f: ContentFacts, hasImage: boolean): string {
     'Hãy trả về JSON gồm:',
     '- extracted: thông số đọc được từ ghi chú (đổi về mm và gam; không có thì null). technique là tên kỹ thuật bằng tiếng Việt. other là các đặc điểm thực tế khác có trong ghi chú (ví dụ: "Bộ 2 chiếc", "Có lỗ thoát nước"), tối đa 6 dòng ngắn.',
     '- missing: những thông tin khách thường cần mà còn thiếu hoặc mâu thuẫn, viết ngắn.',
-    '- intro: 2 đến 4 câu giới thiệu cho trang sản phẩm (dáng, men, hợp trưng bày ở đâu). Không lặp lại bảng thông số.',
+    '- intro: 2 đến 3 câu ngắn, đơn giản, như thông tin sản phẩm trên web: đây là sản phẩm gì, dáng và màu ra sao, hợp đặt ở đâu. Không lặp lại bảng thông số. Ví dụ giọng văn: "Bình gốm dáng đèn lồng, thân tròn, men đỏ. Hợp đặt trên bàn trà, kệ tủ hoặc làm quà tặng."',
     '- facebook: bài đăng Facebook 3 đến 6 câu, có thể xuống dòng, tối đa 2 emoji, kết bằng lời mời nhắn tin tư vấn.',
     '- tiktok: caption TikTok 1 đến 2 câu ngắn kèm 3 đến 5 hashtag tiếng Việt.',
     '- zalo: tin nhắn Zalo tư vấn 2 đến 3 câu, lịch sự, ngắn.',
@@ -229,6 +230,8 @@ const BANNED: Array<[RegExp, string]> = [
   [/\d[\d.,]*\s*(đ|vnđ|vnd|nghìn|triệu)(?![\p{L}])/iu, 'Có nhắc giá'],
 ];
 
+const FLOWERY = /sở hữu|khoác lên|toát lên|hơi thở|tuyệt tác|mê hoặc|đẳng cấp|nâng tầm/i;
+
 function numberVariants(n: number, into: Set<string>) {
   const r = Math.round(n * 100) / 100;
   into.add(String(r));
@@ -240,6 +243,8 @@ export function draftFlags(d: DraftText, f: ContentFacts): string[] {
   const flags = new Set<string>();
   const all = [d.intro, d.facebook, d.tiktok, d.zalo, ...d.extracted.other].join('\n');
   for (const [re, label] of BANNED) if (re.test(all)) flags.add(label);
+  // Owner wants plain web product info: flowery wording in the web text waits for review.
+  if (FLOWERY.test(d.intro)) flags.add('Văn phong hoa mỹ, nên viết lại đơn giản');
   const known = new Set<string>();
   for (const mm of [f.height_mm, f.mouth_mm, f.body_mm]) {
     if (!mm) continue;
