@@ -5,7 +5,7 @@ Read-only on production: the only writes go to minshop-backups and to a temporar
 D1 database that is always deleted at the end. The repository is public, so this
 script prints only counts, sizes and hashes - never row contents, keys or secrets.
 """
-import gzip, hashlib, json, os, sqlite3, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request as u
+import gzip, hashlib, json, os, re, sqlite3, sys, tempfile, time, urllib.error, urllib.parse, urllib.request as u
 
 ACCOUNT = os.environ["CLOUDFLARE_ACCOUNT_ID"]
 TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
@@ -19,6 +19,19 @@ SKIP_TABLES = {"_cf_KV", "_cf_METADATA", "sqlite_sequence", "sqlite_stat1", "d1_
 FTS_SQL = ("CREATE VIRTUAL TABLE products_fts USING fts5(\n  name,\n  description,\n"
            "  content='products',\n  content_rowid='id'\n)")
 report = {"stamp": STAMP, "steps": {}}
+
+
+UNISTR = re.compile(r"\\\\|\\\+([0-9a-fA-F]{6})|\\U([0-9a-fA-F]{8})|\\u([0-9a-fA-F]{4})|\\([0-9a-fA-F]{4})")
+
+
+def unistr(text):
+    if text is None:
+        return None
+    def rep(m):
+        if m.group(0) == "\\\\":
+            return "\\"
+        return chr(int(next(g for g in m.groups() if g), 16))
+    return UNISTR.sub(rep, text)
 
 
 def step(name, value):
@@ -151,8 +164,15 @@ def main():
     # 3. Load the dump locally and check it.
     dump_path = os.path.join(work, "dump.sql"); db_path = os.path.join(work, "minshop-db.sqlite")
     open(dump_path, "wb").write(dump)
-    subprocess.run(["sqlite3", db_path, f".read {dump_path}"], check=True, stdout=subprocess.DEVNULL)
     con = sqlite3.connect(db_path)
+    # D1 dumps use unistr() (SQLite 3.50+); the runner's SQLite is older, so supply it.
+    # Loading in-process also keeps parse errors (which echo row text) out of the public log.
+    con.create_function("unistr", 1, unistr, deterministic=True)
+    try:
+        con.executescript(dump.decode("utf-8"))
+    except sqlite3.Error as ex:
+        raise RuntimeError("could not load the dump locally: " + type(ex).__name__ + " " + str(ex).split(":")[0]) from None
+    con.commit()
     integrity = con.execute("PRAGMA integrity_check").fetchone()[0]
     if integrity != "ok":
         raise RuntimeError("local integrity_check failed")
