@@ -25,6 +25,10 @@ interface Props {
   /** Optional form id, so out-of-tree inputs (e.g. the variants editor) can submit
       with this form via the HTML `form="..."` attribute. */
   formId?: string;
+  /** Create page only: photos/videos picked here go straight to Google Drive
+      after the product is saved. null = not offered; ready=false = shown with
+      the reason it is unavailable. */
+  originals?: { ready: boolean; reason?: string } | null;
 }
 
 const {
@@ -41,6 +45,7 @@ const {
   selectedCategoryIds = [],
   showImage = true,
   formId,
+  originals = null,
 } = Astro.props;
 const selected = new Set(selectedCategoryIds);
 // New products default to the store currency; edits keep their own.
@@ -69,6 +74,19 @@ const inputClass =
       </p>
     )
   }
+
+  {originals && (
+    <fieldset class="rounded-md border border-line p-4" data-nt-originals>
+      <legend class="px-1 text-sm font-medium">Ảnh và video sản phẩm (từ điện thoại hoặc máy ảnh)</legend>
+      <input id="nt-originals" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v,.3gp,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" disabled={!originals.ready} class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+      {originals.ready
+        ? <p class="mt-1 text-xs text-muted">Chọn bao nhiêu cũng được, ảnh nặng hay video đều được. File gốc lưu trên Google Drive; hệ thống tự tạo ảnh web nhẹ để bạn duyệt. Giữ màn hình mở cho tới khi tải xong.</p>
+        : <p class="mt-1 text-xs text-muted">Chưa dùng được: {originals.reason}. Vẫn có thể lưu sản phẩm và thêm ảnh sau.</p>}
+      <progress id="nt-originals-progress" max="100" value="0" class="mt-2 hidden w-full"></progress>
+      <p id="nt-originals-status" aria-live="polite" class="text-sm"></p>
+      <pre id="nt-originals-log" aria-live="polite" class="whitespace-pre-wrap text-xs"></pre>
+    </fieldset>
+  )}
 
   {categoryOptions.length > 0 && (
     <fieldset class="rounded-md border border-line p-4">
@@ -136,10 +154,10 @@ const inputClass =
     showImage && (
       <div>
         <label class="block text-sm font-medium" for="image">
-          Ảnh sản phẩm (chọn một hoặc nhiều ảnh)
+          {originals ? 'Ảnh web đã chỉnh sẵn (không bắt buộc, JPEG/PNG/WebP dưới 5 MB, hiện ngay)' : 'Ảnh sản phẩm (chọn một hoặc nhiều ảnh)'}
         </label>
         <input id="image" name="image" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
-        <p class="mt-1 text-xs text-muted">Video và ảnh gốc lớn (trên 5 MB, HEIC, RAW): dùng <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, file đi thẳng lên Google Drive.</p>
+        {!originals && <p class="mt-1 text-xs text-muted">Video và ảnh gốc lớn (trên 5 MB, HEIC, RAW): dùng <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, file đi thẳng lên Google Drive.</p>}
       </div>
     )
   }
@@ -187,6 +205,8 @@ const inputClass =
       skuField.value = code + '-' + suffix;
     });
   </script>
+  {originals?.ready && <input type="hidden" name="_after" value="" data-nt-after />}
+  {originals?.ready && <script is:inline type="module" src="/nt-media/product-originals.mjs"></script>}
   <input type="hidden" name="currency" value={defaultCurrency} />
 
   <div class="flex gap-3 pt-2">
