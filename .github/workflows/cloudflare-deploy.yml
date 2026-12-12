@@ -16,7 +16,7 @@ jobs:
   deploy:
     if: github.repository == 'phamhai88hp-dotcom/minshop' && github.ref == 'refs/heads/demo-vnd-ceramics'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -39,11 +39,70 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python3 scripts/render-wrangler-config.py
-      - name: Apply schema migrations, build and deploy
+      - name: Apply schema migrations and build
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npm run build && npx --no-install wrangler d1 migrations apply DB --remote && npx --no-install wrangler deploy --keep-vars
+        run: npm run build && npx --no-install wrangler d1 migrations apply DB --remote
+      # --- Quality gate: the new code is uploaded as a NOT-live version with its own
+      # preview address, Hải's main Admin flows are run on it from phone-sized
+      # browsers, and only if they pass does it become the live site. ---
+      - name: Check end-to-end test account
+        id: qa
+        env:
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+        run: |
+          if [ -n "$QA_ADMIN_USER" ] && [ -n "$QA_ADMIN_PASSWORD" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Chưa có tài khoản kiểm tra (secrets QA_ADMIN_USER / QA_ADMIN_PASSWORD): bỏ qua kiểm tra end-to-end, deploy như cũ."
+            echo "### ⚠️ Chưa chạy kiểm tra Admin: thiếu tài khoản kiểm tra (QA_ADMIN_USER / QA_ADMIN_PASSWORD)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload the new version as a preview (not live yet)
+        id: preview
+        if: steps.qa.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Preview URLs need workers.dev previews switched on for this Worker (idempotent).
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/minshop/subdomain" \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"enabled":true,"previews_enabled":true}' > /dev/null
+          npx --no-install wrangler versions upload --preview-alias qa --message "QA ${GITHUB_SHA::7}" 2>&1 | tee /tmp/upload.log
+          url=$(grep -oE 'Version Preview Alias URL: https://[^ ]+' /tmp/upload.log | head -1 | sed 's/^Version Preview Alias URL: //')
+          [ -n "$url" ] || url=$(grep -oE 'Version Preview URL: https://[^ ]+' /tmp/upload.log | head -1 | sed 's/^Version Preview URL: //')
+          [ -n "$url" ] || { echo "::error::Không lấy được địa chỉ bản xem trước"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url"
+      - name: Install end-to-end browsers
+        if: steps.qa.outputs.enabled == 'true'
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium webkit
+      - name: End-to-end check of the Admin on the preview (iPhone + Android)
+        if: steps.qa.outputs.enabled == 'true'
+        working-directory: e2e
+        env:
+          CI: 'true'
+          QA_BASE_URL: ${{ steps.preview.outputs.url }}
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+        run: npx playwright test
+      # Screenshots only (no HTML report or traces: this repository is public).
+      - name: Keep failure screenshots
+        if: failure() && steps.qa.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e/test-results/**/*.png
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Make the checked version live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install wrangler deploy --keep-vars
       - name: Confirm bindings after deploy
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

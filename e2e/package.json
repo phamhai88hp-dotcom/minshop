@@ -1,0 +1,13 @@
+{
+  "name": "minshop-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Post-deploy end-to-end check of the live Admin (phone viewports). Own deps, kept out of the shop build.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "22.20.8"
+  }
+}

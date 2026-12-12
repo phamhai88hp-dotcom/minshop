@@ -1,0 +1,155 @@
+import { expect, test, request as pwRequest, type Page } from '@playwright/test';
+import { QA_NAME_PREFIX, QA_SKU_PREFIX, credentials, fixture, login, qaItems, watchPageErrors, type QaItem } from '../lib';
+
+// The flows Hải uses on the phone, checked on the live shop after each deploy.
+// Every product made here is hidden (not for sale), carries a QA-E2E- SKU and a
+// "[QA tự động]" name, and is removed by global-teardown.ts, pass or fail.
+
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+let pageErrors: string[] = [];
+let created: QaItem | null = null;
+let driveReady = false;
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  pageErrors = watchPageErrors(page);
+});
+test.afterAll(async () => {
+  await page?.close();
+});
+test.afterEach(async ({}, info) => {
+  if (pageErrors.length) {
+    const errs = pageErrors.splice(0);
+    if (info.status === 'passed') throw new Error('Trang báo lỗi JavaScript: ' + errs.join(' | '));
+  }
+  // Failure screenshots come from the shared page, not the per-test one.
+  if (info.status !== info.expectedStatus && page && !page.isClosed()) {
+    await info.attach('man-hinh-luc-loi', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+  }
+});
+
+test('Đăng nhập: sai mật khẩu báo lỗi rõ ràng, đúng mật khẩu vào được Admin', async () => {
+  const { user } = credentials();
+  await page.goto('/admin/login');
+  await page.getByLabel('Tên đăng nhập').fill(user);
+  await page.getByLabel('Mật khẩu').fill('sai-mat-khau-' + Date.now());
+  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await expect(page.getByText('Tên đăng nhập hoặc mật khẩu không đúng.')).toBeVisible();
+  await login(page);
+});
+
+test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thêm thì lưu được', async ({}, info) => {
+  await page.goto('/admin/products/new');
+  await expect(page.getByRole('heading', { name: 'Thêm sản phẩm mới' })).toBeVisible();
+  const form = page.locator('form[action="/api/admin/products"]');
+
+  // 1. AI đọc mô tả và điền các ô. (QA_LOCAL_NO_AI=1 only for a local dev server without AI keys.)
+  if (!process.env.QA_LOCAL_NO_AI) {
+    await form.locator('#description').fill('binh hut loc men lam cao 30 phan, mieng 12, than 20, vuot tay, nang 1.2kg');
+    await form.getByRole('button', { name: 'AI đọc mô tả và điền các ô bên dưới' }).click();
+    const fill = form.locator('#nt-fill-result');
+    await expect
+      .poll(async () => ((await fill.innerText()).trim() && !(await fill.innerText()).includes('AI đang đọc') ? 'xong' : 'chờ'), {
+        message: 'AI điền form không trả lời trong 90 giây',
+        timeout: 90_000,
+      })
+      .toBe('xong');
+    const aiError = await fill.locator('.text-red-700').allInnerTexts();
+    expect(aiError, 'AI điền form báo lỗi: ' + aiError.join(' ')).toEqual([]);
+    await expect(fill).toContainText('AI đã điền');
+    await expect(form.locator('[name="height_mm"]'), 'AI không điền chiều cao (30 phân = 300 mm)').toHaveValue('300');
+  }
+
+  // 2. The fields a person always fills, with the QA marks.
+  const sku = (QA_SKU_PREFIX + info.project.name.slice(0, 1) + Date.now().toString(36)).toUpperCase();
+  const name = `${QA_NAME_PREFIX} Bình thử ${info.project.name} ${new Date().toISOString().slice(0, 16)}`;
+  const category = form.locator('#sku-category');
+  if (!(await category.inputValue())) await category.selectOption({ index: 1 });
+  await form.locator('#sku').fill(sku);
+  await form.locator('#name').fill(name);
+  await form.locator('#price').fill('1000');
+  await form.locator('#stock').fill('0');
+  if (!(await form.locator('#weight').inputValue())) await form.locator('#weight').fill('1');
+  // Hidden from customers: never "Đăng bán".
+  await form.getByLabel('Đăng bán sản phẩm').uncheck();
+
+  // 3. Photo + phone video. With Drive connected there is one field for both.
+  const driveField = form.locator('#nt-originals');
+  driveReady = (await driveField.count()) > 0;
+  info.annotations.push({ type: 'Ô tải ảnh', description: driveReady ? 'Google Drive (ảnh + video)' : 'Ảnh lên R2 (Drive chưa kết nối, video không tải được)' });
+  if (driveReady) {
+    await driveField.setInputFiles([fixture('qa-photo.jpg'), fixture('qa-video.mov')]);
+    // Stills from the video: wait until the browser finished (or gave up, which is allowed).
+    await expect(form.locator('#nt-frames')).not.toContainText('đang lấy ảnh', { timeout: 60_000 });
+  } else {
+    await form.locator('#image').setInputFiles(fixture('qa-photo.jpg'));
+  }
+
+  // 4. Bấm "Thêm sản phẩm mới": must leave the form (saved) or show an error, never sit silent.
+  await form.getByRole('button', { name: 'Thêm sản phẩm mới' }).click();
+  // Saved = the description step (or the product list on a shop without the AI step).
+  const target = /\/admin\/(content-drafts\?item=.+created=1|products\/?$)/;
+  try {
+    await page.waitForURL(target, { timeout: 150_000 });
+  } catch {
+    const status = (await page.locator('#nt-originals-status, #nt-originals-log, .bg-red-50').allInnerTexts().catch(() => [])).join(' / ');
+    throw new Error('Bấm "Thêm sản phẩm mới" nhưng không lưu được. Trên màn hình: ' + (status || '(không có thông báo nào)') + ' · URL: ' + page.url());
+  }
+
+  // 5. Saved, hidden, with the photo attached.
+  const items = await qaItems(page.request);
+  created = items.find((i) => i.sku.toUpperCase() === sku) ?? null;
+  expect(created, 'Không tìm thấy sản phẩm vừa thêm').not.toBeNull();
+  expect(created!.active, 'Sản phẩm kiểm tra phải ở trạng thái ẩn').toBe(0);
+});
+
+test('Sản phẩm thử không hiện cho khách', async ({ baseURL }) => {
+  test.skip(!created, 'Chưa thêm được sản phẩm thử ở bước trước');
+  const guest = await pwRequest.newContext({ baseURL });
+  try {
+    expect((await guest.get('/products/' + created!.slug, { maxRedirects: 0 })).status(), 'Khách mở được trang sản phẩm thử').toBe(404);
+    expect((await guest.get('/api/products/' + created!.slug)).status(), 'API công khai trả về sản phẩm thử').toBe(404);
+    for (const path of ['/products', '/search?q=' + encodeURIComponent(created!.sku), '/sitemap.xml']) {
+      const html = await (await guest.get(path)).text();
+      expect(html.includes(QA_NAME_PREFIX) || html.includes(created!.slug), path + ' đang hiện sản phẩm thử').toBe(false);
+    }
+  } finally {
+    await guest.dispose();
+  }
+});
+
+test('Nạp ảnh gốc: tải ảnh lên Google Drive cho một SKU', async ({}, info) => {
+  test.skip(!created, 'Chưa thêm được sản phẩm thử ở bước trước');
+  await page.goto('/admin/media-intake');
+  const summary = await page.locator('details summary').first().innerText();
+  const ready = summary.includes('Drive đã kết nối') && summary.includes('Supabase đã cấu hình');
+  info.annotations.push({ type: 'Kết nối', description: summary.replace(/\s+/g, ' ') });
+  test.skip(!ready, 'Drive hoặc Supabase chưa kết nối: ' + summary);
+  await page.locator('#nt-item').selectOption(created!.public_id);
+  await page.locator('#nt-files').setInputFiles(fixture('qa-photo-2.jpg'));
+  await page.getByRole('button', { name: 'Tải trực tiếp lên Drive' }).click();
+  await expect(page.locator('#nt-log'), 'Ảnh không lên được Drive').toContainText('qa-photo-2.jpg: đã lên Drive', { timeout: 120_000 });
+  await expect(page.locator('#nt-results')).toContainText('qa-photo-2.jpg');
+});
+
+test('Lưu cấu hình (Nạp ảnh gốc → Thiết lập kết nối): báo lỗi key sai, lưu không đổi gì thì thành công', async () => {
+  await page.goto('/admin/media-intake');
+  const setup = page.locator('details').first();
+  if (!(await setup.evaluate((d) => (d as HTMLDetailsElement).open))) await setup.locator('summary').click();
+  const config = page.locator('#nt-config');
+  // A key with a space is refused before anything is saved or sent to Google.
+  await config.locator('[name="geminiKey"]').fill('khong hop le co dau cach 1234567890');
+  await config.getByRole('button', { name: 'Lưu cấu hình' }).click();
+  await expect(page.locator('#nt-log')).toContainText('Gemini API key không hợp lệ');
+  // All fields blank = keep everything; the page reloads on success.
+  await page.reload();
+  if (!(await setup.evaluate((d) => (d as HTMLDetailsElement).open))) await setup.locator('summary').click();
+  const reloaded = page.waitForEvent('load', { timeout: 30_000 });
+  await config.getByRole('button', { name: 'Lưu cấu hình' }).click();
+  await reloaded.catch(async () => {
+    throw new Error('Lưu cấu hình không thành công: ' + (await page.locator('#nt-log').innerText()));
+  });
+  await expect(page.locator('#nt-log')).toHaveText('');
+});

@@ -105,6 +105,8 @@ const PREFIX: Array<[string, RouteNeed]> = [
   ['/admin/media', ['media']],
   ['/api/admin/nt-media', ['media']],
   ['/api/admin/nt-content', ['products']],
+  // End-to-end check data (QA-marked hidden products only).
+  ['/api/admin/qa', ['products']],
   ['/admin/orders', ['orders']],
   ['/api/admin/orders', ['orders']],
   ['/admin/customers', ['orders']],
