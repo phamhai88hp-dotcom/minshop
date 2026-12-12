@@ -311,6 +311,8 @@ def main():
             total += len(data)
         tar.close()
         drive_files.append((f"r2-{bucket}.tar.gz", archive.getvalue(), "application/gzip"))
+        # Also kept in R2 so the Worker can mirror one archive to Drive within its subrequest budget.
+        put_backup(f"archives/{DAY}/{STAMP}/r2-{bucket}.tar.gz", archive.getvalue(), "application/gzip")
         r2_manifest[bucket] = entries
         step(f"r2_copy_{bucket}", {"objects": len(entries), "bytes": total})
     media_keys = {r[0] for r in con.execute("SELECT image_key FROM media")}

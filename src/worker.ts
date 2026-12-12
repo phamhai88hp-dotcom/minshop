@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import { sweepStaleNotifications } from './features/email/outbox';
 import { releaseExpiredReservations } from './features/orders/reservations';
 import { getSetting } from './features/settings/db';
+import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
 
 /**
  * Worker entrypoint.
@@ -47,6 +48,14 @@ async function runScheduledSweeps(): Promise<void> {
     }
   } catch (err) {
     console.error('Scheduled notification sweep failed:', err);
+  }
+
+  // Copy the newest backup set to the owner's Drive. No-op without the
+  // BACKUPS binding or when that set is already mirrored.
+  try {
+    await mirrorLatestBackupToDrive();
+  } catch (err) {
+    console.error('Scheduled backup mirror failed:', err);
   }
 }
 

@@ -27,6 +27,10 @@ def render_config():
     cfg=pathlib.Path("wrangler.template.jsonc").read_text()
     for k,v in {"__NAME__":"minshop","__DB_NAME__":"minshop-db","__DB_ID__":dbid,"__BUCKET__":"minshop-images","__FILES_BUCKET__":"minshop-files"}.items(): cfg=cfg.replace(k,v)
     cfg=cfg.replace('"name": "minshop",','"name": "minshop",\n  "keep_vars": true,')
+    # This instance also binds its private backup bucket (mirrored to Drive by the cron).
+    files_binding='{ "binding": "FILES", "bucket_name": "minshop-files" }'
+    assert cfg.count(files_binding)==1
+    cfg=cfg.replace(files_binding, files_binding+',\n    { "binding": "BACKUPS", "bucket_name": "minshop-backups" }')
     pathlib.Path("wrangler.jsonc").write_text(cfg)
     print("Existing deployment configuration rendered; no new resources.",flush=True)
 if os.environ.get("MINSHOP_CONFIG_ONLY")=="1":
