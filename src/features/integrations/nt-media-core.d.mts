@@ -12,6 +12,7 @@ export function rpc(e:CoreEnvironment,name:string,body:unknown):Promise<unknown>
 export function checkScope(scope:unknown):boolean;
 export function validSession(value:unknown):boolean;
 export function startUpload(e:CoreEnvironment,m:Record<string,unknown>,catalog:{item_id:string;sku:string;name:string;snapshot:Record<string,unknown>},origin:string):Promise<unknown>;
+export function deleteQaOriginal(e:CoreEnvironment,fileId:string):Promise<'deleted'|'missing'>;
 export function finishUpload(e:CoreEnvironment,id:unknown):Promise<unknown>;
 export function status(e:CoreEnvironment,item:string):Promise<unknown>;
 export function getDerivative(e:CoreEnvironment,id:string):Promise<Derivative>;

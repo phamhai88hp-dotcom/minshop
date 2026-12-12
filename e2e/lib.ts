@@ -1,0 +1,56 @@
+import { expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test';
+
+export const QA_SKU_PREFIX = 'QA-E2E-';
+export const QA_NAME_PREFIX = '[QA tự động]';
+export const fixture = (name: string) => new URL('./fixtures/' + name, import.meta.url).pathname;
+
+export function credentials() {
+  const user = process.env.QA_ADMIN_USER ?? '';
+  const password = process.env.QA_ADMIN_PASSWORD ?? '';
+  if (!user || !password) throw new Error('QA_ADMIN_USER / QA_ADMIN_PASSWORD chưa được đặt (GitHub secrets).');
+  return { user, password };
+}
+
+/** Log in through the real form, the way a person does on the phone. */
+export async function login(page: Page) {
+  const { user, password } = credentials();
+  await page.goto('/admin/login');
+  await expect(page.locator('.cf-turnstile, [data-sitekey]'), 'Trang đăng nhập đang bật Turnstile: bot kiểm tra không đăng nhập được').toHaveCount(0);
+  await page.getByLabel('Tên đăng nhập').fill(user);
+  await page.getByLabel('Mật khẩu').fill(password);
+  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+  await expect(page, 'Đăng nhập không vào được Admin').toHaveURL(/\/admin\/?$/);
+}
+
+/** Fail the test on any uncaught script error in the page. */
+export function watchPageErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  return errors;
+}
+
+/** A logged-in API client (cookie from the real login form). */
+export async function adminApi(baseURL: string): Promise<APIRequestContext> {
+  const { user, password } = credentials();
+  const api = await pwRequest.newContext({ baseURL, extraHTTPHeaders: { origin: new URL(baseURL).origin } });
+  const res = await api.post('/admin/login', { form: { username: user, password }, maxRedirects: 0 });
+  if (res.status() !== 303 || !(res.headers()['set-cookie'] ?? '').includes('admin_session=')) {
+    throw new Error('Không đăng nhập được để dọn dữ liệu kiểm tra (HTTP ' + res.status() + ').');
+  }
+  return api;
+}
+
+export interface QaItem { public_id: string; slug: string; name: string; sku: string; active: number }
+
+export async function qaItems(api: APIRequestContext): Promise<QaItem[]> {
+  const res = await api.get('/api/admin/qa/items');
+  if (!res.ok()) throw new Error('Không đọc được danh sách sản phẩm kiểm tra (HTTP ' + res.status() + ').');
+  return (await res.json()).items;
+}
+
+export async function cleanup(api: APIRequestContext) {
+  const res = await api.post('/api/admin/qa/cleanup', { data: {} });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok()) throw new Error('Dọn dữ liệu kiểm tra thất bại (HTTP ' + res.status() + '): ' + (body.error ?? ''));
+  return body as { products: number; media: number; driveFiles: number; supabase: string; warnings: string[] };
+}

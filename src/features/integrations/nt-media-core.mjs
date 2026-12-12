@@ -50,6 +50,9 @@ export async function startUpload(e,m,catalog,origin){if(!catalog||!REF.test(cat
  if(!rows?.length)throw fail(409,"Upload already finalized; retry");
  return {id:a.id,request_id:a.request_id,state:"uploading",session};
 }
+// QA cleanup only: delete one Drive original that the end-to-end check uploaded.
+// Refuses any file whose Drive metadata does not carry a QA-E2E- SKU in our folder.
+export async function deleteQaOriginal(e,fileId){if(typeof fileId!=="string"||!/^[A-Za-z0-9_-]{10,200}$/.test(fileId))throw fail(400,"Invalid Drive file");const t=await token(e);const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,parents,appProperties");if(r.status===404)return "missing";if(!r.ok)throw fail(502,"Drive lookup unavailable");const f=await r.json();if(!String(f.appProperties?.sku||"").startsWith("QA-E2E-")||!f.parents?.includes(e.googleFolderId))throw fail(409,"Not a QA file");const d=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId),{method:"DELETE"});if(d.status===404)return "missing";if(!d.ok)throw fail(502,"Drive delete failed");return "deleted";}
 export async function finishUpload(e,id){const a=await assetById(e,id);const [p]=await db(e,"nt_products","?id=eq."+a.product_id+"&select=id,sku");if(!p)throw fail(409,"Product link missing");const v=await verify(e,await token(e),a,p);if(!v)throw fail(409,"Original not uploaded yet");return v;}
 export async function status(e,item){if(!REF.test(item||""))throw fail(400,"Invalid catalog identity");return rpc(e,"nt_ingest_status",{p_catalog_ref:item});}
 export async function getDerivative(e,id){if(!UUID.test(id||""))throw fail(400,"Invalid derivative");const [d]=await db(e,"nt_web_derivatives","?id=eq."+id);if(!d)throw fail(404,"Preview not found");return d;}

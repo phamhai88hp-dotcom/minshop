@@ -54,6 +54,7 @@ describe('permissions', () => {
     ['/api/admin/nt-media/connect', 'media'],
     ['/admin/content-drafts', 'products'],
     ['/api/admin/nt-content/approve', 'products'],
+    ['/api/admin/qa/cleanup', 'products'],
     ['/api/admin/media/med_x', 'media'],
     ['/admin/orders/export.csv', 'orders'],
     ['/api/admin/refunds', 'orders'],
