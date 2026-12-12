@@ -63,6 +63,9 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     <h1 class="font-serif text-3xl tracking-tight">Sản phẩm</h1>
     <a href="/admin/products/new" class="rounded-md bg-brand px-4 py-2 text-white hover:bg-brand-hover">+ Thêm SP mới</a>
   </div>
+  {Astro.url.searchParams.get('created') && (
+    <p role="status" class="mb-6 rounded-md border border-line p-3 text-sm">Đã lưu sản phẩm. Ảnh web và mô tả do AI viết lại sẽ tự lên web sau khoảng 5–10 phút, bạn không cần làm gì thêm. Bài hoặc ảnh có điểm đáng ngờ sẽ chờ bạn xem ở <a class="underline" href="/admin/content-drafts">Mô tả &amp; bài đăng</a> và <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>.</p>
+  )}
   {products.length > 0 && (
     <form class="mb-8 flex flex-wrap items-end gap-3 rounded-md border border-line p-4" data-product-edit-picker>
       <label class="min-w-64 flex-1 text-sm">Cập nhật SP đã có

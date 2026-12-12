@@ -8,7 +8,7 @@
 // still clicks "Duyệt và đưa lên web".
 import { env } from 'cloudflare:workers';
 import { readImageDimensions } from '../media/dimensions';
-import { coreEnvironment } from './nt-media';
+import { coreEnvironment, publishWebImage } from './nt-media';
 import { claim, commitReviewBytes, digest, downloadOriginal, failJob, MAX_WEB } from './nt-media-core.mjs';
 import { AiUnavailable, generateJson, geminiCoolingDown } from './nt-ai-provider';
 import { assessTechnical, parseVision, VISION_SCHEMA, visionPrompt, VISION_SYSTEM, type TechnicalReport } from './nt-processor-core';
@@ -94,7 +94,14 @@ export async function processNextImage(): Promise<ProcessOutcome> {
       web_sha256: await digest(web),
       processor: 'cloudflare-cron',
     };
-    await commitReviewBytes(e, m, web, report);
+    const committed = await commitReviewBytes(e, m, web, report) as { id?: string | number };
+    // Owner's rule (2026-12-12): a photo that passes both the technical check
+    // and the AI check goes on the web by itself; flagged ones wait for review.
+    if (report.vision_status === 'passed' && report.technical_pass && committed?.id != null) {
+      await publishWebImage(String(committed.id)).catch((err) => {
+        console.error(JSON.stringify({ event: 'nt_image_autopublish_failed', message: err instanceof Error ? err.message : String(err) }));
+      });
+    }
     return 'committed';
   } catch (err) {
     console.error(JSON.stringify({ event: 'nt_processor_failed', message: err instanceof Error ? err.message : String(err) }));

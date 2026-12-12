@@ -90,7 +90,7 @@ export async function callWorkersAi(req: AiRequest): Promise<AiResult> {
       messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.prompt }],
       response_format: { type: 'json_schema', json_schema: req.schema },
       temperature: 0.2,
-      max_tokens: 1500,
+      max_tokens: 4000,
     });
     return { provider: 'workers-ai:' + WORKERS_AI_TEXT_MODEL, data: parseJson(out.response) };
   } catch (err) {

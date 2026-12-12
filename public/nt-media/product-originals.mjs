@@ -1,6 +1,7 @@
 // "Thêm sản phẩm mới": save the product first (the SKU must exist), then send
-// the picked photos/videos straight to Google Drive, then open the description
-// step. Without picked files the form submits exactly as before.
+// the picked photos/videos straight to Google Drive, then say "Đã lưu" and go
+// back to the list. Web photos and the AI description follow in the background.
+// Without picked files the form submits exactly as before.
 import {uploadOriginals} from './upload-originals.mjs';
 import {extractFrames} from './video-frames.mjs';
 const input=document.getElementById('nt-originals');
@@ -51,15 +52,15 @@ if(form&&input)form.addEventListener('submit',async ev=>{
   const data=new FormData(form);data.set('_after','compose');
   const r=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin'});
   const url=new URL(r.url);
-  const item=url.searchParams.get('item');
+  const item=url.searchParams.get('created')||url.searchParams.get('item');
   if(!r.ok||!item){location.href=r.url;return;}
   saved=r.url;
   const bar=$('nt-originals-progress');bar.classList.remove('hidden');
   const files=[...input.files,...pickedFrames()];
   const {ok,failed}=await uploadOriginals(item,files,{log,progress:(name,phase,n,t)=>{bar.value=Math.floor(n/t*100)||0;status(name+' · '+phase+' '+bar.value+'%');}});
-  status(failed?`Đã lưu sản phẩm. ${ok}/${files.length} file lên Drive; file lỗi có thể tải lại ở mục Nạp ảnh gốc.`:'Đã lưu sản phẩm và tải xong. Chuyển sang bước mô tả…');
-  if(!failed)setTimeout(()=>{location.href=r.url;},800);
-  else{const a=document.createElement('a');a.href=r.url;a.textContent='Tiếp tục sang bước mô tả';a.className='underline';$('nt-originals-status').append(' ',a);}
+  status(failed?`Đã lưu sản phẩm. ${ok}/${files.length} file lên Drive; file lỗi có thể tải lại ở mục Nạp ảnh gốc.`:'Đã lưu. Ảnh và mô tả sẽ tự lên web sau vài phút, bạn không cần chờ ở đây.');
+  if(!failed)setTimeout(()=>{location.href=r.url;},1500);
+  else{const a=document.createElement('a');a.href=r.url;a.textContent='Về danh sách sản phẩm';a.className='underline';$('nt-originals-status').append(' ',a);}
  }catch(err){
   // Never re-enable submit once the product exists: a second click would make a duplicate.
   if(saved){status('Đã lưu sản phẩm nhưng tải file bị gián đoạn: '+err.message+'. ');const a=document.createElement('a');a.href=saved;a.textContent='Tiếp tục';a.className='underline';$('nt-originals-status').append(a);}

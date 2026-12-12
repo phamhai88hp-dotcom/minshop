@@ -12,11 +12,11 @@ const parse=(s:string|null|undefined)=>{try{return JSON.parse(s??'')}catch{retur
 const missing:string[]=parse(draft?.missing)??[];
 const flags:string[]=parse(draft?.flags)??[];
 const readiness=await mediaReadiness().catch(()=>({gemini:false}));
-const stateLabel:Record<string,string>={queued:'Đang chờ AI',ready:'Chờ duyệt',approved:'Đã duyệt',rejected:'Đã bỏ',failed:'Lỗi'};
+const stateLabel:Record<string,string>={queued:'Đang chờ AI',ready:'Chờ duyệt',approved:'Đã lên web',rejected:'Đã bỏ',failed:'Lỗi'};
 ---
 <AdminLayout title="Mô tả & bài đăng" active="content">
  <h1 class="font-serif text-2xl">Mô tả sản phẩm & bài đăng</h1>
- <p class="mt-2 text-sm text-muted">Up ảnh trước ở <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, rồi gõ mô tả tự do ở đây (lộn xộn, thiếu cũng được). AI đọc ghi chú và ảnh, lấy thông số, viết lại mô tả web và caption từng kênh. Không có gì lên web cho tới khi bạn bấm Duyệt. AI không đụng tới giá, tồn kho hay đơn hàng.</p>
+ <p class="mt-2 text-sm text-muted">Up ảnh trước ở <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, rồi gõ mô tả tự do ở đây (lộn xộn, thiếu cũng được). AI đọc ghi chú và ảnh, lấy thông số, viết lại mô tả web và caption từng kênh. Bài AI viết không có điểm đáng ngờ sẽ tự cập nhật mô tả trên web; bài có điểm cần kiểm tra (số đo lạ, nhắc giá, khuyến mãi…) chờ bạn duyệt ở đây. Bạn vẫn sửa lại được bất cứ lúc nào. AI không đụng tới giá, tồn kho hay đơn hàng.</p>
  {!readiness.gemini&&<p class="my-3 rounded border p-3 text-sm">Chưa có Gemini API key: hệ thống chỉ dùng AI dự phòng của Cloudflare (không xem được ảnh). Nhập key miễn phí ở trang <a class="underline" href="/admin/media-intake">Nạp ảnh gốc → Thiết lập kết nối</a>.</p>}
  <form method="GET" class="my-4 flex flex-wrap items-end gap-2">
   <label class="grow">SKU<select name="item" class="block w-full rounded border p-2" onchange="this.form.submit()"><option value="">Chọn sản phẩm</option>{items.map(x=><option value={x.item_id} selected={x.item_id===selected}>{x.sku} — {x.name}</option>)}</select></label>
@@ -31,9 +31,9 @@ const stateLabel:Record<string,string>={queued:'Đang chờ AI',ready:'Chờ duy
    <button class="w-fit rounded bg-brand px-4 py-2 text-white">Lưu & soạn bằng AI</button>
   </form>
  </section>}
- {draft&&<section id="nt-draft" data-id={draft.id} class="my-4 rounded border border-line p-4">
+ {draft&&<section id="nt-draft" data-id={draft.id} data-state={draft.state} class="my-4 rounded border border-line p-4">
   <h2 class="text-lg">Bản nháp #{draft.id} · {stateLabel[draft.state]??draft.state} · {draft.provider??''}</h2>
-  {draft.state==='queued'&&<p class="text-sm">AI đang bận hoặc hết lượt miễn phí ({draft.error_code??'đang chờ'}). Hệ thống thử lại mỗi 5 phút; sau 3 lần sẽ tạo bản nháp từ ghi chú để bạn sửa tay.</p>}
+  {draft.state==='queued'&&<p class="text-sm">{draft.error_code?'Lần trước AI chưa soạn được. Hệ thống tự thử lại mỗi 5 phút; sau 3 lần sẽ tạo bản nháp từ ghi chú để bạn sửa tay.':'AI đang soạn, trang tự cập nhật khi xong.'}</p>}
   {draft.stale&&<p class="my-2 rounded border p-2 text-sm">Thông số hoặc ghi chú đã thay đổi sau khi soạn. Nên bấm "Lưu & soạn bằng AI" lại.</p>}
   {missing.length>0&&<div class="my-2 text-sm"><strong>Cần bổ sung:</strong><ul class="list-disc pl-5">{missing.map(x=><li>{x}</li>)}</ul></div>}
   {flags.length>0&&<div class="my-2 text-sm"><strong>Cần kiểm tra:</strong><ul class="list-disc pl-5">{flags.map(x=><li>{x}</li>)}</ul></div>}

@@ -1,4 +1,5 @@
 import { parseProfile, saveProfile } from '../../../features/products/profile';
+import { queueDraft } from '../../../features/integrations/nt-content';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -111,10 +112,18 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     CACHE_TAG.catalog,
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
-  // "Thêm sản phẩm mới" with photos/videos picked: the page uploads them to
-  // Drive next (it needs this SKU), then continues to the description step.
+  // "Thêm sản phẩm mới": everything after Save runs by itself (owner's rule,
+  // 2026-12-12). The typed description is queued for the AI rewrite, which the
+  // cron publishes when clean; picked photos/videos are uploaded to Drive by the
+  // page right after this redirect (it needs this SKU), and passing photos go
+  // to the web by themselves.
   if (form.get('_after') === 'compose' && created?.public_id) {
-    return redirect('/admin/content-drafts?item=' + encodeURIComponent(created.public_id) + '&created=1', 303);
+    if (String(form.get('description') ?? '').trim()) {
+      await queueDraft(created.public_id).catch((err) => {
+        console.error(JSON.stringify({ event: 'nt_content_queue_failed', message: err instanceof Error ? err.message : String(err) }));
+      });
+    }
+    return redirect('/admin/products?created=' + encodeURIComponent(created.public_id), 303);
   }
   return redirect('/admin/products', 303);
 };
