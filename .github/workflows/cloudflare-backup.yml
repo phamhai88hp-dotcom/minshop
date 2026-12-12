@@ -1,0 +1,30 @@
+name: Back up D1 and R2 (read-only on production)
+on:
+  push:
+    branches: [demo-vnd-ceramics]
+    paths: ['.github/workflows/cloudflare-backup.yml', 'scripts/backup-cloudflare.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: minshop-cloudflare-maintenance
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.repository == 'phamhai88hp-dotcom/minshop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # The repository is public: the script prints only counts, sizes and hashes,
+      # and nothing is uploaded as a workflow artifact.
+      - name: Back up, then restore-drill into a temporary D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
+        run: python3 -I scripts/backup-cloudflare.py
