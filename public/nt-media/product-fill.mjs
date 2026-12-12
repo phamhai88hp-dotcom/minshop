@@ -46,3 +46,20 @@ if(btn&&form)btn.addEventListener('click',async()=>{
  }catch(err){show([['text-red-700',err.message]]);}
  finally{btn.disabled=false;}
 });
+
+// Never fail silently on a phone: when the browser refuses to submit because a
+// field is invalid (possibly hidden in a closed section or scrolled away), say
+// which field and why next to the Save button, and bring the field into view.
+const msg=document.getElementById('nt-form-msg');
+const labelOf=f=>{const l=(f.id&&form.querySelector(`label[for="${f.id}"]`))||f.closest('label');return (l?.childNodes[0]?.textContent||l?.textContent||f.name||'').trim().replace(/\s+/g,' ').slice(0,60);};
+if(form&&msg){
+ let shown=false;
+ form.addEventListener('invalid',ev=>{
+  const f=ev.target;
+  if(shown)return;shown=true;setTimeout(()=>{shown=false;},300);
+  for(let d=f.closest('details');d;d=d.parentElement?.closest('details'))d.open=true;
+  msg.textContent='Chưa lưu được: ô "'+labelOf(f)+'" — '+(f.validationMessage||'chưa hợp lệ').replace(/\.\s*$/,'')+'.';
+  f.scrollIntoView({block:'center'});
+ },true);
+ form.addEventListener('submit',()=>{msg.textContent='';},true);
+}

@@ -43,7 +43,8 @@ if(form&&input)form.addEventListener('submit',async ev=>{
  if(!input.files.length&&!pickedFrames().length)return;
  ev.preventDefault();if(busy)return;busy=true;
  const buttons=[...form.querySelectorAll('button[type=submit]')];buttons.forEach(b=>b.disabled=true);
- const status=t=>{$('nt-originals-status').textContent=t;};
+ // Shown at the top (upload box) AND next to the Save button, where the thumb is.
+ const status=t=>{$('nt-originals-status').textContent=t;const m=$('nt-form-msg');if(m)m.textContent=t;};
  const log=t=>{$('nt-originals-log').textContent+=t+'\n';};
  try{
   status('Đang lưu sản phẩm…');
