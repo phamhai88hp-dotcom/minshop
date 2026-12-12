@@ -4,7 +4,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import { mediaReadiness } from '../../features/integrations/nt-media';
 const {results:items}=await env.DB.prepare("SELECT s.item_id,s.sku,CASE WHEN s.kind='variant' THEN p.name||' / '||v.label ELSE p.name END name FROM nt_skus s JOIN products p ON p.public_id=s.product_id LEFT JOIN product_variants v ON v.public_id=s.item_id AND v.product_id=p.id WHERE s.kind='product' OR v.public_id IS NOT NULL ORDER BY s.sku LIMIT 500").all<{item_id:string;sku:string;name:string}>();
 const selected=Astro.url.searchParams.get('item');
-const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false,gemini:false,images:false}));
+const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false,gemini:false,facebook:false,images:false}));
 const setup=Astro.url.searchParams.get('setup');
 const step=Astro.url.searchParams.get('step')??'';
 const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc cookie không hợp lệ. Hãy bắt đầu lại từ trang này.',consent:'Google chưa cấp quyền. Kiểm tra tài khoản Test users và xác nhận quyền.',config:'Không đọc được cấu hình OAuth đã lưu.',client:'Google từ chối Client ID hoặc Client Secret.',grant:'Mã xác thực hết hạn hoặc không hợp lệ. Hãy kết nối lại.',token:'Không đổi được mã xác thực với Google.',scope:'Thiếu refresh token hoặc quyền drive.file không đúng.',root:'Không truy cập hoặc tạo được thư mục gốc. Kiểm tra Drive API và tài khoản.',folders:'Không tạo hoặc xác minh được các thư mục con.',save:'Không lưu được kết nối đã xác thực.'};
@@ -30,6 +30,26 @@ const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc
  <button id="nt-agent" disabled={readiness.agent} class="rounded border p-2">Tạo mã kết nối AI Local</button>
  <pre id="nt-agent-result" class="break-all whitespace-pre-wrap"></pre>
  </details>
+ <section id="facebook" class="my-4 rounded border border-line p-4">
+ <h2 class="text-xl">Facebook Page · tự đăng bài sản phẩm</h2>
+ <p class="my-2 text-sm">Khi sản phẩm mới đã lên web, có ảnh và mô tả đã duyệt, hệ thống tự đăng một bài (ảnh, mô tả AI, giá lấy từ web, link mua) lên Page. Mỗi sản phẩm chỉ đăng một lần, các bài cách nhau ít nhất 20 phút. Sản phẩm có từ trước khi kết nối sẽ không bị đăng lại.</p>
+ <p id="nt-fb-state" class="my-2 text-sm font-semibold" aria-live="polite">{readiness.facebook?'Đã kết nối. Đang tải trạng thái…':'Chưa kết nối.'}</p>
+ <details open={!readiness.facebook}>
+ <summary class="cursor-pointer text-sm underline">{readiness.facebook?'Kết nối lại / đổi Page':'Kết nối Page'}</summary>
+ <form id="nt-fb" class="mt-2 grid gap-2 sm:grid-cols-2">
+ <label>App ID<input name="fbAppId" inputmode="numeric" autocomplete="off" class="block w-full border p-2"/></label>
+ <label>App secret<input name="fbAppSecret" type="password" autocomplete="off" class="block w-full border p-2"/></label>
+ <label class="sm:col-span-2">Access token (bấm Generate Access Token trong Graph API Explorer rồi chép)<input name="fbUserToken" type="password" autocomplete="off" class="block w-full border p-2"/></label>
+ <label class="sm:col-span-2">Page ID (chỉ cần khi nick quản lý nhiều Page)<input name="fbPageId" inputmode="numeric" autocomplete="off" class="block w-full border p-2"/></label>
+ <button id="nt-fb-save" class="rounded bg-brand px-4 py-2 text-white sm:col-span-2">Kết nối Facebook</button>
+ <p class="text-xs text-muted sm:col-span-2">Token được đổi sang loại không hết hạn và mã hóa trong kho. App secret chỉ dùng một lần, không lưu lại. Không gửi các mã này qua chat.</p>
+ </form>
+ </details>
+ <p id="nt-fb-msg" class="my-2 text-sm" aria-live="polite"></p>
+ <ul id="nt-fb-posts" class="my-2 grid gap-2 text-sm"></ul>
+ {readiness.facebook&&<button id="nt-fb-off" class="mt-2 rounded border p-2 text-sm">Ngắt kết nối Facebook</button>}
+ <script is:inline type="module" src="/nt-media/facebook.mjs"></script>
+ </section>
  <section class="my-4 rounded border border-line p-4">
  <div class="flex flex-wrap gap-3"><a href="/admin/products/new?intake=1" class="underline">Khai báo sản phẩm mới</a><a href="/admin/product-profiles" class="underline">Hồ sơ sản phẩm</a><a href="/admin/inventory" class="underline">Tồn tổng / Cho bán</a></div>
  <form id="nt-upload" class="mt-4 grid gap-3">
