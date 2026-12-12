@@ -1,0 +1,22 @@
+---
+import { env } from 'cloudflare:workers';
+import ProfileFields from '../../features/products/ProfileFields.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+const {results:items}=await env.DB.prepare("SELECT p.public_id,p.name,s.sku FROM products p JOIN nt_skus s ON s.item_id=p.public_id ORDER BY p.name LIMIT 200").all<{public_id:string;name:string;sku:string}>();
+const selected=items.find(x=>x.public_id===Astro.url.searchParams.get('product'))??items[0];
+const profile=selected?await env.DB.prepare('SELECT * FROM nt_profiles WHERE product_id=?').bind(selected.public_id).first<Record<string,string|number|null>>():null;
+const msg=Astro.url.searchParams.get('error')??Astro.url.searchParams.get('saved');
+---
+<AdminLayout title="Hồ sơ SKU" active="profiles">
+ <h1 class="mb-2 font-serif text-3xl">Hồ sơ sản phẩm &amp; SKU</h1>
+ <p class="mb-6 text-sm text-muted">Mã định danh ổn định cho kho, ảnh và các kênh bán. Giá vốn, nguồn hàng và ghi chú chỉ dành cho quản trị.</p>
+ {msg&&<p class="mb-4 rounded border border-line p-3">{msg}</p>}
+ <form method="GET" class="mb-6 flex flex-wrap gap-3"><select name="product" class="max-w-full rounded border border-line p-2">{items.map(x=><option value={x.public_id} selected={x.public_id===selected?.public_id}>{x.sku} — {x.name}</option>)}</select><button class="border border-line px-4 py-2">Mở hồ sơ</button></form>
+ {selected&&<form action="/api/admin/product-profile" method="POST" class="grid max-w-2xl gap-4">
+ <input type="hidden" name="product_id" value={selected.public_id}/>
+ <p class="font-medium">SKU: {selected.sku}</p>
+ <a class="text-sm underline" href={`/admin/products/${selected.public_id}/edit`}>Sửa thông tin bán hàng</a>
+ <ProfileFields profile={profile}/>
+ <button class="w-fit rounded bg-brand px-5 py-3 text-white">Lưu hồ sơ</button>
+ </form>}
+</AdminLayout>

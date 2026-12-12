@@ -46,3 +46,8 @@ Thumbs.db
 src/styles/themes/
 tsconfig.theme.json
 tsconfig.theme.*.json
+
+# Post-deploy end-to-end check
+e2e/node_modules/
+e2e/report/
+e2e/test-results/

@@ -24,14 +24,14 @@ interface Props {
 const { model } = Astro.props;
 ---
 
-<div class="mb-10">
+<div class="mb-4" data-catalog-heading>
   <p class="text-xs uppercase tracking-[0.25em] text-muted">{model.eyebrow}</p>
   <h1 class="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">{model.heading}</h1>
 </div>
 
 {
   model.categories.length > 0 && (
-    <div class="mb-12 flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-widest text-muted">
+    <div data-catalog-category-links class="mb-4 flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-widest text-muted">
       {model.categories.map((category) => (
         <a
           href={category.href}
@@ -44,7 +44,7 @@ const { model } = Astro.props;
   )
 }
 
-<CatalogSort model={model.sort} />
+<CatalogSort model={model.sort} class="mb-4 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs uppercase tracking-widest text-muted" />
 
 {
   /* role="status" is the contract, not the wording: an empty catalog must
@@ -52,7 +52,7 @@ const { model } = Astro.props;
      grid. Reword it freely; keep the role and keep it non-empty. */
   model.products.length === 0 && (
     <p role="status" class="text-muted">
-      No products yet.
+      Chưa có sản phẩm.
     </p>
   )
 }

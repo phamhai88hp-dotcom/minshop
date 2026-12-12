@@ -5,6 +5,7 @@ import type {
   CheckoutResult,
   WebhookResult,
 } from './provider';
+import { getConfig } from '../../config';
 import { createPendingPayment } from './lightning/pending';
 
 export const DEMO_CHECKOUT_TTL_SECONDS = 24 * 60 * 60;
@@ -35,7 +36,7 @@ export function createDemoProvider(db: D1Database): PaymentProvider {
         bolt11: null,
         amountSat: null,
         amountTotalCents: subtotal + shippingCents,
-        currency: params.lineItems[0]?.currency ?? 'usd',
+        currency: params.lineItems[0]?.currency ?? getConfig().currency,
         email: params.selectedShipping?.email ?? null,
         itemsJson: params.orderItemsJson ?? null,
         shippingCents,

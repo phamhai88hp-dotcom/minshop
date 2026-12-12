@@ -1,4 +1,5 @@
 ---
+import ProfileFields from './ProfileFields.astro';
 import type { Product } from './db';
 import type { CategoryOption } from '../categories/db';
 import { getConfig, toMajorUnits, currencyDecimals } from '../../config';
@@ -6,9 +7,14 @@ import { formatWeightValue, type WeightUnit } from '../shipping/weight';
 import { attachmentActive } from '../digitalDelivery/rollout.ts';
 
 interface Props {
+  profile?: Record<string,string|number|null> | null;
   action: string;
   submitLabel: string;
   product?: Product | null;
+  sku?: string | null;
+  skuCategoryId?: number | null;
+  weightUnit?: WeightUnit;
+  weightRequired?: boolean;
   error?: string | null;
   /** Depth-tagged categories to choose from (empty = no categories yet). */
   categoryOptions?: CategoryOption[];
@@ -19,24 +25,27 @@ interface Props {
   /** Optional form id, so out-of-tree inputs (e.g. the variants editor) can submit
       with this form via the HTML `form="..."` attribute. */
   formId?: string;
-  /** Store-wide weight unit (Admin → Settings). Storage is always grams. */
-  weightUnit?: WeightUnit;
-  /** True when every enabled zone prices by weight, so a blank weight would make
-   *  this product unsellable. Shown as a requirement rather than discovered later. */
-  weightRequired?: boolean;
+  /** Create page only: photos/videos picked here go straight to Google Drive
+      after the product is saved. null = not offered; ready=false = shown with
+      the reason it is unavailable. */
+  originals?: { ready: boolean; reason?: string } | null;
 }
 
 const {
+  profile,
   action,
   submitLabel,
   product = null,
+  sku = null,
+  skuCategoryId = null,
+  weightUnit = 'g',
+  weightRequired = false,
   error = null,
   categoryOptions = [],
   selectedCategoryIds = [],
   showImage = true,
   formId,
-  weightUnit = 'g',
-  weightRequired = false,
+  originals = null,
 } = Astro.props;
 const selected = new Set(selectedCategoryIds);
 // New products default to the store currency; edits keep their own.
@@ -66,109 +75,91 @@ const inputClass =
     )
   }
 
+  {originals?.ready && (
+    <fieldset class="rounded-md border border-line p-4" data-nt-originals>
+      <legend class="px-1 text-sm font-medium">Ảnh và video sản phẩm (từ điện thoại hoặc máy ảnh)</legend>
+      <input id="nt-originals" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v,.3gp,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+      <p class="mt-1 text-xs text-muted">Chọn ảnh và video cùng lúc, bao nhiêu cũng được. File gốc lưu trên Google Drive; hệ thống tự tạo ảnh web nhẹ để bạn duyệt. Có video thì app lấy sẵn vài ảnh từ video để bạn chọn. Giữ màn hình mở cho tới khi tải xong.</p>
+      <div id="nt-frames"></div>
+      <progress id="nt-originals-progress" max="100" value="0" class="mt-2 hidden w-full"></progress>
+      <p id="nt-originals-status" aria-live="polite" class="text-sm"></p>
+      <pre id="nt-originals-log" aria-live="polite" class="whitespace-pre-wrap text-xs"></pre>
+    </fieldset>
+  )}
+
+  {categoryOptions.length > 0 && (
+    <fieldset class="rounded-md border border-line p-4">
+      <legend class="px-1 text-sm font-medium">1. Chọn danh mục trước</legend>
+      <label for="sku-category" class="block text-sm">Danh mục chính</label>
+      <select id="sku-category" name="sku_category" required class={inputClass} data-sku-category>
+        <option value="">Chọn danh mục</option>
+        {categoryOptions.map((c) => <option value={c.public_id} data-code={c.slug.split('-').map(w=>w[0]).join('').toUpperCase()} selected={c.id===skuCategoryId}>{c.name}</option>)}
+      </select>
+      <label for="sku" class="mt-3 block text-sm">Mã sản phẩm (tự tạo, có thể sửa)</label>
+      <input id="sku" name="sku" required maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" value={sku ?? ''} placeholder="Chọn danh mục để tạo mã" class={inputClass}/>
+    </fieldset>
+  )}
+
   <div>
-    <label class="block text-sm font-medium" for="name">Name</label>
+    <label class="block text-sm font-medium" for="name">Tên sản phẩm</label>
     <input id="name" name="name" type="text" required value={product?.name ?? ''} class={inputClass} />
+    <p class="mt-1 text-xs text-muted">Đường dẫn cửa hàng được tạo tự động từ tên sản phẩm, không cần nhập.</p>
   </div>
 
-  <div>
-    <label class="block text-sm font-medium" for="slug">
-      Slug <span class="text-faint">(URL — blank to auto-generate from name)</span>
-    </label>
-    <input
-      id="slug"
-      name="slug"
-      type="text"
-      value={product?.slug ?? ''}
-      placeholder="auto-from-name"
-      class={inputClass}
-    />
-  </div>
+  <input type="hidden" name="slug" value={product?.slug ?? ""} />
 
   <div>
-    <label class="block text-sm font-medium" for="description">Description</label>
-    <textarea id="description" name="description" rows="3" class={inputClass}
+    <label class="block text-sm font-medium" for="description">Mô tả sản phẩm</label>
+    <textarea id="description" name="description" rows="5" class={inputClass}
+      placeholder="Gõ tự do, lộn xộn cũng được. vd: binh hut loc men lam cao 30 phan, mieng 12, than 20, vuot tay, nang 1.2kg"
       >{product?.description ?? ''}</textarea>
-      <p class="mt-1 text-xs text-gray-500">Plain text or Markdown — paragraphs, lists, links, and <code>/images/…</code> media render on the product page.</p>
+    <button type="button" id="nt-fill" class="mt-2 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface">AI đọc mô tả và điền các ô bên dưới</button>
+    <p class="mt-1 text-xs text-muted">AI chỉ điền ô đang trống (tên, danh mục, kỹ thuật, kích thước, men, khối lượng) để bạn kiểm tra trước khi lưu. Không bao giờ điền giá hay số lượng.</p>
+    <div id="nt-fill-result" aria-live="polite" class="mt-2 text-sm"></div>
+
   </div>
 
   <div class="grid grid-cols-2 gap-4">
     <div>
-      <label class="block text-sm font-medium" for="price">Price (USD)</label>
+      <label class="block text-sm font-medium" for="price">Giá bán (VNĐ)</label>
       <input id="price" name="price" type="number" step={priceStep} min="0" required value={price} class={inputClass} />
     </div>
     <div>
-      <label class="block text-sm font-medium" for="stock">Stock</label>
-      <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} class={inputClass} />
+      <label class="block text-sm font-medium" for="stock">{product ? 'Số lượng cho bán' : 'Tồn ban đầu'}</label>
+      <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} readonly={Boolean(product)} class={inputClass} />
+      {product && <a href="/admin/inventory" class="mt-1 block text-xs underline">Thay đổi số cho bán tại Quản lý kho</a>}
     </div>
   </div>
 
-  {attachmentActive() && <fieldset class="rounded-md border border-line p-4">
-    <legend class="px-1 text-sm font-medium">Shipping</legend>
-    <label class="flex items-center gap-2 text-sm">
-      <input
-        name="requires_shipping"
-        type="checkbox"
-        checked={product ? product.requires_shipping === 1 : true}
-        class="h-4 w-4"
-      />
-      Requires shipping
-    </label>
-    <p class="mt-1 text-xs text-muted">
-      Uncheck for digital goods (ebooks, gift cards). They are excluded from shipment weight
-      and never block checkout for a missing weight.
-    </p>
-    <div class="mt-3">
-      <label class="block text-sm font-medium" for="weight">Weight ({weightUnit})</label>
-      <input
-        id="weight"
-        name="weight"
-        type="text"
-        inputmode="decimal"
-        value={product?.weight_grams != null ? formatWeightValue(product.weight_grams, weightUnit) : ''}
-        class={inputClass}
-      />
-      <p class="mt-1 text-xs text-muted">
-        Packed item weight, excluding the shared packaging allowance set in Shipping.
-        {weightRequired
-          ? ' Required: every shipping zone prices by weight, so this product cannot be sold without it.'
-          : ' Optional while a flat rate is available.'}
-      </p>
-    </div>
-  </fieldset>}
-
+  <input type="hidden" name="requires_shipping" value="1" />
   <fieldset class="rounded-md border border-line p-4">
-    <legend class="px-1 text-sm font-medium">Digital delivery</legend>
-    {product?.file_key && (
-      <p class="mb-3 text-sm text-muted">
-        Attached: <strong>{product.file_name ?? 'download'}</strong>
-        {product.file_size_bytes != null && ` (${Math.ceil(product.file_size_bytes / 1024)} KB)`}
-      </p>
-    )}
-    <label class="block text-sm font-medium" for="deliverable">{product?.file_key ? 'Replace file' : 'Attach file'}</label>
-    <input
-      id="deliverable"
-      name="deliverable"
-      type="file"
-      accept=".pdf,.zip,.epub,.mp3,.m4a,.txt"
-      class="mt-1 block w-full text-sm text-muted"
-    />
-    <p class="mt-1 text-xs text-muted">Private download after payment. PDF, ZIP, EPUB, MP3, M4A, or TXT; 25 MB maximum. For a download-only product, uncheck <strong>Requires shipping</strong> above.</p>
-    {product?.file_key && (
-      <label class="mt-3 flex items-center gap-2 text-sm">
-        <input type="checkbox" name="remove_deliverable" class="h-4 w-4" />
-        Remove attachment from future purchases
-      </label>
-    )}
+    <legend class="px-1 text-sm font-medium">Thông tin giao hàng</legend>
+    <label class="block text-sm font-medium" for="weight">Khối lượng đóng gói ({weightUnit})</label>
+    <input id="weight" name="weight" type="text" inputmode="decimal" data-unit={weightUnit} value={product?.weight_grams != null ? formatWeightValue(product.weight_grams, weightUnit) : ''} class={inputClass}/>
+    <p class="mt-1 text-xs text-muted">Dùng để tính phí giao hàng nếu biểu phí được cài theo khối lượng. {weightRequired ? 'Cần nhập vì tất cả biểu phí hiện tại đều tính theo khối lượng.' : 'Có thể để trống nếu cửa hàng chỉ dùng biểu phí cố định.'}</p>
   </fieldset>
 
+  {attachmentActive() && <fieldset class="rounded-md border border-line p-4">
+    <details>
+      <summary class="cursor-pointer text-sm font-medium">Tệp tải xuống (chỉ dành cho sản phẩm số)</summary>
+      <p class="mt-2 text-xs text-muted">Dùng cho ebook, tệp âm thanh hoặc tài liệu khách tải sau khi thanh toán. Sản phẩm gốm không cần nhập mục này.</p>
+      {product?.file_key && <p class="mt-2 text-sm text-muted">Tệp hiện tại: <strong>{product.file_name ?? 'Tệp đính kèm'}</strong></p>}
+      <label class="mt-3 block text-sm" for="deliverable">{product?.file_key ? 'Thay tệp tải xuống' : 'Chọn tệp tải xuống'}</label>
+      <input id="deliverable" name="deliverable" type="file" accept=".pdf,.zip,.epub,.mp3,.m4a,.txt" class="mt-1 block w-full text-sm text-muted"/>
+      <p class="mt-1 text-xs text-muted">Định dạng PDF, ZIP, EPUB, MP3, M4A hoặc TXT. Tối đa 25 MB. Chỉ khách đã thanh toán mới tải được.</p>
+      {product?.file_key && <label class="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" name="remove_deliverable" class="h-4 w-4"/> Gỡ tệp khỏi sản phẩm</label>}
+    </details>
+  </fieldset>}
+
+  <ProfileFields profile={profile} />
+
   {
-    showImage && (
+    showImage && !originals?.ready && (
       <div>
-        <label class="block text-sm font-medium" for="image">
-          Image
-        </label>
-        <input id="image" name="image" type="file" accept="image/*" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+        <label class="block text-sm font-medium" for="image">Ảnh sản phẩm (chọn một hoặc nhiều ảnh)</label>
+        <input id="image" name="image" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+        {originals?.reason && <p class="mt-1 text-xs text-muted">Ô nạp ảnh và video lên Google Drive chưa dùng được: {originals.reason}.</p>}
+        {!originals && <p class="mt-1 text-xs text-muted">Video và ảnh gốc lớn (trên 5 MB, HEIC, RAW): dùng <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, file đi thẳng lên Google Drive.</p>}
       </div>
     )
   }
@@ -176,7 +167,7 @@ const inputClass =
   {
     categoryOptions.length > 0 && (
       <fieldset>
-        <legend class="block text-sm font-medium">Categories</legend>
+        <legend class="block text-sm font-medium">Các danh mục khác (không bắt buộc)</legend>
         <div class="mt-1 max-h-48 space-y-1 overflow-auto rounded-md border border-line p-2">
           {categoryOptions.map((c) => (
             <label
@@ -201,15 +192,31 @@ const inputClass =
 
   <label class="flex items-center gap-2 text-sm">
     <input name="active" type="checkbox" checked={product ? product.active === 1 : true} class="h-4 w-4" />
-    Active (visible in storefront)
+    Đăng bán sản phẩm
   </label>
 
+  <script>
+    const category = document.querySelector('[data-sku-category]') as unknown as HTMLSelectElement | null;
+    const skuField = document.querySelector('#sku') as unknown as HTMLInputElement | null;
+    let manuallyEdited = Boolean(skuField?.value);
+    skuField?.addEventListener('input', () => { manuallyEdited = true; });
+    category?.addEventListener('change', () => {
+      const code = category.selectedOptions[0]?.dataset.code;
+      if (!code || !skuField || manuallyEdited) return;
+      const suffix = crypto.getRandomValues(new Uint16Array(1))[0].toString().padStart(5, '0').slice(-5);
+      skuField.value = code + '-' + suffix;
+    });
+  </script>
+  {originals && <input type="hidden" name="_after" value="compose" data-nt-after />}
+  <script is:inline type="module" src="/nt-media/product-fill.mjs"></script>
+  {originals?.ready && <script is:inline type="module" src="/nt-media/product-originals.mjs"></script>}
   <input type="hidden" name="currency" value={defaultCurrency} />
 
+  <p id="nt-form-msg" role="alert" aria-live="assertive" class="text-sm font-medium text-red-700"></p>
   <div class="flex gap-3 pt-2">
     <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
       {submitLabel}
     </button>
-    <a href="/admin/products" class="rounded-md border border-line px-5 py-2 hover:bg-surface">Cancel</a>
+    <a href="/admin/products" class="rounded-md border border-line px-5 py-2 hover:bg-surface">Hủy</a>
   </div>
 </form>

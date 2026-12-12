@@ -1,0 +1,54 @@
+name: Verify Supabase foundation (isolated)
+on:
+  push:
+    branches: [demo-vnd-ceramics]
+    paths: ['supabase/**', 'src/features/integrations/supabase*', '.github/workflows/supabase-foundation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: nt_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: local_fixture_only
+      PGDATABASE: nt_ci
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Create isolated role fixtures
+        run: psql -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;'
+      - name: Apply additive schema to isolated database
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261210000100_nt_ai_foundation.sql
+      - name: Verify security, idempotency and job lifecycle three times
+        run: |
+          for round in 1 2 3; do
+            psql -v ON_ERROR_STOP=1 -f supabase/tests/nt_ai_foundation.sql
+            echo "Supabase SQL round $round PASS"
+          done
+  adapter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/features/integrations/supabase.test.ts

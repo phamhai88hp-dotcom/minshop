@@ -16,7 +16,7 @@ export function rateLimitBucket(
     return 'search';
   }
   if (method !== 'POST') return null;
-  if (pathname === '/admin/login' || pathname === '/account/login') return 'auth';
+  if (pathname === '/login' || pathname === '/admin/login' || pathname === '/account/login') return 'auth';
   if (pathname === '/api/checkout' || pathname === '/checkout' || pathname.startsWith('/pay/')) {
     return 'checkout';
   }
@@ -31,7 +31,7 @@ export function rateLimitBucket(
  */
 export function anonymousRateLimitKey(request: Request, pathname: string): string {
   const client = request.headers.get('cf-connecting-ip')?.trim() || 'unknown-client';
-  return `${new URL(request.url).hostname}:${pathname}:${client}`;
+  return `${new URL(request.url).hostname}:${pathname === '/admin/login' ? '/login' : pathname}:${client}`;
 }
 
 export async function checkRateLimit(

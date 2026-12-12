@@ -458,7 +458,7 @@ if ! grep -q '<link rel="canonical" href="https://canonical.example/"' "$storefr
   echo "D1 integration failed: storefront canonical did not use CANONICAL_ORIGIN" >&2
   exit 1
 fi
-if grep -q 'Cart (1)' "$storefront_body"; then
+if grep -Eq 'Cart \(1\)|Giỏ hàng \(1\)' "$storefront_body"; then
   echo "D1 integration failed: shared storefront leaked a personalized cart count" >&2
   exit 1
 fi
@@ -473,7 +473,7 @@ stock_before_demo="$(npx wrangler d1 execute DB --local --persist-to "$state_dir
 checkout="$(curl --max-time 30 --fail --silent --show-error \
   -H 'content-type: application/json' \
   -H "origin: http://127.0.0.1:$test_port" \
-  --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"demo","ship_to":{"email":"integration@example.com","name":"Integration Test","line1":"1 Test St","city":"Testville","postal":"12345","country":"US"}}' \
+  --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"demo","ship_to":{"email":"integration@example.com","name":"Integration Test","line1":"1 Test St","city":"Hanoi","postal":"100000","country":"VN"}}' \
   "http://127.0.0.1:$test_port/api/checkout")"
 status_path="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.order_status_url) process.exit(1); process.stdout.write(new URL(b.order_status_url).pathname)' "$checkout")"
 confirming="$(curl --max-time 30 --fail --silent --show-error -H 'Accept:' "http://127.0.0.1:$test_port$status_path")"

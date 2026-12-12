@@ -1,3 +1,5 @@
+import { parseProfile, saveProfile } from '../../../features/products/profile';
+import { queueDraft } from '../../../features/integrations/nt-content';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -41,14 +43,21 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   });
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
 
-  let mediaId: number | null = null;
-  const file = form.get('image');
-  if (file instanceof File && file.size > 0) {
-    const imgErr = validateImage(file);
-    if (imgErr) return redirect(fail(imgErr), 303);
-    // Every upload becomes a library item, whichever screen it came from.
-    const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
-    mediaId = media.id;
+  const profile = parseProfile(form);
+  if (typeof profile === 'string') return redirect(fail(profile),303);
+  const sku = String(form.get('sku') ?? '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(sku)) return redirect(fail('Mã sản phẩm cần từ 2 đến 32 ký tự chữ, số, gạch ngang hoặc gạch dưới.'),303);
+  if (await env.DB.prepare('SELECT 1 FROM nt_skus WHERE sku=? COLLATE NOCASE').bind(sku).first()) return redirect(fail('Mã sản phẩm đã tồn tại. Hãy chọn mã khác.'),303);
+
+  const files = form.getAll('image').filter((file): file is File => file instanceof File && file.size > 0);
+  for (const file of files) {
+    const error = validateImage(file);
+    if (error) return redirect(fail(error),303);
+  }
+  const mediaIds:number[] = [];
+  for (const file of files) {
+    const media = await uploadMedia(env.DB,getStorage(),await optimizeUpload(file),file.name);
+    mediaIds.push(media.id);
   }
 
   const deliverable = form.get('deliverable');
@@ -69,7 +78,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     await setProductFile(env.DB, productId, await uploadDigitalFile(getFileStorage(), deliverable));
   }
-  if (mediaId !== null) {
+  for (const mediaId of mediaIds) {
     const attached = await attachMediaToProduct(env.DB, productId, mediaId);
     if (!attached.ok) {
       // The claim needs a product id, so the row has to exist first. Undo it
@@ -78,13 +87,12 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
       await deleteProduct(env.DB, productId);
       return redirect(fail(attached.error), 303);
     }
-    await syncPrimaryImage(env.DB, productId); // promotes it to products.image_key
   }
+  if (mediaIds.length) await syncPrimaryImage(env.DB, productId);
 
   // Category membership arrives as cat_ public IDs; resolve to row ids at the
   // boundary (unknown/stale values are dropped, matching the old invalid-id path).
-  const categoryPublicIds = form
-    .getAll('category')
+  const categoryPublicIds = [form.get('sku_category'), ...form.getAll('category')]
     .map((v) => parsePublicId(v, 'category'))
     .filter((v): v is string => v !== null);
   const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map((c) => c.id);
@@ -93,6 +101,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // Keep the semantic-search index in sync (no-op unless vector search is on).
   // Never let an indexing hiccup block the create.
   const created = await getProduct(env.DB, productId);
+  if (created?.public_id) await saveProfile(env.DB,created.public_id,profile,sku);
   try {
     if (created) await indexProduct(created);
   } catch (err) {
@@ -103,5 +112,18 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     CACHE_TAG.catalog,
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
+  // "Thêm sản phẩm mới": everything after Save runs by itself (owner's rule,
+  // 2026-12-12). The typed description is queued for the AI rewrite, which the
+  // cron publishes when clean; picked photos/videos are uploaded to Drive by the
+  // page right after this redirect (it needs this SKU), and passing photos go
+  // to the web by themselves.
+  if (form.get('_after') === 'compose' && created?.public_id) {
+    if (String(form.get('description') ?? '').trim()) {
+      await queueDraft(created.public_id).catch((err) => {
+        console.error(JSON.stringify({ event: 'nt_content_queue_failed', message: err instanceof Error ? err.message : String(err) }));
+      });
+    }
+    return redirect('/admin/products?created=' + encodeURIComponent(created.public_id), 303);
+  }
   return redirect('/admin/products', 303);
 };

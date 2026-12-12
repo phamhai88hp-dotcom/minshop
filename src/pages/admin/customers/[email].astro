@@ -43,10 +43,10 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
   <table class="admin-table w-full text-left text-sm">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">Order</th>
-        <th class="py-3 pr-4 font-normal">Total</th>
-        <th class="py-3 pr-4 font-normal">Status</th>
-        <th class="py-3 font-normal">When</th>
+        <th class="py-3 pr-4 font-normal">Đơn hàng</th>
+        <th class="py-3 pr-4 font-normal">Tổng cộng</th>
+        <th class="py-3 pr-4 font-normal">Trạng thái</th>
+        <th class="py-3 font-normal">Thời gian</th>
       </tr>
     </thead>
     <tbody>
@@ -61,9 +61,9 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
                 #{orderReference(o.public_id, o.id, onCfg)}
               </a>
             </td>
-            <td data-label="Total" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
-            <td data-label="Status" class="py-3 pr-4">{o.status}</td>
-            <td data-label="When" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
+            <td data-label="Tổng cộng" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
+            <td data-label="Trạng thái" class="py-3 pr-4">{o.status}</td>
+            <td data-label="Thời gian" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
           </tr>
         ))
       }

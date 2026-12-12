@@ -245,6 +245,10 @@ describe('the product gallery', () => {
     expect(html).toContain('id="pi-pimg_one"');
     expect(html).toContain('href="#pi-pimg_one"');
     expect(html).toContain('data-hero-track');
+    expect(html).toContain('data-gallery-thumb');
+    expect(html).toContain('aria-current="true"');
+    expect(html).toContain('object-contain');
+    expect(html).not.toContain('object-cover');
   });
 
   it('falls back to a single hero when there is nothing to scroll', async () => {
@@ -256,6 +260,8 @@ describe('the product gallery', () => {
 
     expect(html).not.toContain('data-hero-track');
     expect(html).toContain('/images/tee.jpg');
+    expect(html).toContain('object-contain');
+    expect(html).not.toContain('object-cover');
   });
 
   it('publishes no storage keys or row IDs in its anchors', async () => {

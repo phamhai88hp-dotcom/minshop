@@ -25,6 +25,9 @@
   "compatibility_flags": ["nodejs_compat"],
   // Recurring jobs (handler: src/worker.ts) — retries queued notifications and
   // releases expired inventory holds without waiting for the next shopper.
+  // Each deploy is first uploaded as a not-live version at a preview URL and
+  // checked end to end (e2e/); keep previews on so that address exists.
+  "preview_urls": true,
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true, "traces": { "enabled": true, "head_sampling_rate": 1 } },
   // Fresh instances begin on workers.dev and therefore stay uncached. A later
@@ -62,9 +65,17 @@
     // Private deliverables: never enable r2.dev or attach a custom domain.
     { "binding": "FILES", "bucket_name": "__FILES_BUCKET__" }
   ],
+  // Nguyet Thu media automation, both free-plan: Images makes web WebP from
+  // Drive originals; AI is the text fallback for drafts. Upload optimization
+  // stays OFF unless Admin turns on image_optimize.
+  "images": { "binding": "IMAGES" },
+  "ai": { "binding": "AI" },
   "vars": {
-    "STORE_NAME": "My Shop",
-    "TIME_ZONE": "UTC"
+    "WORKERS_CACHE_DISABLED": "1",
+    "NT_INVENTORY_ENABLED": "1",
+    "STORE_NAME": "Nguyệt Thu - Gốm & Decor",
+    "CANONICAL_ORIGIN": "https://gomnguyetthu.cv",
+    "TIME_ZONE": "Asia/Ho_Chi_Minh"
     // Serve product images from an R2 custom domain (bypasses the Worker /images
     // route and unlocks on-demand delivery in Admin); connect a public custom
     // domain to the bucket first. See README.

@@ -78,16 +78,16 @@ const bothRootLinks = (loc: MenuLocation) =>
 const locations: { key: MenuLocation; title: string; note: string }[] = [
   {
     key: 'header',
-    title: 'Header',
+    title: 'Đầu trang',
     note: `Up to ${MENU_CAPS.header} items — the header also holds your logo, search, and cart.`,
   },
-  { key: 'footer', title: 'Footer', note: `Up to ${MENU_CAPS.footer} items.` },
+  { key: 'footer', title: 'Chân trang', note: `Up to ${MENU_CAPS.footer} items.` },
 ];
 ---
 
-<AdminLayout title="Navigation" active="navigation">
+<AdminLayout title="Menu điều hướng" active="navigation">
   <div class="mb-8">
-    <h1 class="font-serif text-3xl tracking-tight">Navigation</h1>
+    <h1 class="font-serif text-3xl tracking-tight">Menu điều hướng</h1>
     <p class="mt-2 text-sm text-gray-500">
       Choose what appears in your header and footer. Changes appear on the storefront within a
       minute.
@@ -104,13 +104,13 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   {
     saved && !error && (
       <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-        Navigation updated.
+        Đã cập nhật menu.
       </p>
     )
   }
 
   <section class="mb-10 rounded-lg border border-line bg-white/60 p-5">
-    <h2 class="mb-4 font-serif text-xl tracking-tight">Add an item</h2>
+    <h2 class="mb-4 font-serif text-xl tracking-tight">Thêm mục</h2>
 
     {/* ONE form. Every type's picker is rendered up front and revealed by CSS as
         the type <select> changes, so choosing a type costs no round trip.
@@ -147,14 +147,14 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       </label>
 
       <div data-target-search class="flex-col text-xs uppercase tracking-wider text-gray-500">
-        <label for="nav-target-search">Search</label>
+        <label for="nav-target-search">Tìm kiếm</label>
         <div class="mt-1 flex gap-2">
           <input
             id="nav-target-search"
             type="search"
             name="q"
             value={pickerQuery}
-            placeholder="Filter by name"
+            placeholder="Lọc theo tên"
             class="block w-40 rounded-md border border-line px-3 py-2 text-sm normal-case tracking-normal"
           />
           <button
@@ -164,7 +164,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             hidden={!searchAllNeeded}
             class="rounded-md border border-line px-3 py-2 text-xs uppercase tracking-wider hover:border-brand hover:text-brand"
           >
-            Search all
+            Tìm tất cả
           </button>
         </div>
       </div>
@@ -201,7 +201,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
       <div class="flex flex-wrap items-end gap-3">
         <label class="text-xs uppercase tracking-wider text-gray-500">
-        Label (optional)
+        Nhãn (không bắt buộc)
         <input
           type="text"
           name="label"
@@ -215,13 +215,13 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       </label>
 
       <label class="text-xs uppercase tracking-wider text-gray-500">
-        Add to
+        Thêm vào
         <select
           name="location"
           class="mt-1 block rounded-md border border-line bg-white px-3 py-2 text-sm normal-case tracking-normal text-gray-900"
         >
-          <option value="header" selected={pickerLocation === 'header'}>Header</option>
-          <option value="footer" selected={pickerLocation === 'footer'}>Footer</option>
+          <option value="header" selected={pickerLocation === 'header'}>Đầu trang</option>
+          <option value="footer" selected={pickerLocation === 'footer'}>Chân trang</option>
         </select>
       </label>
 
@@ -272,7 +272,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
           {menus[loc.key].length === 0 ? (
             <p class="rounded-md border border-dashed border-line py-8 text-center text-sm text-gray-500">
-              No items yet.
+              Chưa có mục nào.
             </p>
           ) : (
             <ul data-menu-list={loc.key} class="divide-y divide-line border-y border-line">
@@ -319,7 +319,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                           own summary and needs no JavaScript. */}
                       <details class="admin-rename mt-1">
                         <summary class="inline-flex cursor-pointer list-none text-xs text-gray-500 hover:text-brand">
-                          Edit link text
+                          Sửa tên liên kết
                         </summary>
                         <form
                           method="POST"
@@ -332,7 +332,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                             for={`label-${item.publicId}`}
                             class="block text-[10px] uppercase tracking-wider text-gray-500"
                           >
-                            Link text
+                            Tên liên kết
                           </label>
                           <div class="mt-1 flex gap-2">
                             <input
@@ -348,7 +348,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                               type="submit"
                               class="rounded border border-line px-2 py-1 text-xs hover:border-brand hover:text-brand"
                             >
-                              Save
+                              Lưu
                             </button>
                           </div>
                           <p class="mt-1 text-[10px] text-gray-500">
@@ -368,7 +368,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         <input type="hidden" name="direction" value="up" />
                         <button
                           type="submit"
-                          aria-label="Move up"
+                          aria-label="Di chuyển lên"
                           disabled={index === 0}
                           class="px-1 text-gray-400 hover:text-brand disabled:invisible"
                         >
@@ -381,7 +381,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         <input type="hidden" name="direction" value="down" />
                         <button
                           type="submit"
-                          aria-label="Move down"
+                          aria-label="Di chuyển xuống"
                           disabled={index === menus[loc.key].length - 1}
                           class="px-1 text-gray-400 hover:text-brand disabled:invisible"
                         >
@@ -537,8 +537,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   const refreshEnds = (list: HTMLElement) => {
     const rows = [...list.children];
     rows.forEach((row, i) => {
-      const up = row.querySelector('button[aria-label="Move up"]') as HTMLButtonElement | null;
-      const down = row.querySelector('button[aria-label="Move down"]') as HTMLButtonElement | null;
+      const up = row.querySelector('button[aria-label="Di chuyển lên"]') as HTMLButtonElement | null;
+      const down = row.querySelector('button[aria-label="Di chuyển xuống"]') as HTMLButtonElement | null;
       if (up) up.disabled = i === 0;
       if (down) down.disabled = i === rows.length - 1;
     });

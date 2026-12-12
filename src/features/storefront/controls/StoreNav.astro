@@ -42,7 +42,7 @@ const {
   links.length > 0 && (
     <div class={inlineClass}>
       {links.map((link) => (
-        <a href={link.href} title={link.text} class="min-w-0 truncate hover:text-brand">
+        <a href={link.href} title={link.text} class="min-w-0 whitespace-normal break-words [text-wrap:balance] hover:text-brand">
           {link.text}
         </a>
       ))}
@@ -73,7 +73,7 @@ const {
         </svg>
       </summary>
       <div
-        class="absolute right-0 z-40 mt-3 flex min-w-44 flex-col gap-3 border border-line bg-surface p-4 shadow-lg"
+        class="absolute left-1/2 z-40 mt-3 flex w-56 max-w-[85vw] -translate-x-1/2 flex-col gap-3 border border-line bg-surface p-4 shadow-lg sm:left-auto sm:right-0 sm:translate-x-0"
       >
         {links.map((link) => (
           <a href={link.href} class="hover:text-brand">

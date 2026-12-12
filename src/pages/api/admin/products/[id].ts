@@ -1,3 +1,4 @@
+import { parseProfile, saveProfile } from '../../../../features/products/profile';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -107,9 +108,12 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   const id = existing.id;
 
   const form = await request.formData();
+  // The demo's dedicated inventory journal owns stock edits. Do not restore a stale form value over a checkout.
+  const managedStock = env.NT_INVENTORY_ENABLED === '1';
   const storage = getStorage();
 
   if (String(form.get('_action')) === 'delete') {
+    if (managedStock) return redirect(`/admin/products/${publicId}/edit?error=${encodeURIComponent('Hãy ngừng bán thay vì xóa SKU để giữ lịch sử kho.')}`,303);
     // Removes the product and its image ASSOCIATIONS. The files stay in the
     // media library — they may be used by other products or pages, and the
     // library is the only place an object is deleted.
@@ -136,6 +140,13 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   });
   if ('error' in parsed) return fail(parsed.error);
 
+  const profile = parseProfile(form);
+  if (typeof profile === 'string') return fail(profile);
+  const sku = String(form.get('sku') ?? '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,31}$/.test(sku)) return fail('Mã sản phẩm cần từ 2 đến 32 ký tự chữ, số, gạch ngang hoặc gạch dưới.');
+  const duplicateSku = await env.DB.prepare('SELECT 1 FROM nt_skus WHERE sku=? COLLATE NOCASE AND item_id<>?').bind(sku,publicId).first();
+  if (duplicateSku) return fail('Mã sản phẩm đã tồn tại. Hãy chọn mã khác.');
+
   // Weights are checked before ANY write. applyVariantForm runs last, after the
   // image, product, and category mutations — reporting the error from there left
   // a half-saved edit behind the failure page.
@@ -143,6 +154,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   if (badWeight) return fail(badWeight);
 
   // Public-ID → row-id translation for the variants editor, before any write.
+  if (managedStock && form.getAll('v_remove').length) return fail('Không xóa biến thể khi quản lý kho đang bật.');
   const badReference = await resolveVariantFormIds(form, env.DB, id);
   if (badReference) return fail(badReference);
 
@@ -188,7 +200,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
     }
   }
 
-  await updateProduct(env.DB, id, { ...parsed.data, image_key, slug });
+  await updateProduct(env.DB, id, { ...parsed.data, image_key, slug }, managedStock);
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     await setProductFile(env.DB, id, await uploadDigitalFile(getFileStorage(), deliverable));
   } else if (attachmentActive() && form.get('remove_deliverable') != null) {
@@ -199,8 +211,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
 
   // Replace category links (empty set clears them). Membership arrives as cat_
   // public IDs and is resolved to row ids here at the boundary.
-  const categoryPublicIds = form
-    .getAll('category')
+  const categoryPublicIds = [form.get('sku_category'), ...form.getAll('category')]
     .map((v) => parsePublicId(v, 'category'))
     .filter((v): v is string => v !== null);
   const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map((c) => c.id);
@@ -209,8 +220,10 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   // Variants + extras edited inline on the same form (no-op if none submitted).
   // A bad variant weight is reported rather than dropped: applyVariantForm
   // validates every weight before it writes anything.
-  const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit);
+  const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit, managedStock);
   if (variantResult.error) return fail(variantResult.error);
+
+  if (profile) await saveProfile(env.DB,publicId,profile,sku);
 
   // Re-embed for semantic search (no-op unless vector search is on).
   try {
