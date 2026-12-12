@@ -78,6 +78,8 @@ const EXACT: Record<string, RouteNeed> = {
   '/admin/setup': 'owner',
   '/admin/audit': 'owner',
   '/admin/media-intake': ['media'],
+  // AI drafts write the product description, so they sit with products.
+  '/admin/content-drafts': ['products'],
   '/admin/inventory': ['inventory'],
   '/api/admin/inventory': ['inventory'],
   '/api/admin/inventory-count': ['inventory'],
@@ -102,6 +104,7 @@ const PREFIX: Array<[string, RouteNeed]> = [
   ['/api/admin/search', ['settings', 'products']],
   ['/admin/media', ['media']],
   ['/api/admin/nt-media', ['media']],
+  ['/api/admin/nt-content', ['products']],
   ['/admin/orders', ['orders']],
   ['/api/admin/orders', ['orders']],
   ['/admin/customers', ['orders']],

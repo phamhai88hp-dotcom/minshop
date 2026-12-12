@@ -85,6 +85,7 @@ const AREA_LABELS: Array<[RegExp, string]> = [
   [/^\/api\/admin\/inventory/, 'Kho'],
   [/^\/api\/admin\/media/, 'Thư viện ảnh'],
   [/^\/api\/admin\/nt-media/, 'Nạp ảnh gốc'],
+  [/^\/api\/admin\/nt-content/, 'Mô tả & bài đăng'],
   [/^\/api\/admin\/orders/, 'Đơn hàng'],
   [/^\/api\/admin\/refunds/, 'Hoàn tiền'],
   [/^\/api\/admin\/pages\/[^/]+/, 'Sửa trang nội dung'],

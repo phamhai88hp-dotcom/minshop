@@ -63,6 +63,13 @@ export async function downloadOriginal(e,m){const a=await lease(e,m);const r=awa
 export async function failJob(e,m){await lease(e,m);if(!/^[A-Za-z0-9_-]{1,80}$/.test(m.error_code||""))throw fail(400,"Invalid error code");return rpc(e,"nt_ai_fail",{p_job:m.job_id,p_token:m.lease_token,p_error_code:m.error_code});}
 export async function commitReview(e,m){await lease(e,m);if(typeof m.webp_b64!=="string"||m.webp_b64.length>Math.ceil(MAX_WEB/3)*4||!m.report||typeof m.report!=="object"||Array.isArray(m.report)||typeof m.report.technical_pass!=="boolean"||!["passed","flagged","unavailable"].includes(m.report.vision_status)||m.report.rubric!=="nt-image-v1"||new TextEncoder().encode(JSON.stringify(m.report)).length>16000)throw fail(400,"Invalid review result");
  let bytes;try{bytes=Uint8Array.from(atob(m.webp_b64),c=>c.charCodeAt(0));}catch{throw fail(400,"Invalid WebP encoding");}
+ return storeReview(e,m,bytes);
+}
+// In-process path for the Cloudflare cron processor: same checks, no base64 round trip.
+export async function commitReviewBytes(e,m,bytes,report){await lease(e,m);if(!(bytes instanceof Uint8Array)||!report||typeof report!=="object"||Array.isArray(report)||typeof report.technical_pass!=="boolean"||!["passed","flagged","unavailable"].includes(report.vision_status)||report.rubric!=="nt-image-v1"||new TextEncoder().encode(JSON.stringify(report)).length>16000)throw fail(400,"Invalid review result");
+ return storeReview(e,{...m,report},bytes);
+}
+async function storeReview(e,m,bytes){
  if(bytes.length<16||bytes.length>MAX_WEB||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WEBP")throw fail(400,"Invalid WebP preview");
  const dims=e.readDimensions(bytes);if(!dims||!Number.isInteger(dims.width)||!Number.isInteger(dims.height)||dims.width<1||dims.height<1||dims.width>1600||dims.height>1600)throw fail(400,"Invalid preview dimensions");
  const hash=await digest(bytes);const key="nt-staging/"+m.job_id+"/"+m.lease_token+"/"+hash+".webp";

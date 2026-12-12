@@ -62,6 +62,11 @@
     // Private deliverables: never enable r2.dev or attach a custom domain.
     { "binding": "FILES", "bucket_name": "__FILES_BUCKET__" }
   ],
+  // Nguyet Thu media automation, both free-plan: Images makes web WebP from
+  // Drive originals; AI is the text fallback for drafts. Upload optimization
+  // stays OFF unless Admin turns on image_optimize.
+  "images": { "binding": "IMAGES" },
+  "ai": { "binding": "AI" },
   "vars": {
     "WORKERS_CACHE_DISABLED": "1",
     "NT_INVENTORY_ENABLED": "1",

@@ -87,10 +87,15 @@
 			"bucket_name": "minshop-files"
 		}
 	],
+	// Nguyet Thu media automation: Images makes the web WebP from Drive originals
+	// (free up to 5,000 transforms/month; works offline in local dev). Upload
+	// optimization stays OFF unless the Admin toggle `image_optimize` is set.
+	// The Workers AI text fallback ("ai") is bound only in the deploy template:
+	// locally it would need a remote Cloudflare login for every `wrangler dev`.
+	"images": { "binding": "IMAGES" },
+	//   "ai": { "binding": "AI" },
 	// Optional integrations — uncomment + redeploy to enable (see README → Search,
 	// Settings). Each is just a binding; the code checks for it and falls back.
-	//   "images": { "binding": "IMAGES" },
-	//   "ai": { "binding": "AI" },
 	//   "vectorize": [{ "binding": "VECTORIZE", "index_name": "minshop-products" }],
 	//   "send_email": [{ "name": "EMAIL" }],
 	//

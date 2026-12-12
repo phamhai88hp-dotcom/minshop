@@ -1,5 +1,5 @@
 export const MAX_ORIGINAL:number,MAX_WEB:number;
-export interface CoreEnvironment {projectRef?:string;supabaseKey?:string;googleClientId?:string;googleClientSecret?:string;googleRefreshToken?:string;googleFolderId?:string;agentToken?:string;fetcher?:typeof fetch;seal?:(value:string)=>Promise<string>;unseal?:(value:string)=>Promise<string|null>;staging?:import('@cloudflare/workers-types').R2Bucket;readDimensions:(bytes:Uint8Array)=>{width:number;height:number}|null;}
+export interface CoreEnvironment {projectRef?:string;supabaseKey?:string;googleClientId?:string;googleClientSecret?:string;googleRefreshToken?:string;googleFolderId?:string;agentToken?:string;geminiKey?:string;geminiModel?:string;fetcher?:typeof fetch;seal?:(value:string)=>Promise<string>;unseal?:(value:string)=>Promise<string|null>;staging?:import('@cloudflare/workers-types').R2Bucket;readDimensions:(bytes:Uint8Array)=>{width:number;height:number}|null;}
 export interface Derivative {id:string;asset_id:string;preview_key:string;sha256:string;bytes:number;width:number;height:number;state:string;published_key:string|null;report:{technical_pass?:boolean;vision_status?:string};}
 export function json(value:unknown,status?:number):Response;
 export function fail(status:number,message:string):Error;
@@ -23,4 +23,5 @@ export function claim(e:CoreEnvironment):Promise<unknown>;
 export function downloadOriginal(e:CoreEnvironment,m:Record<string,unknown>):Promise<Response>;
 export function failJob(e:CoreEnvironment,m:Record<string,unknown>):Promise<unknown>;
 export function commitReview(e:CoreEnvironment,m:Record<string,unknown>):Promise<unknown>;
+export function commitReviewBytes(e:CoreEnvironment,m:Record<string,unknown>,bytes:Uint8Array,report:Record<string,unknown>):Promise<unknown>;
 export function preview(e:CoreEnvironment,id:string):Promise<Response>;
