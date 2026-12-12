@@ -1,7 +1,7 @@
 name: Back up D1 and R2 (read-only on production)
 on:
   push:
-    branches: [claude/project-thread-mjj46j]
+    branches: [demo-vnd-ceramics]
     paths: ['.github/workflows/cloudflare-backup.yml', 'scripts/backup-cloudflare.py']
   workflow_dispatch:
 permissions:
