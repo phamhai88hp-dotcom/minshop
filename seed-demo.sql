@@ -1,108 +1,148 @@
--- Nguyệt Thư - Gốm & Decor. Demo only. No real inventory or payment.
-INSERT INTO categories (name, slug, public_id) SELECT 'Bình gốm hoa nổi','hoa-noi','cat_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='hoa-noi');
-INSERT INTO categories (name, slug, public_id) SELECT 'Bình gốm men đốm','men-dom','cat_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='men-dom');
-INSERT INTO products (name,slug,description,price_cents,currency,image_key,stock,weight_grams,requires_shipping,public_id) SELECT 'D01 – Bình hoa đào phình tròn','d01','Thân tròn đầy, cổ thon và cành hoa hồng nổi tạo điểm nhấn mềm mại.
+-- seed-demo.sql — 30 demo products across 6 categories (no images — they show the placeholder).
+-- Local dev demo data (separate from seed.sql). Re-runnable: every insert is
+-- guarded so a second run is a no-op. Add product images later in Admin → Products.
+--   wrangler d1 execute minshop-db --local --file=./seed-demo.sql
 
-**Mã sản phẩm:** D01
+-- ── Categories ───────────────────────────────────────────────────────────────
+INSERT INTO categories (name, slug) SELECT 'Apparel','apparel'         WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='apparel');
+INSERT INTO categories (name, slug) SELECT 'Kitchen','kitchen'         WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='kitchen');
+INSERT INTO categories (name, slug) SELECT 'Outdoors','outdoors'       WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='outdoors');
+INSERT INTO categories (name, slug) SELECT 'Electronics','electronics' WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='electronics');
+INSERT INTO categories (name, slug) SELECT 'Home & Living','home'      WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='home');
+INSERT INTO categories (name, slug) SELECT 'Stationery','stationery'   WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug='stationery');
 
-**Kích thước:** Cao 20 cm, miệng 5 cm (giả định), phình 21 cm.
+-- ── Products (no images — Admin → Products can add them) ────────────────────
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Merino Wool Beanie','merino-wool-beanie','A soft, warm merino wool beanie that holds its shape.',3200,60
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='merino-wool-beanie');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Canvas Tote Bag','canvas-tote-bag','Heavyweight cotton canvas tote with reinforced straps.',2400,120
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='canvas-tote-bag');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Organic Cotton Tee','organic-cotton-tee','A breathable organic cotton t-shirt with a relaxed fit.',2800,90
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='organic-cotton-tee');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Linen Button-Up Shirt','linen-button-up-shirt','Lightweight linen shirt for warm days.',6800,40
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='linen-button-up-shirt');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Wool Crew Socks (3-Pack)','wool-crew-socks','Cushioned merino crew socks, three pairs.',2200,150
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='wool-crew-socks');
 
-**Chất liệu và bề mặt:** Gốm tráng men bóng, tông hồng khói loang, cành hoa đào nổi.
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Cast Iron Skillet','cast-iron-skillet','Pre-seasoned 10-inch cast iron skillet.',4500,35
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='cast-iron-skillet');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Ceramic Pour-Over Coffee Set','pour-over-coffee-set','Ceramic dripper and carafe for pour-over coffee.',5400,25
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='pour-over-coffee-set');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Acacia Wood Cutting Board','acacia-cutting-board','End-grain acacia board that''s kind to knives.',3800,50
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='acacia-cutting-board');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Stainless Steel French Press','stainless-french-press','Double-wall steel French press, keeps coffee hot.',4200,30
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='stainless-french-press');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Matte Black Flatware Set','matte-flatware-set','16-piece matte black stainless flatware set.',7600,20
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='matte-flatware-set');
 
-**Khối lượng mẫu:** 1100 g.
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Insulated Water Bottle','insulated-water-bottle','Vacuum-insulated bottle: cold 24h, hot 12h.',3400,100
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='insulated-water-bottle');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Packable Down Jacket','packable-down-jacket','Ultralight down jacket that packs into its pocket.',12900,28
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='packable-down-jacket');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Trail Daypack 20L','trail-daypack','20-liter daypack with a hydration sleeve.',8900,22
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='trail-daypack');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Enamel Camp Mug','enamel-camp-mug','Classic speckled enamel mug for the trail.',1600,200
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='enamel-camp-mug');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Merino Hiking Socks','merino-hiking-socks','Cushioned merino hiking socks, blister-resistant.',2600,80
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='merino-hiking-socks');
 
-**Ứng dụng:** Cắm hoa khô, hoa lụa, cành ngắn. Bày bàn trà, tủ kệ hoặc làm quà tặng.
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Wireless Earbuds','wireless-earbuds','True wireless earbuds with a charging case.',9900,45
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='wireless-earbuds');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Bamboo Wireless Charger','bamboo-wireless-charger','Qi wireless charging pad with a bamboo top.',3900,60
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='bamboo-wireless-charger');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Mechanical Keyboard','mechanical-keyboard','Compact 75% mechanical keyboard, hot-swappable.',11900,18
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='mechanical-keyboard');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Portable Bluetooth Speaker','bluetooth-speaker','Pocket Bluetooth speaker, water-resistant.',7900,33
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='bluetooth-speaker');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'USB-C Desk Hub','usb-c-desk-hub','7-in-1 USB-C hub for laptops.',4900,40
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='usb-c-desk-hub');
 
-**Bảo quản:** Lau bằng khăn mềm, tránh va đập và sốc nhiệt. Chỉ dùng hoa tươi có nước sau khi kiểm tra khả năng giữ nước.
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Linen Throw Blanket','linen-throw-blanket','Stonewashed linen throw for the sofa.',7200,30
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='linen-throw-blanket');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Ceramic Table Lamp','ceramic-table-lamp','Hand-glazed ceramic lamp with a linen shade.',8800,15
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='ceramic-table-lamp');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Scented Soy Candle','soy-candle','Hand-poured soy candle, cedar and amber.',2400,110
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='soy-candle');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Woven Seagrass Basket','seagrass-basket','Handwoven seagrass storage basket.',4400,25
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='seagrass-basket');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Stoneware Plant Pot','stoneware-plant-pot','Matte stoneware planter with drainage.',2900,70
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='stoneware-plant-pot');
 
-**Lưu ý demo:** Giá, chiều cao và đường kính phình lấy từ bài đăng. Miệng, khối lượng và tồn kho giả định. Chất liệu và kỹ thuật sản xuất chưa được xác nhận. Các ảnh AI chỉ minh họa, không dùng để cam kết hình dáng thực tế.
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Leather Bound Notebook','leather-notebook','Full-grain leather notebook, refillable.',2800,90
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='leather-notebook');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Brass Fountain Pen','brass-fountain-pen','Solid brass fountain pen with a fine nib.',5800,35
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='brass-fountain-pen');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Recycled Sticky Notes Set','sticky-notes-set','Recycled paper sticky notes, six pads.',1200,200
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='sticky-notes-set');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Walnut Desk Organizer','walnut-desk-organizer','Walnut organizer for pens and clips.',5200,24
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='walnut-desk-organizer');
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Linen Hardcover Journal','linen-hardcover-journal','Linen-wrapped hardcover journal, dotted pages.',3400,65
+WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='linen-hardcover-journal');
 
-**Nguồn ảnh:** 1. Ảnh thật do cửa hàng cung cấp / 2. Ảnh AI minh họa góc nhìn / 3. Ảnh AI minh họa cách phối hoa.',339000,'vnd','demo-nguyet-thu/d01-1.webp',4,1100,1,'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='d01');
-INSERT INTO product_categories (product_id,category_id) SELECT p.id,c.id FROM products p JOIN categories c ON c.slug='hoa-noi' WHERE p.slug='d01' AND NOT EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id=p.id AND pc.category_id=c.id);
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d01-1.webp',0,'D01 – Bình hoa đào phình tròn – Ảnh thật do cửa hàng cung cấp','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d01' AND p.image_key='demo-nguyet-thu/d01-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d01-1.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d01-2.webp',1,'D01 – Bình hoa đào phình tròn – Ảnh AI minh họa góc nhìn','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d01' AND p.image_key='demo-nguyet-thu/d01-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d01-2.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d01-3.webp',2,'D01 – Bình hoa đào phình tròn – Ảnh AI minh họa cách phối hoa','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d01' AND p.image_key='demo-nguyet-thu/d01-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d01-3.webp');
-INSERT INTO products (name,slug,description,price_cents,currency,image_key,stock,weight_grams,requires_shipping,public_id) SELECT 'D02 – Bình hoa đào dáng cao','d02','Thân cao thuôn dài, cành hoa đào chạy dọc thân bình, phù hợp bố cục đứng.
+-- ── Product ↔ category links ─────────────────────────────────────────────────
+INSERT INTO product_categories (product_id, category_id)
+SELECT p.id, c.id FROM products p JOIN categories c
+WHERE c.slug = CASE p.slug
+  WHEN 'merino-wool-beanie' THEN 'apparel'   WHEN 'canvas-tote-bag' THEN 'apparel'
+  WHEN 'organic-cotton-tee' THEN 'apparel'   WHEN 'linen-button-up-shirt' THEN 'apparel'
+  WHEN 'wool-crew-socks' THEN 'apparel'
+  WHEN 'cast-iron-skillet' THEN 'kitchen'    WHEN 'pour-over-coffee-set' THEN 'kitchen'
+  WHEN 'acacia-cutting-board' THEN 'kitchen' WHEN 'stainless-french-press' THEN 'kitchen'
+  WHEN 'matte-flatware-set' THEN 'kitchen'
+  WHEN 'insulated-water-bottle' THEN 'outdoors' WHEN 'packable-down-jacket' THEN 'outdoors'
+  WHEN 'trail-daypack' THEN 'outdoors'       WHEN 'enamel-camp-mug' THEN 'outdoors'
+  WHEN 'merino-hiking-socks' THEN 'outdoors'
+  WHEN 'wireless-earbuds' THEN 'electronics' WHEN 'bamboo-wireless-charger' THEN 'electronics'
+  WHEN 'mechanical-keyboard' THEN 'electronics' WHEN 'bluetooth-speaker' THEN 'electronics'
+  WHEN 'usb-c-desk-hub' THEN 'electronics'
+  WHEN 'linen-throw-blanket' THEN 'home'     WHEN 'ceramic-table-lamp' THEN 'home'
+  WHEN 'soy-candle' THEN 'home'              WHEN 'seagrass-basket' THEN 'home'
+  WHEN 'stoneware-plant-pot' THEN 'home'
+  WHEN 'leather-notebook' THEN 'stationery'  WHEN 'brass-fountain-pen' THEN 'stationery'
+  WHEN 'sticky-notes-set' THEN 'stationery'  WHEN 'walnut-desk-organizer' THEN 'stationery'
+  WHEN 'linen-hardcover-journal' THEN 'stationery'
+END
+AND NOT EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id = p.id AND pc.category_id = c.id);
 
-**Mã sản phẩm:** D02
-
-**Kích thước:** Cao 30 cm, miệng 7,5 cm, phình 15 cm.
-
-**Chất liệu và bề mặt:** Gốm tráng men bóng, hồng phấn loang, hoa đào nổi.
-
-**Khối lượng mẫu:** 1300 g.
-
-**Ứng dụng:** Phối cành hoa lụa dáng dài, tuyết mai giả. Trang trí phòng khách hoặc bàn console.
-
-**Bảo quản:** Lau bằng khăn mềm, tránh va đập và sốc nhiệt. Chỉ dùng hoa tươi có nước sau khi kiểm tra khả năng giữ nước.
-
-**Lưu ý demo:** Giá và kích thước lấy từ bài đăng. Khối lượng và tồn kho giả định. Chất liệu và kỹ thuật sản xuất chưa được xác nhận. Các ảnh AI chỉ minh họa, không dùng để cam kết hình dáng thực tế.
-
-**Nguồn ảnh:** 1. Ảnh thật do cửa hàng cung cấp / 2. Ảnh AI minh họa góc nhìn / 3. Ảnh AI minh họa cách phối hoa.',339000,'vnd','demo-nguyet-thu/d02-1.webp',3,1300,1,'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='d02');
-INSERT INTO product_categories (product_id,category_id) SELECT p.id,c.id FROM products p JOIN categories c ON c.slug='hoa-noi' WHERE p.slug='d02' AND NOT EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id=p.id AND pc.category_id=c.id);
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d02-1.webp',0,'D02 – Bình hoa đào dáng cao – Ảnh thật do cửa hàng cung cấp','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d02' AND p.image_key='demo-nguyet-thu/d02-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d02-1.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d02-2.webp',1,'D02 – Bình hoa đào dáng cao – Ảnh AI minh họa góc nhìn','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d02' AND p.image_key='demo-nguyet-thu/d02-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d02-2.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d02-3.webp',2,'D02 – Bình hoa đào dáng cao – Ảnh AI minh họa cách phối hoa','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d02' AND p.image_key='demo-nguyet-thu/d02-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d02-3.webp');
-INSERT INTO products (name,slug,description,price_cents,currency,image_key,stock,weight_grams,requires_shipping,public_id) SELECT 'D03 – Bình hoa đào men lam','d03','Miệng mở rộng, thân thuôn và nền lam xám tương phản với hoa màu hồng.
-
-**Mã sản phẩm:** D03
-
-**Kích thước:** Cao 26 cm, miệng 13 cm, phình 16 cm.
-
-**Chất liệu và bề mặt:** Gốm tráng men bóng, lam xám loang, hoa đào nổi.
-
-**Khối lượng mẫu:** 1000 g.
-
-**Ứng dụng:** Cắm hoa khô, hoa lụa hoặc bày độc lập trên bàn tiếp khách, kệ trang trí.
-
-**Bảo quản:** Lau bằng khăn mềm, tránh va đập và sốc nhiệt. Chỉ dùng hoa tươi có nước sau khi kiểm tra khả năng giữ nước.
-
-**Lưu ý demo:** Giá và kích thước lấy từ bài đăng. Khối lượng và tồn kho giả định. Chất liệu và kỹ thuật sản xuất chưa được xác nhận. Các ảnh AI chỉ minh họa, không dùng để cam kết hình dáng thực tế.
-
-**Nguồn ảnh:** 1. Ảnh thật do cửa hàng cung cấp / 2. Ảnh AI minh họa góc nhìn / 3. Ảnh AI minh họa cách phối hoa.',319000,'vnd','demo-nguyet-thu/d03-1.webp',5,1000,1,'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='d03');
-INSERT INTO product_categories (product_id,category_id) SELECT p.id,c.id FROM products p JOIN categories c ON c.slug='hoa-noi' WHERE p.slug='d03' AND NOT EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id=p.id AND pc.category_id=c.id);
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d03-1.webp',0,'D03 – Bình hoa đào men lam – Ảnh thật do cửa hàng cung cấp','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d03' AND p.image_key='demo-nguyet-thu/d03-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d03-1.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d03-2.webp',1,'D03 – Bình hoa đào men lam – Ảnh AI minh họa góc nhìn','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d03' AND p.image_key='demo-nguyet-thu/d03-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d03-2.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/d03-3.webp',2,'D03 – Bình hoa đào men lam – Ảnh AI minh họa cách phối hoa','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='d03' AND p.image_key='demo-nguyet-thu/d03-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/d03-3.webp');
-INSERT INTO products (name,slug,description,price_cents,currency,image_key,stock,weight_grams,requires_shipping,public_id) SELECT 'H21 – Bình gốm đốm trắng dáng bí','h21','Thân dáng bí tròn cân đối, cổ thắt nhẹ, hợp phong cách mộc và tối giản.
-
-**Mã sản phẩm:** H21
-
-**Kích thước:** Cao 21 cm, miệng 8 cm (đọc theo ký hiệu trên ảnh), phình 18 cm (giả định).
-
-**Chất liệu và bề mặt:** Gốm bề mặt nhám, trắng ngà đốm nâu, thân có rãnh dọc.
-
-**Khối lượng mẫu:** 900 g.
-
-**Ứng dụng:** Phối hoa ly, tulip hoặc cúc trang trí. Bày bàn ăn, kệ sách, góc wabi-sabi.
-
-**Bảo quản:** Lau bằng khăn mềm, tránh va đập và sốc nhiệt. Chỉ dùng hoa tươi có nước sau khi kiểm tra khả năng giữ nước.
-
-**Lưu ý demo:** Mã H21 là mã demo quy ước theo ảnh. Giá, đường kính phình, khối lượng và tồn kho giả định. Chất liệu và kỹ thuật sản xuất chưa được xác nhận. Các ảnh AI chỉ minh họa, không dùng để cam kết hình dáng thực tế.
-
-**Nguồn ảnh:** 1. Ảnh thật do cửa hàng cung cấp / 2. Ảnh AI minh họa góc nhìn / 3. Ảnh phối hoa do cửa hàng cung cấp.',289000,'vnd','demo-nguyet-thu/h21-1.webp',6,900,1,'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='h21');
-INSERT INTO product_categories (product_id,category_id) SELECT p.id,c.id FROM products p JOIN categories c ON c.slug='men-dom' WHERE p.slug='h21' AND NOT EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id=p.id AND pc.category_id=c.id);
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/h21-1.webp',0,'H21 – Bình gốm đốm trắng dáng bí – Ảnh thật do cửa hàng cung cấp','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='h21' AND p.image_key='demo-nguyet-thu/h21-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/h21-1.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/h21-2.webp',1,'H21 – Bình gốm đốm trắng dáng bí – Ảnh AI minh họa góc nhìn','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='h21' AND p.image_key='demo-nguyet-thu/h21-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/h21-2.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/h21-3.webp',2,'H21 – Bình gốm đốm trắng dáng bí – Ảnh phối hoa do cửa hàng cung cấp','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='h21' AND p.image_key='demo-nguyet-thu/h21-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/h21-3.webp');
-INSERT INTO products (name,slug,description,price_cents,currency,image_key,stock,weight_grams,requires_shipping,public_id) SELECT 'H18 – Bình gốm đốm trắng dáng thấp','h18','Dáng thấp gọn, thân bo mềm, cổ ngắn. Mẫu giả lập phát triển từ phong cách H21.
-
-**Mã sản phẩm:** H18
-
-**Kích thước:** Cao 18 cm, miệng 7 cm, phình 14 cm (giả định).
-
-**Chất liệu và bề mặt:** Gốm men nhám trắng sữa đốm nâu, thân có rãnh dọc (thiết kế mẫu).
-
-**Khối lượng mẫu:** 650 g.
-
-**Ứng dụng:** Phối hoa cúc, hoa khô, cành nhỏ. Bày bàn làm việc hoặc tủ đầu giường.
-
-**Bảo quản:** Lau bằng khăn mềm, tránh va đập và sốc nhiệt. Chỉ dùng hoa tươi có nước sau khi kiểm tra khả năng giữ nước.
-
-**Lưu ý demo:** Sản phẩm giả lập hoàn toàn, không phải hàng có thật trong kho. Chất liệu và kỹ thuật sản xuất chưa được xác nhận. Các ảnh AI chỉ minh họa, không dùng để cam kết hình dáng thực tế.
-
-**Nguồn ảnh:** 1. Ảnh AI thiết kế mẫu / 2. Ảnh AI minh họa góc nhìn / 3. Ảnh AI minh họa cách phối hoa.',259000,'vnd','demo-nguyet-thu/h18-1.webp',8,650,1,'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE NOT EXISTS (SELECT 1 FROM products WHERE slug='h18');
-INSERT INTO product_categories (product_id,category_id) SELECT p.id,c.id FROM products p JOIN categories c ON c.slug='men-dom' WHERE p.slug='h18' AND NOT EXISTS (SELECT 1 FROM product_categories pc WHERE pc.product_id=p.id AND pc.category_id=c.id);
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/h18-1.webp',0,'H18 – Bình gốm đốm trắng dáng thấp – Ảnh AI thiết kế mẫu','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='h18' AND p.image_key='demo-nguyet-thu/h18-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/h18-1.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/h18-2.webp',1,'H18 – Bình gốm đốm trắng dáng thấp – Ảnh AI minh họa góc nhìn','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='h18' AND p.image_key='demo-nguyet-thu/h18-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/h18-2.webp');
-INSERT INTO product_images (product_id,image_key,position,alt,public_id) SELECT p.id,'demo-nguyet-thu/h18-3.webp',2,'H18 – Bình gốm đốm trắng dáng thấp – Ảnh AI minh họa cách phối hoa','pimg_' || lower(substr(hex(randomblob(10)),1,10)) FROM products p WHERE p.slug='h18' AND p.image_key='demo-nguyet-thu/h18-1.webp' AND NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id AND pi.image_key='demo-nguyet-thu/h18-3.webp');
+-- Fixture normalization: give every seeded row a valid public_id so the
+-- public serializers (which refuse to emit rows without one) work out of the
+-- box. Hex chars are a subset of the Crockford base32 alphabet, so
+-- 10 hex chars is a valid token. Real production data is backfilled by
+-- scripts/backfill-public-ids.mjs with the Web Crypto generator instead.
+UPDATE products         SET public_id = 'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE product_variants SET public_id = 'var_'  || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE product_extras   SET public_id = 'xtra_' || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE categories       SET public_id = 'cat_'  || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE pages            SET public_id = 'page_' || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE media            SET public_id = 'med_'  || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE product_images   SET public_id = 'pimg_' || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
+UPDATE menu_items       SET public_id = 'nav_'  || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;
