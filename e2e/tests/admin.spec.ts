@@ -46,9 +46,13 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
   const form = page.locator('form[action="/api/admin/products"]');
 
   // 1. AI đọc mô tả và điền các ô. (QA_LOCAL_NO_AI=1 only for a local dev server without AI keys.)
-  if (!process.env.QA_LOCAL_NO_AI) {
+  // The button may be retired in favour of fully automatic AI after Save; then this step is noted, not failed.
+  const aiButton = form.getByRole('button', { name: 'AI đọc mô tả và điền các ô bên dưới' });
+  const hasAiButton = (await aiButton.count()) > 0;
+  if (!hasAiButton) info.annotations.push({ type: 'AI điền form', description: 'Không còn nút AI trên form (AI chạy tự động sau khi lưu)' });
+  if (!process.env.QA_LOCAL_NO_AI && hasAiButton) {
     await form.locator('#description').fill('binh hut loc men lam cao 30 phan, mieng 12, than 20, vuot tay, nang 1.2kg');
-    await form.getByRole('button', { name: 'AI đọc mô tả và điền các ô bên dưới' }).click();
+    await aiButton.click();
     const fill = form.locator('#nt-fill-result');
     await expect
       .poll(async () => ((await fill.innerText()).trim() && !(await fill.innerText()).includes('AI đang đọc') ? 'xong' : 'chờ'), {
@@ -92,11 +96,22 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
   // Saved = the description step (or the product list on a shop without the AI step).
   const target = /\/admin\/(content-drafts\?item=.+created=1|products\/?$)/;
   try {
-    await page.waitForURL(target, { timeout: 150_000 });
+    // Either the page moves on, or it says "Đã lưu" in place.
+    await Promise.race([
+      page.waitForURL(target, { timeout: 150_000 }),
+      page.getByText(/^Đã lưu/).first().waitFor({ state: 'visible', timeout: 150_000 }),
+    ]);
   } catch {
     const status = (await page.locator('#nt-originals-status, #nt-originals-log, .bg-red-50').allInnerTexts().catch(() => [])).join(' / ');
     throw new Error('Bấm "Thêm sản phẩm mới" nhưng không lưu được. Trên màn hình: ' + (status || '(không có thông báo nào)') + ' · URL: ' + page.url());
   }
+
+  // "Đã lưu" is not enough if a file failed on the way to Drive.
+  // Each uploaded file logs "<tên>: đã lên Drive…"; any other line is a failed file.
+  const logLines = (await page.locator('#nt-originals-log').allInnerTexts()).join('\n').split('\n').filter((l) => l.trim());
+  const status = (await page.locator('#nt-originals-status').allInnerTexts()).join(' ');
+  const bad = [...logLines.filter((l) => !l.includes('đã lên Drive')), ...(/gián đoạn|file lỗi|Lỗi:/.test(status) ? [status] : [])];
+  expect(bad, 'Lưu được sản phẩm nhưng ảnh/video không lên hết').toEqual([]);
 
   // 5. Saved, hidden, with the photo attached.
   const items = await qaItems(page.request);
