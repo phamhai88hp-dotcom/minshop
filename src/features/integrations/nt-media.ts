@@ -10,6 +10,8 @@ import { approve, digest, fail, getPublication, markPublished } from './nt-media
 export interface MediaConfig {
   projectRef?: string; supabaseKey?: string; googleClientId?: string; googleClientSecret?: string;
   googleRefreshToken?: string; googleFolderId?: string; agentToken?: string;
+  /** Free Gemini API key (Google AI Studio). Used for photo QC and content drafts. */
+  geminiKey?: string; geminiModel?: string;
 }
 const CONFIG_KEY='enc:nt_media_config';
 export async function loadMediaConfig(): Promise<{config:MediaConfig;cipher:string|null}> {
@@ -38,7 +40,7 @@ export async function coreEnvironment() {
 }
 export async function mediaReadiness(){
   const {config}=await loadMediaConfig();
-  return {vault:Boolean(env.SECRETS_KEK),supabase:Boolean(config.projectRef&&config.supabaseKey),googleClient:Boolean(config.googleClientId&&config.googleClientSecret),drive:Boolean(config.googleRefreshToken&&config.googleFolderId),agent:Boolean(config.agentToken)};
+  return {vault:Boolean(env.SECRETS_KEK),supabase:Boolean(config.projectRef&&config.supabaseKey),googleClient:Boolean(config.googleClientId&&config.googleClientSecret),drive:Boolean(config.googleRefreshToken&&config.googleFolderId),agent:Boolean(config.agentToken),gemini:Boolean(config.geminiKey),images:Boolean(env.IMAGES)};
 }
 interface CatalogRow {item_id:string;sku:string;product_id:string;name:string;description:string|null;price_cents:number;currency:string;technique:string|null;height_mm:number|null;mouth_mm:number|null;body_mm:number|null;glaze:string|null;verified:number|null;kind:string;}
 export async function catalogItem(item:string){

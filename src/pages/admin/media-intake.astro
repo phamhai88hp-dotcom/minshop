@@ -4,7 +4,7 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import { mediaReadiness } from '../../features/integrations/nt-media';
 const {results:items}=await env.DB.prepare("SELECT s.item_id,s.sku,CASE WHEN s.kind='variant' THEN p.name||' / '||v.label ELSE p.name END name FROM nt_skus s JOIN products p ON p.public_id=s.product_id LEFT JOIN product_variants v ON v.public_id=s.item_id AND v.product_id=p.id WHERE s.kind='product' OR v.public_id IS NOT NULL ORDER BY s.sku LIMIT 500").all<{item_id:string;sku:string;name:string}>();
 const selected=Astro.url.searchParams.get('item');
-const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false}));
+const readiness=await mediaReadiness().catch(()=>({vault:false,supabase:false,googleClient:false,drive:false,agent:false,gemini:false,images:false}));
 const setup=Astro.url.searchParams.get('setup');
 const step=Astro.url.searchParams.get('step')??'';
 const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc cookie không hợp lệ. Hãy bắt đầu lại từ trang này.',consent:'Google chưa cấp quyền. Kiểm tra tài khoản Test users và xác nhận quyền.',config:'Không đọc được cấu hình OAuth đã lưu.',client:'Google từ chối Client ID hoặc Client Secret.',grant:'Mã xác thực hết hạn hoặc không hợp lệ. Hãy kết nối lại.',token:'Không đổi được mã xác thực với Google.',scope:'Thiếu refresh token hoặc quyền drive.file không đúng.',root:'Không truy cập hoặc tạo được thư mục gốc. Kiểm tra Drive API và tài khoản.',folders:'Không tạo hoặc xác minh được các thư mục con.',save:'Không lưu được kết nối đã xác thực.'};
@@ -13,8 +13,9 @@ const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc
  <h1 class="font-serif text-2xl">Nạp ảnh / video gốc</h1>
  <p class="mt-2 text-sm text-muted">Tải trực tiếp lên Google Drive. Bản gốc không bị chỉnh sửa. AI nhận việc sau khi xác minh SHA-256 và SKU.</p>
  {setup&&<p class="my-3 rounded border p-3">{setup==='drive-ready'?'Đã kết nối Drive.':(errors[step]??'Chưa kết nối được Drive. Kiểm tra cấu hình OAuth.')}</p>}
- <details class="my-4 rounded border border-line p-4" open={!readiness.drive||!readiness.supabase}>
- <summary>Thiết lập kết nối · Supabase {readiness.supabase?'đã cấu hình':'chưa cấu hình'} · Drive {readiness.drive?'đã kết nối':'chưa kết nối'}</summary>
+ <details class="my-4 rounded border border-line p-4" open={!readiness.drive||!readiness.supabase||!readiness.gemini}>
+ <summary>Thiết lập kết nối · Supabase {readiness.supabase?'đã cấu hình':'chưa cấu hình'} · Drive {readiness.drive?'đã kết nối':'chưa kết nối'} · AI {readiness.gemini?'đã cấu hình':'chưa cấu hình'}</summary>
+ <p class="my-2 text-xs">Tự động xử lý: {readiness.images&&readiness.gemini&&readiness.drive&&readiness.supabase?'đang bật — ảnh gốc được tạo bản web và kiểm tra mỗi 5 phút.':'chưa đủ điều kiện (cần Drive, Supabase, Gemini key và Cloudflare Images).'}</p>
  <p class="my-2 text-xs">Khóa bí mật được mã hóa trong kho D1 hiện có. Không gửi khóa qua chat. {readiness.vault?'':'Kho bí mật chưa sẵn sàng.'}</p>
  <p class="my-2 break-all text-xs">Redirect URI: <code>{Astro.url.origin}/api/admin/nt-media/google-callback</code></p>
  <form id="nt-config" class="grid gap-2 sm:grid-cols-2">
@@ -22,6 +23,7 @@ const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc
  <label>Supabase secret key<input name="supabaseKey" type="password" autocomplete="off" class="block w-full border p-2"/></label>
  <label>Google OAuth client ID<input name="googleClientId" class="block w-full border p-2"/></label>
  <label>Google OAuth client secret<input name="googleClientSecret" type="password" autocomplete="off" class="block w-full border p-2"/></label>
+ <label class="sm:col-span-2">Gemini API key (miễn phí, tạo tại aistudio.google.com/apikey) · {readiness.gemini?'đã cấu hình':'chưa cấu hình'}<input name="geminiKey" type="password" autocomplete="off" class="block w-full border p-2"/></label>
  <button class="border p-2">Lưu cấu hình</button>
  </form>
  <form action="/api/admin/nt-media/google-authorize" method="POST" class="my-3"><button disabled={!readiness.googleClient} class="rounded border p-2">Kết nối Google Drive (drive.file)</button></form>

@@ -15,6 +15,7 @@ type Section =
   | 'profiles'
   | 'inventory'
   | 'intake'
+  | 'content'
   | 'orders'
   | 'customers'
   | 'categories'
@@ -53,6 +54,7 @@ const nav: { key: Section; label: string; href: string }[] = [
   { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles' },
   { key: 'inventory', label: 'Quản lý kho', href: '/admin/inventory' },
   { key: 'intake', label: 'Nạp ảnh gốc', href: '/admin/media-intake' },
+  { key: 'content', label: 'Mô tả & bài đăng', href: '/admin/content-drafts' },
   { key: 'orders', label: 'Đơn hàng', href: '/admin/orders' },
   { key: 'customers', label: 'Khách hàng', href: '/admin/customers' },
   { key: 'categories', label: 'Danh mục', href: '/admin/categories' },

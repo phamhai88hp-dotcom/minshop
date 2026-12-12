@@ -64,6 +64,8 @@ export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
   const ref=typeof m.projectRef==='string'?m.projectRef.trim():'',key=typeof m.supabaseKey==='string'?m.supabaseKey.trim():'',client=typeof m.googleClientId==='string'?m.googleClientId.trim():'',secret=typeof m.googleClientSecret==='string'?m.googleClientSecret.trim():'';
   if(ref||key){if(!/^[a-z0-9]{20}$/.test(ref)||!key.startsWith('sb_secret_')||key.length>1000)throw fail(400,'Cần project ref và khóa sb_secret_ hợp lệ.');await db({...await coreEnvironment(),projectRef:ref,supabaseKey:key},'rpc/nt_ai_health','','POST',{});config.projectRef=ref;config.supabaseKey=key;}
   if(client||secret){if(!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(client)||!secret||secret.length>500)throw fail(400,'OAuth client không hợp lệ.');if(config.googleRefreshToken&&config.googleClientId!==client)throw fail(409,'Không đổi OAuth client của kho đã liên kết tự động.');config.googleClientId=client;config.googleClientSecret=secret;}
+  const gemini=typeof m.geminiKey==='string'?m.geminiKey.trim():'';
+  if(gemini){if(!/^[A-Za-z0-9_-]{20,200}$/.test(gemini))throw fail(400,'Gemini API key không hợp lệ.');config.geminiKey=gemini;}
   await saveMediaConfig(config,cipher);return json({saved:true});
  }
  if(action==='agent-token'){
