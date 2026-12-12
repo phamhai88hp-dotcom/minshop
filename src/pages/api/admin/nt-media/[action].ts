@@ -3,6 +3,8 @@ import { env } from 'cloudflare:workers';
 import { catalogItem,coreEnvironment,loadMediaConfig,saveMediaConfig,publishWebImage } from '../../../../features/integrations/nt-media';
 import { checkScope,db,fail,finishUpload,json,preview,readJson,safeError,startUpload,status } from '../../../../features/integrations/nt-media-core.mjs';
 import { decryptSecret,encryptSecret } from '../../../../features/secrets/crypto';
+import { connectFacebook,disconnectFacebook,facebookStatus,retryFacebookPost } from '../../../../features/integrations/nt-facebook';
+import { FbError } from '../../../../features/integrations/nt-facebook-core';
 export const prerender=false;
 const scope='https://www.googleapis.com/auth/drive.file';
 const callbackPath='/api/admin/nt-media/google-callback';
@@ -75,6 +77,12 @@ export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
   }
   await saveMediaConfig(config,cipher);return json({saved:true});
  }
+ if(action==='facebook-connect'){
+  try{return json(await connectFacebook(m,url.origin));}
+  catch(err){if(err instanceof FbError)return json({error:err.message,code:err.code},400);throw err;}
+ }
+ if(action==='facebook-disconnect'){if(m.confirm!==true)throw fail(400,'Cần xác nhận.');await disconnectFacebook();return json({saved:true});}
+ if(action==='facebook-retry'){await retryFacebookPost(String(m.product_id??''));return json({saved:true});}
  if(action==='agent-token'){
   const {config,cipher}=await loadMediaConfig();if(config.agentToken)throw fail(409,'Mã AI đã tồn tại; không tự động thay mã đang dùng.');
   config.agentToken=random();await saveMediaConfig(config,cipher);return json({token:config.agentToken});
@@ -115,6 +123,7 @@ export const GET:APIRoute=async({url,params,cookies,redirect})=>{
   config.googleRefreshToken=t.refresh_token;config.googleFolderId=folder;await saveMediaConfig(config,cipher);
   return redirect(base+'?setup=drive-ready',303);
  }
+ if(action==='facebook-status')return json(await facebookStatus());
  const e=await coreEnvironment();
  if(action==='status'){const item=await catalogItem(url.searchParams.get('item')??'');return json(await status(e,item.item_id));}
  if(action==='preview')return await preview(e,url.searchParams.get('id')??'');
