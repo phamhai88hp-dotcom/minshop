@@ -22,11 +22,11 @@ const stateLabel:Record<string,string>={queued:'Đang chờ AI',ready:'Chờ duy
   <label class="grow">SKU<select name="item" class="block w-full rounded border p-2" onchange="this.form.submit()"><option value="">Chọn sản phẩm</option>{items.map(x=><option value={x.item_id} selected={x.item_id===selected}>{x.sku} — {x.name}</option>)}</select></label>
   <noscript><button class="rounded border p-2">Mở</button></noscript>
  </form>
- {facts&&Astro.url.searchParams.get('created')==='1'&&<p class="my-3 rounded border p-3 text-sm">Đã tạo sản phẩm. Ảnh/video gốc đã lên Google Drive; ảnh web sẽ có sau khoảng 5–10 phút ở mục <a class="underline" href={'/admin/media-intake?item='+encodeURIComponent(selected)}>Nạp ảnh gốc</a> để bạn duyệt. Giờ bạn gõ mô tả bên dưới và bấm "Lưu &amp; soạn bằng AI".</p>}
+ {facts&&Astro.url.searchParams.get('created')==='1'&&<p class="my-3 rounded border p-3 text-sm">Đã lưu sản phẩm. Nếu có ảnh/video, file gốc đã lên Google Drive và ảnh web sẽ có sau khoảng 5–10 phút ở mục <a class="underline" href={'/admin/media-intake?item='+encodeURIComponent(selected)}>Nạp ảnh gốc</a> để bạn duyệt. {facts.notes?.trim()&&!draft?'AI đang viết lại mô tả từ ghi chú của bạn…':'Gõ mô tả bên dưới và bấm "Lưu & soạn bằng AI".'}</p>}
  {facts&&<section class="my-4 rounded border border-line p-4">
   <h2 class="text-lg">{facts.sku} — {facts.name}</h2>
   {facts.image_key?<img src={'/images/'+facts.image_key} alt="Ảnh chính" class="my-2 max-w-[200px] rounded"/>:<p class="my-2 text-sm">Chưa có ảnh đã duyệt. AI vẫn soạn được từ ghi chú, nhưng nên duyệt ảnh trước.</p>}
-  <form id="nt-compose" data-item={selected} class="grid gap-2">
+  <form id="nt-compose" data-item={selected} data-auto={Astro.url.searchParams.get('created')==='1'&&!draft&&facts.notes?.trim()?'1':undefined} class="grid gap-2">
    <label>Ghi chú mô tả (gõ tự do)<textarea name="notes" rows="6" maxlength="4000" class="block w-full rounded border p-2" placeholder="vd: binh hut loc men lam cao 30 phan, mieng 12, than to 20, vuot tay, nang ~1.2kg">{facts.notes??''}</textarea></label>
    <button class="w-fit rounded bg-brand px-4 py-2 text-white">Lưu & soạn bằng AI</button>
   </form>

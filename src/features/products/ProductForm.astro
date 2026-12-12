@@ -75,13 +75,12 @@ const inputClass =
     )
   }
 
-  {originals && (
+  {originals?.ready && (
     <fieldset class="rounded-md border border-line p-4" data-nt-originals>
       <legend class="px-1 text-sm font-medium">Ảnh và video sản phẩm (từ điện thoại hoặc máy ảnh)</legend>
-      <input id="nt-originals" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v,.3gp,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" disabled={!originals.ready} class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
-      {originals.ready
-        ? <p class="mt-1 text-xs text-muted">Chọn bao nhiêu cũng được, ảnh nặng hay video đều được. File gốc lưu trên Google Drive; hệ thống tự tạo ảnh web nhẹ để bạn duyệt. Giữ màn hình mở cho tới khi tải xong.</p>
-        : <p class="mt-1 text-xs text-muted">Chưa dùng được: {originals.reason}. Vẫn có thể lưu sản phẩm và thêm ảnh sau.</p>}
+      <input id="nt-originals" type="file" multiple accept="image/*,video/*,.heic,.heif,.mov,.mp4,.m4v,.3gp,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+      <p class="mt-1 text-xs text-muted">Chọn ảnh và video cùng lúc, bao nhiêu cũng được. File gốc lưu trên Google Drive; hệ thống tự tạo ảnh web nhẹ để bạn duyệt. Có video thì app lấy sẵn vài ảnh từ video để bạn chọn. Giữ màn hình mở cho tới khi tải xong.</p>
+      <div id="nt-frames"></div>
       <progress id="nt-originals-progress" max="100" value="0" class="mt-2 hidden w-full"></progress>
       <p id="nt-originals-status" aria-live="polite" class="text-sm"></p>
       <pre id="nt-originals-log" aria-live="polite" class="whitespace-pre-wrap text-xs"></pre>
@@ -111,8 +110,12 @@ const inputClass =
 
   <div>
     <label class="block text-sm font-medium" for="description">Mô tả sản phẩm</label>
-    <textarea id="description" name="description" rows="3" class={inputClass}
+    <textarea id="description" name="description" rows="5" class={inputClass}
+      placeholder="Gõ tự do, lộn xộn cũng được. vd: binh hut loc men lam cao 30 phan, mieng 12, than 20, vuot tay, nang 1.2kg"
       >{product?.description ?? ''}</textarea>
+    <button type="button" id="nt-fill" class="mt-2 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface">AI đọc mô tả và điền các ô bên dưới</button>
+    <p class="mt-1 text-xs text-muted">AI chỉ điền ô đang trống (tên, danh mục, kỹ thuật, kích thước, men, khối lượng) để bạn kiểm tra trước khi lưu. Không bao giờ điền giá hay số lượng.</p>
+    <div id="nt-fill-result" aria-live="polite" class="mt-2 text-sm"></div>
 
   </div>
 
@@ -132,7 +135,7 @@ const inputClass =
   <fieldset class="rounded-md border border-line p-4">
     <legend class="px-1 text-sm font-medium">Thông tin giao hàng</legend>
     <label class="block text-sm font-medium" for="weight">Khối lượng đóng gói ({weightUnit})</label>
-    <input id="weight" name="weight" type="text" inputmode="decimal" value={product?.weight_grams != null ? formatWeightValue(product.weight_grams, weightUnit) : ''} class={inputClass}/>
+    <input id="weight" name="weight" type="text" inputmode="decimal" data-unit={weightUnit} value={product?.weight_grams != null ? formatWeightValue(product.weight_grams, weightUnit) : ''} class={inputClass}/>
     <p class="mt-1 text-xs text-muted">Dùng để tính phí giao hàng nếu biểu phí được cài theo khối lượng. {weightRequired ? 'Cần nhập vì tất cả biểu phí hiện tại đều tính theo khối lượng.' : 'Có thể để trống nếu cửa hàng chỉ dùng biểu phí cố định.'}</p>
   </fieldset>
 
@@ -151,12 +154,11 @@ const inputClass =
   <ProfileFields profile={profile} />
 
   {
-    showImage && (
+    showImage && !originals?.ready && (
       <div>
-        <label class="block text-sm font-medium" for="image">
-          {originals ? 'Ảnh web đã chỉnh sẵn (không bắt buộc, JPEG/PNG/WebP dưới 5 MB, hiện ngay)' : 'Ảnh sản phẩm (chọn một hoặc nhiều ảnh)'}
-        </label>
+        <label class="block text-sm font-medium" for="image">Ảnh sản phẩm (chọn một hoặc nhiều ảnh)</label>
         <input id="image" name="image" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+        {originals?.reason && <p class="mt-1 text-xs text-muted">Ô nạp ảnh và video lên Google Drive chưa dùng được: {originals.reason}.</p>}
         {!originals && <p class="mt-1 text-xs text-muted">Video và ảnh gốc lớn (trên 5 MB, HEIC, RAW): dùng <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, file đi thẳng lên Google Drive.</p>}
       </div>
     )
@@ -205,7 +207,8 @@ const inputClass =
       skuField.value = code + '-' + suffix;
     });
   </script>
-  {originals?.ready && <input type="hidden" name="_after" value="" data-nt-after />}
+  {originals && <input type="hidden" name="_after" value="compose" data-nt-after />}
+  <script is:inline type="module" src="/nt-media/product-fill.mjs"></script>
   {originals?.ready && <script is:inline type="module" src="/nt-media/product-originals.mjs"></script>}
   <input type="hidden" name="currency" value={defaultCurrency} />
 

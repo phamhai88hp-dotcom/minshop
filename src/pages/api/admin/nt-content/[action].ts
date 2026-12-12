@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { approveDraft, DraftError, generateDraft, queueDraft, rejectDraft, saveNotes } from '../../../../features/integrations/nt-content';
+import { approveDraft, DraftError, fillFromNotes, generateDraft, queueDraft, rejectDraft, saveNotes } from '../../../../features/integrations/nt-content';
 import { json, readJson } from '../../../../features/integrations/nt-media-core.mjs';
 export const prerender = false;
 
@@ -21,6 +21,10 @@ export const POST: APIRoute = async ({ request, url, params }) => {
         const state = await generateDraft(id);
         return json({ id, state });
       }
+      // Product form "AI điền giúp": returns suggestions only, writes nothing.
+      case 'extract':
+        if (typeof m.notes !== 'string') return json({ error: 'Thiếu mô tả.' }, 400);
+        return json(await fillFromNotes(m.notes));
       case 'approve':
         if (!validId(m.id)) return json({ error: 'Bản nháp không hợp lệ.' }, 400);
         await approveDraft(Number(m.id), m);
