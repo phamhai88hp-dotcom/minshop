@@ -4,7 +4,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SKU=/^[A-Z0-9_-]{1,100}$/;
 const REF=/^[A-Za-z0-9_-]{8,100}$/;
 const HASH=/^[a-f0-9]{64}$/;
-const MIME=/^(image\/(jpeg|png|webp|heic|heif|tiff|x-adobe-dng|x-canon-cr2|x-canon-cr3|x-nikon-nef|x-sony-arw|x-fuji-raf|x-panasonic-rw2)|video\/(mp4|quicktime|webm|x-matroska|mpeg|x-msvideo))$/;
+const MIME=/^(image\/(jpeg|png|webp|heic|heif|tiff|x-adobe-dng|x-canon-cr2|x-canon-cr3|x-nikon-nef|x-sony-arw|x-fuji-raf|x-panasonic-rw2)|video\/(mp4|quicktime|webm|x-matroska|mpeg|x-msvideo|3gpp|3gpp2|x-m4v))$/;
 const SCOPE="https://www.googleapis.com/auth/drive.file";
 export const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store","referrer-policy":"no-referrer"}});
 export const fail=(status,message)=>Object.assign(new Error(message),{status});

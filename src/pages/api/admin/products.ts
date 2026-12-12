@@ -111,5 +111,10 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     CACHE_TAG.catalog,
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
+  // "Thêm sản phẩm mới" with photos/videos picked: the page uploads them to
+  // Drive next (it needs this SKU), then continues to the description step.
+  if (form.get('_after') === 'compose' && created?.public_id) {
+    return redirect('/admin/content-drafts?item=' + encodeURIComponent(created.public_id) + '&created=1', 303);
+  }
   return redirect('/admin/products', 303);
 };

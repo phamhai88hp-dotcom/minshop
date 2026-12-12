@@ -35,8 +35,9 @@ const errors:Record<string,string>={state:'Phiên xác thực hết hạn hoặc
  <form id="nt-upload" class="mt-4 grid gap-3">
  <label>SKU<select id="nt-item" required class="block w-full rounded border p-2"><option value="">Chọn sản phẩm</option>{items.map(x=><option value={x.item_id} selected={x.item_id===selected}>{x.sku} — {x.name}</option>)}</select></label>
  <label>Ảnh / video nguyên bản<input id="nt-files" type="file" multiple accept="image/*,video/*,.dng,.cr2,.cr3,.nef,.arw,.raf,.rw2" required class="block w-full"/></label>
- <p class="text-xs text-muted">Tối đa 20 GiB/tệp. Chọn lại cùng tệp để khôi phục phiên tải. Ảnh RAW/HEIC có thể cần bộ giải mã bổ sung trên máy AI.</p>
+ <p class="text-xs text-muted">Nhận ảnh và video từ điện thoại (MP4, MOV, HEIC…). Video giữ nguyên trên Drive. Tối đa 20 GiB/tệp. Chọn lại cùng tệp để khôi phục phiên tải. Ảnh RAW/HEIC có thể cần bộ giải mã bổ sung trên máy AI.</p>
  <button disabled={!readiness.drive||!readiness.supabase} class="rounded bg-brand px-4 py-2 text-white">Tải trực tiếp lên Drive</button>
+ {(!readiness.drive||!readiness.supabase)&&<p class="text-sm">Chưa tải được: cần {!readiness.drive?'kết nối Google Drive':''}{!readiness.drive&&!readiness.supabase?' và ':''}{!readiness.supabase?'cấu hình Supabase':''} ở phần Thiết lập kết nối phía trên.</p>}
  <progress id="nt-progress" max="100" value="0" class="w-full"></progress><p id="nt-status" aria-live="polite"></p>
  </form>
  <pre id="nt-log" aria-live="polite" class="whitespace-pre-wrap text-sm"></pre>

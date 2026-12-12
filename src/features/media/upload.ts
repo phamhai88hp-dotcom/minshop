@@ -20,11 +20,16 @@ const ALLOWED = new Map([
 
 /** Returns a user-facing error string if the upload is invalid, else null. */
 export function validateUpload(file: File): string | null {
+  // Video and large camera originals belong in Drive (Admin → Nạp ảnh gốc),
+  // never in R2: the free bucket holds only light web images.
+  if (file.type.startsWith('video/')) {
+    return 'Video không tải ở đây. Hãy dùng mục "Nạp ảnh gốc" để đưa video lên Google Drive.';
+  }
   if (!ALLOWED.has(file.type)) {
-    return 'Image must be JPEG, PNG, WebP, or GIF.';
+    return 'Ảnh phải là JPEG, PNG, WebP hoặc GIF. Ảnh gốc khác (HEIC, RAW) hãy dùng mục "Nạp ảnh gốc".';
   }
   if (file.size > MAX_BYTES) {
-    return 'Image must be 5 MB or smaller.';
+    return 'Ảnh phải nhỏ hơn 5 MB. Ảnh gốc lớn hãy dùng mục "Nạp ảnh gốc" để hệ thống tự tạo bản web.';
   }
   return null;
 }
