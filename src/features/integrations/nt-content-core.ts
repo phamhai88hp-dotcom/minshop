@@ -263,3 +263,87 @@ export function templateDraft(f: ContentFacts): DraftText {
 export function factsKey(f: ContentFacts): string {
   return JSON.stringify([f.sku, f.name, f.category ?? null, f.technique ?? null, f.height_mm ?? null, f.mouth_mm ?? null, f.body_mm ?? null, f.glaze ?? null, f.weight_grams ?? null, (f.notes ?? '').trim()]);
 }
+
+// ---------------------------------------------------------------------------
+// "AI điền giúp" on the product form: read the owner's free text and propose
+// values for the empty form fields. The form itself is the review step: nothing
+// is saved until the owner presses Save. Never price, stock or cost.
+
+export const TECHNIQUE_KEYS = ['relief', 'wheel-painted', 'mold-painted', 'rustic'] as const;
+
+export interface FormFill {
+  name: string | null;
+  category_id: string | null;
+  technique: (typeof TECHNIQUE_KEYS)[number] | null;
+  height_mm: number | null;
+  mouth_mm: number | null;
+  body_mm: number | null;
+  glaze: string | null;
+  weight_grams: number | null;
+  /** Things the notes mention that have no form field (kept for the description step). */
+  other: string[];
+}
+
+export const FILL_SYSTEM = [
+  'Bạn đọc ghi chú tự do của chủ cửa hàng gốm trang trí và điền vào các ô của form sản phẩm.',
+  'Ghi chú có thể lộn xộn, viết tắt, không dấu, sai chính tả. "phân" hoặc "p" thường là cm.',
+  'Chỉ điền điều ghi chú nói rõ. Không đoán, không suy từ kinh nghiệm. Không rõ thì để null.',
+  'Không bao giờ điền giá, giá vốn, số lượng hay tồn kho.',
+].join('\n');
+
+export function fillPrompt(notes: string, categories: Array<{ id: string; name: string }>): string {
+  return [
+    'Ghi chú của chủ shop:',
+    notes.trim().slice(0, 4000),
+    '',
+    'Danh mục có sẵn (chỉ chọn một id trong danh sách, hoặc null nếu không chắc):',
+    categories.length ? categories.map((c) => `- ${c.id}: ${c.name}`).join('\n') : '(không có)',
+    '',
+    'Kỹ thuật làm gốm, chọn một mã hoặc null: relief = vuốt đắp nổi, wheel-painted = vuốt vẽ tay, mold-painted = khuôn vẽ tay, rustic = gốm mộc.',
+    '',
+    'Trả về JSON: name (tên sản phẩm ngắn gọn, viết hoa chữ đầu, có dấu tiếng Việt), category_id, technique,',
+    'height_mm, mouth_mm, body_mm (đổi về mm), glaze (màu men, có dấu), weight_grams (cân nặng sản phẩm, đổi về gam),',
+    'other (đặc điểm thực tế khác có trong ghi chú, tối đa 6 dòng ngắn).',
+  ].join('\n');
+}
+
+export const FILL_SCHEMA = {
+  type: 'object',
+  properties: {
+    name: str, category_id: str, technique: str,
+    height_mm: num, mouth_mm: num, body_mm: num, glaze: str, weight_grams: num,
+    other: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['name', 'category_id', 'technique', 'height_mm', 'mouth_mm', 'body_mm', 'glaze', 'weight_grams', 'other'],
+} as const;
+
+function notesNumbers(notes: string): number[] {
+  return [...notes.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(',', '.')));
+}
+
+/**
+ * Validate the model's answer. A number survives only if it can be traced to a
+ * number the owner typed (same value, or ×10 for cm→mm, ×1000 for kg→g);
+ * otherwise it was guessed (e.g. read off the photo) and is dropped.
+ */
+export function parseFill(data: unknown, notes: string, categoryIds: string[]): FormFill | null {
+  if (!data || typeof data !== 'object') return null;
+  const d = data as Record<string, unknown>;
+  const nums = notesNumbers(notes);
+  const traced = (v: number | null, scales: number[]) =>
+    v != null && nums.some((n) => scales.some((s) => Math.abs(n * s - v) < 0.6)) ? v : null;
+  const technique = typeof d.technique === 'string' && (TECHNIQUE_KEYS as readonly string[]).includes(d.technique)
+    ? (d.technique as FormFill['technique']) : null;
+  const category = typeof d.category_id === 'string' && categoryIds.includes(d.category_id) ? d.category_id : null;
+  return {
+    name: shortStr(d.name, 120),
+    category_id: category,
+    technique,
+    height_mm: traced(posInt(d.height_mm, 5000), [1, 10]),
+    mouth_mm: traced(posInt(d.mouth_mm, 5000), [1, 10]),
+    body_mm: traced(posInt(d.body_mm, 5000), [1, 10]),
+    glaze: shortStr(d.glaze, 120),
+    weight_grams: traced(posInt(d.weight_grams, 200000), [1, 1000]),
+    other: strList(d.other, 6, 120),
+  };
+}

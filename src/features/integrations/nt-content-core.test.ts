@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFlags, factsKey, missingFacts, parseDraft, specMarkdown, templateDraft, webDescription, type ContentFacts } from './nt-content-core';
+import { draftFlags, parseFill, factsKey, missingFacts, parseDraft, specMarkdown, templateDraft, webDescription, type ContentFacts } from './nt-content-core';
 
 const base: ContentFacts = { sku: 'NT-ABC', name: 'Bình hút lộc', glaze: 'lam', height_mm: 300, mouth_mm: null, body_mm: null, technique: 'relief', weight_grams: null, profile_verified: false, notes: 'binh men lam cao 30 phan, mieng 12, than 20, nang 1.2kg, bo 2 chiec' };
 const ai = { extracted: { height_mm: 300, mouth_mm: 120, body_mm: 200, weight_grams: 1200, glaze: 'lam', technique: 'Vuốt tay', other: ['Bộ 2 chiếc'] }, missing: [], intro: 'Bình men lam, dáng thon.', facebook: 'Bình men lam cao 30 cm 🏺', tiktok: 'Bình men lam #gom', zalo: 'Dạ mẫu bình men lam ạ.' };
@@ -47,5 +47,20 @@ describe('nt content core', () => {
   });
   it('fingerprint changes when notes change', () => {
     expect(factsKey(base)).not.toBe(factsKey({ ...base, notes: 'khác' }));
+  });
+});
+
+describe('parseFill', () => {
+  const notes = 'binh hut loc men lam cao 30 phan, mieng 12, than to 20, vuot tay, nang ~1.2kg';
+  it('keeps values traceable to the notes and converts units', () => {
+    const f = parseFill({ name: 'Bình hút lộc men lam', category_id: 'cat_a', technique: 'wheel-painted', height_mm: 300, mouth_mm: 120, body_mm: 200, glaze: 'Men lam', weight_grams: 1200, other: [] }, notes, ['cat_a']);
+    expect(f).toMatchObject({ name: 'Bình hút lộc men lam', category_id: 'cat_a', technique: 'wheel-painted', height_mm: 300, mouth_mm: 120, body_mm: 200, weight_grams: 1200 });
+  });
+  it('drops guessed numbers, unknown categories and unknown techniques', () => {
+    const f = parseFill({ name: 'x', category_id: 'cat_zzz', technique: 'porcelain', height_mm: 350, mouth_mm: null, body_mm: 200, glaze: null, weight_grams: 900, other: [] }, notes, ['cat_a']);
+    expect(f).toMatchObject({ category_id: null, technique: null, height_mm: null, body_mm: 200, weight_grams: null });
+  });
+  it('rejects a non-object answer', () => {
+    expect(parseFill('nope', notes, [])).toBeNull();
   });
 });

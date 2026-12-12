@@ -5,6 +5,7 @@ import { CACHE_TAG } from '../cache/tags';
 import { loadMediaConfig } from './nt-media';
 import { AiUnavailable, callWorkersAi, generateJson, type AiResult } from './nt-ai-provider';
 import {
+  FILL_SCHEMA, FILL_SYSTEM, fillPrompt, parseFill, type FormFill,
   CONTENT_SCHEMA, CONTENT_SYSTEM, contentPrompt, draftFlags, factsKey, missingFacts, parseDraft, templateDraft, webDescription,
   type ContentFacts, type DraftText,
 } from './nt-content-core';
@@ -199,4 +200,27 @@ export async function approveDraft(id: number, edits: Record<string, unknown>): 
 
 export async function rejectDraft(id: number): Promise<void> {
   await env.DB.prepare("UPDATE nt_content_drafts SET state='rejected',updated_at=datetime('now') WHERE id=? AND state IN ('queued','ready')").bind(id).run();
+}
+
+/**
+ * "AI điền giúp": propose values for the product form from the owner's free
+ * text. Text only, nothing is written: the owner checks the form and saves.
+ */
+export async function fillFromNotes(notes: string, fetcher: typeof fetch = fetch): Promise<{ provider: string; fill: FormFill }> {
+  const text = notes.trim();
+  if (!text) throw new DraftError(400, 'Hãy gõ vài dòng mô tả trước.');
+  if (text.length > MAX_NOTES) throw new DraftError(400, 'Mô tả quá dài (tối đa 4.000 ký tự).');
+  const { results } = await env.DB.prepare('SELECT public_id id,name FROM categories WHERE public_id IS NOT NULL ORDER BY name LIMIT 200').all<{ id: string; name: string }>();
+  const { config } = await loadMediaConfig().catch(() => ({ config: {} as { geminiKey?: string; geminiModel?: string } }));
+  let out: AiResult;
+  try {
+    out = await generateJson({ system: FILL_SYSTEM, prompt: fillPrompt(text, results), schema: FILL_SCHEMA as unknown as Record<string, unknown> },
+      { geminiKey: config.geminiKey, geminiModel: config.geminiModel }, fetcher);
+  } catch (err) {
+    if (err instanceof AiUnavailable) throw new DraftError(503, 'AI tạm hết lượt miễn phí hoặc chưa nhập Gemini key. Điền tay hoặc thử lại sau ít phút.');
+    throw err;
+  }
+  const fill = parseFill(out.data, text, results.map((c) => c.id));
+  if (!fill) throw new DraftError(502, 'AI trả kết quả không đọc được. Thử lại một lần nữa.');
+  return { provider: out.provider, fill };
 }
