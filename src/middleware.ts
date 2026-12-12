@@ -3,7 +3,18 @@ import type { APIContext, MiddlewareNext } from 'astro';
 import { env } from 'cloudflare:workers';
 import { verifyAccessJwt } from './features/auth/access';
 import { accessGateDecision } from './features/auth/accessGate';
-import { verifySession } from './features/auth/session';
+import { staffSessionUid, verifySession, verifyStaffSession } from './features/auth/session';
+import { getActiveStaffAuth, toAdminUser } from './features/auth/staff';
+import {
+  allowed,
+  can,
+  COST_FIELDS,
+  ownerUser,
+  routeNeed,
+  type AdminUser,
+} from './features/auth/permissions';
+import { actionLabel, shouldAudit, submittedFields } from './features/auth/auditCore';
+import { auditTarget, changesFrom, snapshot, writeAudit } from './features/auth/audit';
 import { adminCredential } from './features/auth/admin';
 import {
   getStoreSettings,
@@ -158,7 +169,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
   if (!isProtected(context.url.pathname)) return next();
 
   // 1. Localhost dev has no Access edge — don't lock yourself out.
-  if (import.meta.env.DEV) return next();
+  if (import.meta.env.DEV) return authorize(context, next, ownerUser());
 
   // 2. Steady state: an admin password is set (via the setup wizard) → require a
   //    valid signed session. Checked before the Access header so it can't be
@@ -170,7 +181,25 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     const session = context.cookies.get('admin_session')?.value ?? null;
     // Sign/verify with AUTH_SECRET (high-entropy key); the credential is the bound tag.
     const signingKey = env.AUTH_SECRET || cred.tagSource;
-    if (await verifySession(session, signingKey, cred.tagSource, Date.now() / 1000)) return next();
+    const now = Date.now() / 1000;
+    // Owner (setup-wizard password): v1 token, every permission.
+    if (await verifySession(session, signingKey, cred.tagSource, now)) {
+      return authorize(context, next, ownerUser());
+    }
+    // Staff account: v2 token bound to that row's password hash; the row must
+    // still be active, so deactivating someone takes effect on their next click.
+    const uid = staffSessionUid(session);
+    if (uid !== null) {
+      let row = null;
+      try {
+        row = await getActiveStaffAuth(env.DB, uid);
+      } catch {
+        row = null; // admin_users not migrated yet → no staff logins
+      }
+      if (row && (await verifyStaffSession(session, signingKey, uid, row.password_hash, now))) {
+        return authorize(context, next, toAdminUser(row));
+      }
+    }
     // Not authenticated: humans go to the login form, API callers get 401.
     if (path.startsWith('/api/')) {
       return new Response('Authentication required.', { status: 401 });
@@ -204,7 +233,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     }
     if (identity) {
       context.locals.adminEmail = identity.email;
-      return next();
+      return authorize(context, next, ownerUser(identity.email || undefined));
     }
     return new Response('Invalid Access token.', { status: 403 });
   }
@@ -219,6 +248,115 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     return new Response('Admin not set up yet — complete /admin/setup first.', { status: 401 });
   }
   return context.redirect('/admin/setup', 303);
+}
+
+/** Paths whose forms may carry cost/supplier fields (src/features/products/profile.ts). */
+function carriesCostFields(path: string): boolean {
+  return (
+    path === '/api/admin/product-profile' ||
+    path === '/api/admin/products' ||
+    /^\/api\/admin\/products\/[^/]+$/.test(path)
+  );
+}
+
+function forbidden(path: string, message: string): Response {
+  if (path.startsWith('/api/')) return new Response(message, { status: 403 });
+  const html = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Không có quyền</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1.5rem"><h1 style="font-size:1.4rem">Không có quyền truy cập</h1><p>${message}</p><p><a href="/admin">Về trang tổng quan</a> · <a href="/admin/logout">Đăng nhập tài khoản khác</a></p></body></html>`;
+  return new Response(html, { status: 403, headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+/**
+ * Per-area permissions + audit log, after authentication succeeded.
+ * Route → area map: src/features/auth/permissions.ts (unmapped = owner only).
+ * Every mutating Admin request is logged with the actor and, where the target
+ * row is known, its before/after values (src/features/auth/audit.ts). Logging
+ * failures are reported to Workers Logs and never fail the request.
+ */
+async function authorize(
+  context: APIContext,
+  next: MiddlewareNext,
+  user: AdminUser,
+): Promise<Response> {
+  context.locals.adminUser = user;
+  const path = context.url.pathname;
+  const method = context.request.method;
+  if (!allowed(user, routeNeed(path, method))) {
+    return forbidden(path, 'Tài khoản của bạn chưa được cấp quyền cho mục này. Hãy nhờ chủ cửa hàng tích quyền trong Admin → Nhân viên.');
+  }
+
+  const audit = shouldAudit(method, path);
+  const costGuard = !can(user, 'cost') && carriesCostFields(path);
+  if (!audit && !costGuard) return next();
+
+  let form: FormData | null = null;
+  const type = context.request.headers.get('content-type') ?? '';
+  if (type.includes('form')) {
+    try {
+      form = await context.request.clone().formData();
+    } catch {
+      form = null;
+    }
+  }
+  // The cost inputs are not rendered for staff without the area, so a submitted
+  // value can only be a hand-crafted request: refuse it rather than drop it.
+  if (costGuard && form && COST_FIELDS.some((f) => String(form.get(f) ?? '') !== '')) {
+    return forbidden(path, 'Tài khoản của bạn không có quyền sửa giá vốn hoặc nguồn nhập.');
+  }
+  if (!audit) return next();
+
+  let target: ReturnType<typeof auditTarget> = null;
+  let before: Awaited<ReturnType<typeof snapshot>> = null;
+  try {
+    target = auditTarget(env.DB, path, form);
+    before = await snapshot(env.DB, target);
+  } catch {
+    target = null;
+  }
+  let response: Response;
+  try {
+    response = await next();
+  } catch (error) {
+    // A handler that throws after writing (e.g. a cache purge failure) still
+    // changed data: log it as a 500, then let the error surface as before.
+    response = new Response(null, { status: 500 });
+    await recordAudit(user, method, path, form, target, before, response);
+    throw error;
+  }
+  await recordAudit(user, method, path, form, target, before, response);
+  return response;
+}
+
+async function recordAudit(
+  user: AdminUser,
+  method: string,
+  path: string,
+  form: FormData | null,
+  target: ReturnType<typeof auditTarget>,
+  before: Awaited<ReturnType<typeof snapshot>>,
+  response: Response,
+): Promise<void> {
+  try {
+    const after = await snapshot(env.DB, target);
+    const fields = form ? submittedFields(form.entries()) : {};
+    const formAction = form ? String(form.get('_action') ?? form.get('operation') ?? '') || null : null;
+    await writeAudit(env.DB, {
+      user,
+      method,
+      path,
+      action: actionLabel(path, formAction),
+      target: target?.label ?? '',
+      status: response.status,
+      changes: changesFrom(before, after, fields),
+    });
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: 'admin_audit_error',
+        path,
+        message: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
 }
 
 async function route(context: APIContext, next: MiddlewareNext): Promise<Response> {

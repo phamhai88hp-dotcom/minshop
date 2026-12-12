@@ -1,0 +1,184 @@
+---
+export const prerender = false;
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import {
+  PERMISSIONS,
+  isPermission,
+  parsePermissions,
+  type Permission,
+} from '../../features/auth/permissions';
+import {
+  createStaff,
+  getStaff,
+  listStaff,
+  normalizeUsername,
+  passwordError,
+  setStaffPassword,
+  updateStaff,
+  usernameError,
+} from '../../features/auth/staff';
+
+// Gate: middleware already requires the "users" area for /admin/users.
+const me = Astro.locals.adminUser!;
+// A non-owner manager can only hand out (or take away) areas they hold
+// themselves, so the "users" area can't be used to escalate to cost/settings.
+const grantable = (p: Permission) => me.owner || me.permissions.has(p);
+
+let error = '';
+let notice = '';
+
+function pickedPermissions(form: FormData): Set<Permission> {
+  const out = new Set<Permission>();
+  for (const v of form.getAll('perm')) {
+    const key = String(v);
+    if (isPermission(key) && grantable(key)) out.add(key);
+  }
+  return out;
+}
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action') ?? '');
+  const displayName = String(form.get('display_name') ?? '').trim().slice(0, 80);
+  try {
+    if (action === 'create') {
+      const username = normalizeUsername(form.get('username'));
+      const password = String(form.get('password') ?? '');
+      error = usernameError(username) ?? passwordError(password) ?? '';
+      if (!error) {
+        await createStaff(env.DB, { username, displayName, password, permissions: pickedPermissions(form) });
+        notice = `Đã tạo tài khoản ${username}.`;
+      }
+    } else if (action === 'update' || action === 'password') {
+      const id = Number(form.get('user_id'));
+      const row = Number.isSafeInteger(id) ? await getStaff(env.DB, id) : null;
+      if (!row) error = 'Không tìm thấy tài khoản.';
+      else if (!me.owner && row.id === me.id) error = 'Hãy nhờ chủ cửa hàng sửa quyền của chính bạn.';
+      else if (action === 'password') {
+        const password = String(form.get('password') ?? '');
+        error = passwordError(password) ?? '';
+        if (!error) {
+          await setStaffPassword(env.DB, id, password);
+          notice = `Đã đặt mật khẩu mới cho ${row.username}. Phiên đăng nhập cũ của người này đã bị đăng xuất.`;
+        }
+      } else {
+        // Keep the areas this manager can't grant exactly as they were.
+        const kept = [...parsePermissions(row.permissions)].filter((p) => !grantable(p));
+        const perms = new Set<Permission>([...kept, ...pickedPermissions(form)]);
+        await updateStaff(env.DB, id, {
+          displayName,
+          permissions: perms,
+          active: form.get('active') === '1',
+        });
+        notice = `Đã lưu ${row.username}.`;
+      }
+    } else {
+      error = 'Thao tác không hợp lệ.';
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    error = /UNIQUE/i.test(msg) ? 'Tên đăng nhập này đã có.' : 'Không lưu được. Hãy thử lại.';
+  }
+}
+
+const users = await listStaff(env.DB);
+---
+
+<AdminLayout title="Nhân viên" active="users">
+  <h1 class="mb-2 font-serif text-3xl tracking-tight">Nhân viên &amp; phân quyền</h1>
+  <p class="mb-6 text-sm text-gray-500">
+    Mỗi nhân viên đăng nhập bằng tên đăng nhập và mật khẩu riêng. Tích mục nào thì người đó xem và sửa được mục đó;
+    mục không tích sẽ bị ẩn khỏi menu và bị chặn. Chủ cửa hàng đăng nhập với tên <code>admin</code> (hoặc để trống) và luôn có đủ quyền.
+  </p>
+
+  {error && <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+  {notice && <p class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">{notice}</p>}
+
+  <section class="mb-10 space-y-4">
+    {users.length === 0 && <p class="text-sm text-gray-500">Chưa có nhân viên nào.</p>}
+    {users.map((u) => {
+      const held = parsePermissions(u.permissions);
+      const self = !me.owner && u.id === me.id;
+      return (
+        <div class={`rounded-lg border border-line p-4 ${u.active ? '' : 'opacity-60'}`}>
+          <form method="POST" class="space-y-3">
+            <input type="hidden" name="_action" value="update" />
+            <input type="hidden" name="user_id" value={u.id} />
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <p class="font-medium">
+                @{u.username} {!u.active && <span class="ml-2 text-xs text-red-700">Đã khoá</span>}
+              </p>
+              <p class="text-xs text-gray-400">Tạo {u.created_at}</p>
+            </div>
+            <label class="block text-sm">
+              Tên hiển thị
+              <input name="display_name" value={u.display_name} maxlength="80" disabled={self} class="mt-1 block w-full max-w-sm rounded border border-line p-2" />
+            </label>
+            <fieldset class="grid gap-2 sm:grid-cols-2">
+              <legend class="mb-1 text-sm font-medium">Quyền</legend>
+              {PERMISSIONS.map((p) => (
+                <label class="flex items-start gap-2 text-sm" title={p.hint}>
+                  <input type="checkbox" name="perm" value={p.key} checked={held.has(p.key)} disabled={self || !grantable(p.key)} class="mt-1" />
+                  <span>
+                    {p.label}
+                    <span class="block text-xs text-gray-400">{p.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="active" value="1" checked={u.active === 1} disabled={self} /> Cho phép đăng nhập
+            </label>
+            {!self && <button class="rounded bg-brand px-4 py-2 text-sm text-white">Lưu</button>}
+          </form>
+          {!self && (
+            <form method="POST" class="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
+              <input type="hidden" name="_action" value="password" />
+              <input type="hidden" name="user_id" value={u.id} />
+              <label class="text-sm">
+                Đặt mật khẩu mới
+                <input type="password" name="password" minlength="8" required autocomplete="new-password" class="mt-1 block rounded border border-line p-2" />
+              </label>
+              <button class="rounded border border-line px-4 py-2 text-sm">Đặt mật khẩu</button>
+            </form>
+          )}
+        </div>
+      );
+    })}
+  </section>
+
+  <section class="rounded-lg border border-line p-4">
+    <h2 class="mb-3 font-serif text-xl">Thêm nhân viên</h2>
+    <form method="POST" class="space-y-3">
+      <input type="hidden" name="_action" value="create" />
+      <div class="grid gap-3 sm:grid-cols-3">
+        <label class="text-sm">
+          Tên đăng nhập
+          <input name="username" required pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{1,31}" autocapitalize="none" spellcheck="false" placeholder="vd: lan" class="mt-1 block w-full rounded border border-line p-2" />
+        </label>
+        <label class="text-sm">
+          Tên hiển thị
+          <input name="display_name" maxlength="80" placeholder="vd: Chị Lan" class="mt-1 block w-full rounded border border-line p-2" />
+        </label>
+        <label class="text-sm">
+          Mật khẩu
+          <input type="password" name="password" minlength="8" required autocomplete="new-password" class="mt-1 block w-full rounded border border-line p-2" />
+        </label>
+      </div>
+      <fieldset class="grid gap-2 sm:grid-cols-2">
+        <legend class="mb-1 text-sm font-medium">Quyền</legend>
+        {PERMISSIONS.map((p) => (
+          <label class="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="perm" value={p.key} disabled={!grantable(p.key)} class="mt-1" />
+            <span>
+              {p.label}
+              <span class="block text-xs text-gray-400">{p.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <button class="rounded bg-brand px-4 py-2 text-sm text-white">Tạo tài khoản</button>
+    </form>
+  </section>
+</AdminLayout>

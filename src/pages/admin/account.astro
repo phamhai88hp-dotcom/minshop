@@ -1,0 +1,51 @@
+---
+export const prerender = false;
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { PERMISSIONS } from '../../features/auth/permissions';
+import { passwordError, setStaffPassword, verifyStaffLogin } from '../../features/auth/staff';
+
+const me = Astro.locals.adminUser!;
+let error = '';
+
+if (Astro.request.method === 'POST' && !me.owner) {
+  const form = await Astro.request.formData();
+  const current = String(form.get('current_password') ?? '');
+  const next = String(form.get('new_password') ?? '');
+  error = (await verifyStaffLogin(env.DB, me.username, current))
+    ? (passwordError(next) ?? '')
+    : 'Mật khẩu hiện tại không đúng.';
+  if (!error) {
+    await setStaffPassword(env.DB, me.id, next);
+    // The new hash invalidates this session too: sign in again.
+    Astro.cookies.delete('admin_session', { path: '/' });
+    return Astro.redirect('/login', 303);
+  }
+}
+---
+
+<AdminLayout title="Tài khoản của tôi" active="account">
+  <h1 class="mb-6 font-serif text-3xl tracking-tight">Tài khoản của tôi</h1>
+  <p class="mb-2 text-sm">Đăng nhập: <strong>{me.owner ? 'admin (chủ cửa hàng)' : `@${me.username}`}</strong> · {me.name}</p>
+  <p class="mb-6 text-sm text-gray-500">
+    Quyền: {me.owner ? 'tất cả' : PERMISSIONS.filter((p) => me.permissions.has(p.key)).map((p) => p.label).join(', ') || 'chưa có'}
+  </p>
+
+  {error && <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+  {me.owner ? (
+    <p class="text-sm text-gray-500">Mật khẩu chủ cửa hàng được đổi trong trang Thiết lập ban đầu.</p>
+  ) : (
+    <form method="POST" class="max-w-sm space-y-3">
+      <label class="block text-sm">
+        Mật khẩu hiện tại
+        <input type="password" name="current_password" required autocomplete="current-password" class="mt-1 block w-full rounded border border-line p-2" />
+      </label>
+      <label class="block text-sm">
+        Mật khẩu mới (ít nhất 8 ký tự)
+        <input type="password" name="new_password" minlength="8" required autocomplete="new-password" class="mt-1 block w-full rounded border border-line p-2" />
+      </label>
+      <button class="rounded bg-brand px-4 py-2 text-sm text-white">Đổi mật khẩu</button>
+    </form>
+  )}
+</AdminLayout>
