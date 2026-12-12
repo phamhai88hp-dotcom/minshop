@@ -49,3 +49,21 @@ describe('constantTimeEqual', () => {
     expect(constantTimeEqual('abc', 'abcd')).toBe(false);
   });
 });
+
+import { signStaffSession, staffSessionUid, verifyStaffSession } from './session';
+
+describe('staff sessions', () => {
+  const key = 'k'.repeat(32);
+  it('verifies, binds to uid + hash, and expires', async () => {
+    const t = await signStaffSession(key, 5, 'hashA', 100, 1000);
+    expect(staffSessionUid(t)).toBe(5);
+    expect(await verifyStaffSession(t, key, 5, 'hashA', 1050)).toBe(true);
+    expect(await verifyStaffSession(t, key, 6, 'hashA', 1050)).toBe(false);
+    expect(await verifyStaffSession(t, key, 5, 'hashB', 1050)).toBe(false);
+    expect(await verifyStaffSession(t, key, 5, 'hashA', 1200)).toBe(false);
+    expect(await verifyStaffSession(t.replace('.5.', '.6.'), key, 6, 'hashA', 1050)).toBe(false);
+  });
+  it('owner v1 tokens are not staff tokens', async () => {
+    expect(staffSessionUid('v1.123.abcd.ef')).toBeNull();
+  });
+});

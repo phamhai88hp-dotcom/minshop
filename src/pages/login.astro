@@ -3,7 +3,8 @@ export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../features/auth/turnstile';
-import { signSession, verifySession } from '../features/auth/session';
+import { verifySession } from '../features/auth/session';
+import { adminLogin, ADMIN_SESSION_TTL } from '../features/auth/login';
 import { adminCredential } from '../features/auth/admin';
 import { getSecret } from '../features/secrets/store';
 import Turnstile from '../features/auth/Turnstile.astro';
@@ -27,7 +28,7 @@ if (
   return Astro.redirect('/admin', 303);
 }
 
-const SESSION_TTL = 7 * 24 * 3600; // 7 days
+const SESSION_TTL = ADMIN_SESSION_TTL;
 let error = '';
 
 if (Astro.request.method === 'POST') {
@@ -43,14 +44,22 @@ if (Astro.request.method === 'POST') {
     tsSecret,
     Astro.request.headers.get('CF-Connecting-IP'),
   );
-  const pwOk = await cred.verify(form.get('password')?.toString() ?? '');
+  const token = tsOk
+    ? await adminLogin(
+        env.DB,
+        cred,
+        signingKey,
+        form.get('username'),
+        form.get('password')?.toString() ?? '',
+        now,
+      )
+    : null;
 
   if (!tsOk) {
     error = 'Xác minh thất bại — vui lòng thử lại.';
-  } else if (!pwOk) {
-    error = 'Mật khẩu không đúng.';
+  } else if (!token) {
+    error = 'Tên đăng nhập hoặc mật khẩu không đúng.';
   } else {
-    const token = await signSession(signingKey, cred.tagSource, SESSION_TTL, now);
     Astro.cookies.set('admin_session', token, {
       httpOnly: true,
       secure: Astro.url.protocol === 'https:',
@@ -77,12 +86,23 @@ if (Astro.request.method === 'POST') {
 
     <form method="POST" action="/login" class="space-y-4">
       <label class="block text-sm">
+        <span class="mb-1 block font-medium">Tên đăng nhập</span>
+        <input
+          type="text"
+          name="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="Chủ cửa hàng để trống"
+          class="w-full rounded-md border border-gray-200 px-3 py-2"
+        />
+      </label>
+      <label class="block text-sm">
         <span class="mb-1 block font-medium">Mật khẩu</span>
         <input
           type="password"
           name="password"
           required
-          autofocus
           autocomplete="current-password"
           class="w-full rounded-md border border-gray-200 px-3 py-2"
         />

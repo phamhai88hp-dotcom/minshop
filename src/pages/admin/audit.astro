@@ -1,0 +1,108 @@
+---
+export const prerender = false;
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { formatDate, getConfig } from '../../config';
+import { AUDIT_PAGE_SIZE, auditActors, listAudit } from '../../features/auth/audit';
+import { fieldLabel } from '../../features/auth/auditCore';
+import { PERMISSIONS } from '../../features/auth/permissions';
+
+// Owner only (src/features/auth/permissions.ts → '/admin/audit').
+const actorParam = Astro.url.searchParams.get('user');
+const actorId = actorParam !== null && /^\d+$/.test(actorParam) ? Number(actorParam) : null;
+const beforeParam = Astro.url.searchParams.get('before');
+const beforeId = beforeParam && /^\d+$/.test(beforeParam) ? Number(beforeParam) : null;
+
+let rows: Awaited<ReturnType<typeof listAudit>> = [];
+let actors: Awaited<ReturnType<typeof auditActors>> = [];
+let missing = false;
+try {
+  [rows, actors] = await Promise.all([listAudit(env.DB, { actorId, beforeId }), auditActors(env.DB)]);
+} catch {
+  missing = true; // migration 0042 not applied yet
+}
+const tz = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
+const parse = (raw: string): Array<[string, [unknown, unknown]]> => {
+  try {
+    return Object.entries(JSON.parse(raw) as Record<string, [unknown, unknown]>);
+  } catch {
+    return [];
+  }
+};
+const permLabel = new Map<string, string>(PERMISSIONS.map((p) => [p.key, p.label]));
+const showField = (field: string, v: unknown) => {
+  if (v === null || v === undefined || v === '') return '—';
+  // Permission lists are stored as keys; show the checkbox labels instead.
+  if (field === 'user.permissions' || field === 'perm') {
+    return String(v).split(/,\s*/).map((k) => permLabel.get(k) ?? k).join(', ');
+  }
+  return String(v);
+};
+const nextHref = rows.length === AUDIT_PAGE_SIZE
+  ? `?${new URLSearchParams({ ...(actorId !== null ? { user: String(actorId) } : {}), before: String(rows[rows.length - 1].id) })}`
+  : null;
+---
+
+<AdminLayout title="Lịch sử thao tác" active="audit">
+  <h1 class="mb-2 font-serif text-3xl tracking-tight">Lịch sử thao tác</h1>
+  <p class="mb-6 text-sm text-gray-500">
+    Mỗi lần lưu, xoá hay sửa trong Admin đều được ghi lại: ai làm, lúc nào, làm gì, và giá trị trước → sau khi sửa.
+    Mật khẩu và khoá bí mật không được ghi. Chỉ chủ cửa hàng xem được trang này.
+  </p>
+
+  {missing && <p class="rounded border border-amber-300 bg-amber-50 p-3 text-sm">Chưa có bảng nhật ký (cần chạy migration mới).</p>}
+
+  <form method="GET" class="mb-6 flex flex-wrap items-end gap-3">
+    <label class="text-sm">
+      Người thao tác
+      <select name="user" class="mt-1 block rounded border border-line p-2">
+        <option value="">Tất cả</option>
+        {actors.map((a) => <option value={a.actor_id} selected={a.actor_id === actorId}>{a.actor_name}</option>)}
+      </select>
+    </label>
+    <button class="rounded border border-line px-4 py-2 text-sm">Lọc</button>
+  </form>
+
+  {rows.length === 0 && !missing && <p class="text-sm text-gray-500">Chưa có thao tác nào.</p>}
+
+  <ol class="space-y-3">
+    {rows.map((r) => {
+      const changes = parse(r.changes);
+      const failed = r.status >= 400;
+      return (
+        <li class="rounded-lg border border-line p-4 text-sm">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p>
+              <strong>{r.actor_name}</strong> · {r.action}
+              {r.target && <span class="text-gray-500"> · {r.target}</span>}
+              {failed && <span class="ml-2 text-xs text-red-700">không thành công ({r.status})</span>}
+            </p>
+            <time class="text-xs text-gray-400" datetime={r.created_at}>{formatDate(r.created_at, undefined, tz)}</time>
+          </div>
+          {changes.length > 0 && (
+            <table class="mt-2 w-full table-fixed text-left text-xs">
+              <colgroup><col class="w-1/4" /><col /><col /></colgroup>
+              <tbody>
+                {changes.map(([field, [before, after]]) => (
+                  <tr class="border-t border-line align-top">
+                    <td class="py-1 pr-3 text-gray-500">{fieldLabel(field)}</td>
+                    {before === null && after !== null && !field.includes('.') ? (
+                      <td class="py-1 break-all" colspan="2">{showField(field, after)}</td>
+                    ) : (
+                      <>
+                        <td class="py-1 pr-3 break-all text-red-700 line-through">{showField(field, before)}</td>
+                        <td class="py-1 break-all text-green-800">{showField(field, after)}</td>
+                      </>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </li>
+      );
+    })}
+  </ol>
+
+  {nextHref && <a href={nextHref} class="mt-6 inline-block text-sm underline">Xem cũ hơn</a>}
+</AdminLayout>

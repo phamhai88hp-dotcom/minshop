@@ -4,6 +4,7 @@ import { paymentsInDemoMode } from '../features/payments';
 import { shippingFor } from '../features/shipping/effective';
 import { env } from 'cloudflare:workers';
 import { countUnresolvedInventoryExceptions } from '../features/orders/db';
+import { can, ownerUser, type Permission } from '../features/auth/permissions';
 // Admin's OWN stylesheet — never global.css, which carries the active
 // storefront set's tokens and base-layer rules. A dark set would otherwise
 // restyle every authenticated Admin page (see src/styles/admin.css).
@@ -23,7 +24,10 @@ type Section =
   | 'pages'
   | 'navigation'
   | 'shipping'
-  | 'settings';
+  | 'settings'
+  | 'users'
+  | 'audit'
+  | 'account';
 
 interface Props {
   title?: string;
@@ -45,25 +49,38 @@ const pageTitle = title ? `${title} — ${storeName} admin` : `${storeName} admi
 // not just the shipping one — the merchant should not have to go looking to find
 // out that they cannot take orders. Resolution is already loaded for this request,
 // so this costs no query.
-const shippingIssue = shippingFor(Astro.locals.settings).issue;
-const inventoryExceptionCount = await countUnresolvedInventoryExceptions(env.DB);
+const shippingIssue = can(Astro.locals.adminUser ?? ownerUser(), 'settings')
+  ? shippingFor(Astro.locals.settings).issue
+  : null;
+// Middleware sets the signed-in account on every protected request; the
+// fallback only covers the bootstrap setup wizard (no account exists yet).
+const adminUser = Astro.locals.adminUser ?? ownerUser();
+const canOrders = can(adminUser, 'orders');
+const inventoryExceptionCount = canOrders ? await countUnresolvedInventoryExceptions(env.DB) : 0;
 
-const nav: { key: Section; label: string; href: string }[] = [
+// `need`: the permission area that opens the page (src/features/auth/permissions.ts);
+// 'owner' = store owner only. Sections the user can't open are not listed.
+const allNav: { key: Section; label: string; href: string; need?: Permission | 'owner' }[] = [
   { key: 'dashboard', label: 'Tổng quan', href: '/admin' },
-  { key: 'products', label: 'Sản phẩm', href: '/admin/products' },
-  { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles' },
-  { key: 'inventory', label: 'Quản lý kho', href: '/admin/inventory' },
-  { key: 'intake', label: 'Nạp ảnh gốc', href: '/admin/media-intake' },
-  { key: 'content', label: 'Mô tả & bài đăng', href: '/admin/content-drafts' },
-  { key: 'orders', label: 'Đơn hàng', href: '/admin/orders' },
-  { key: 'customers', label: 'Khách hàng', href: '/admin/customers' },
-  { key: 'categories', label: 'Danh mục', href: '/admin/categories' },
-  { key: 'pages', label: 'Trang nội dung', href: '/admin/pages' },
-  { key: 'navigation', label: 'Menu điều hướng', href: '/admin/navigation' },
-  { key: 'shipping', label: 'Vận chuyển', href: '/admin/shipping' },
-  { key: 'media', label: 'Thư viện ảnh', href: '/admin/media' },
-  { key: 'settings', label: 'Cài đặt', href: '/admin/settings' },
+  { key: 'products', label: 'Sản phẩm', href: '/admin/products', need: 'products' },
+  { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles', need: 'products' },
+  { key: 'inventory', label: 'Quản lý kho', href: '/admin/inventory', need: 'inventory' },
+  { key: 'intake', label: 'Nạp ảnh gốc', href: '/admin/media-intake', need: 'media' },
+  { key: 'content', label: 'Mô tả & bài đăng', href: '/admin/content-drafts', need: 'products' },
+  { key: 'orders', label: 'Đơn hàng', href: '/admin/orders', need: 'orders' },
+  { key: 'customers', label: 'Khách hàng', href: '/admin/customers', need: 'orders' },
+  { key: 'categories', label: 'Danh mục', href: '/admin/categories', need: 'products' },
+  { key: 'pages', label: 'Trang nội dung', href: '/admin/pages', need: 'content' },
+  { key: 'navigation', label: 'Menu điều hướng', href: '/admin/navigation', need: 'content' },
+  { key: 'shipping', label: 'Vận chuyển', href: '/admin/shipping', need: 'settings' },
+  { key: 'media', label: 'Thư viện ảnh', href: '/admin/media', need: 'media' },
+  { key: 'settings', label: 'Cài đặt', href: '/admin/settings', need: 'settings' },
+  { key: 'users', label: 'Nhân viên', href: '/admin/users', need: 'users' },
+  { key: 'audit', label: 'Lịch sử thao tác', href: '/admin/audit', need: 'owner' },
 ];
+const nav = allNav.filter(
+  (n) => !n.need || (n.need === 'owner' ? adminUser.owner : can(adminUser, n.need)),
+);
 // Label of the section we're on — shown in the collapsed mobile disclosure.
 const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
 ---
@@ -144,6 +161,11 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
 
         <div class="mt-4 flex gap-4 text-xs uppercase tracking-widest text-gray-400 sm:mt-8 sm:flex-col sm:gap-2">
           <a href="/" class="hover:text-brand">&larr; Xem cửa hàng</a>
+          {showLogout && (
+            <a href="/admin/account" class="normal-case tracking-normal hover:text-brand" title="Tài khoản của tôi">
+              {adminUser.name}
+            </a>
+          )}
           {showLogout && <a href="/admin/logout" class="hover:text-brand">Đăng xuất</a>}
         </div>
       </aside>
