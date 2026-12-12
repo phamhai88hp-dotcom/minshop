@@ -175,14 +175,40 @@ const posInt = (v: unknown, max: number) => (typeof v === 'number' && Number.isF
 const shortStr = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 const strList = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.map((x) => shortStr(x, max)).filter((x): x is string => !!x).slice(0, n) : []);
 
+/** Models sometimes wrap the object: [ {...} ] or { "draft": {...} }. */
+export function unwrapAnswer(data: unknown): Record<string, unknown> | null {
+  let d = data;
+  for (let i = 0; i < 3; i++) {
+    if (Array.isArray(d) && d.length === 1) { d = d[0]; continue; }
+    if (d && typeof d === 'object' && !Array.isArray(d)) {
+      const o = d as Record<string, unknown>;
+      const keys = Object.keys(o);
+      if (keys.length === 1 && o[keys[0]] && typeof o[keys[0]] === 'object') { d = o[keys[0]]; continue; }
+      return o;
+    }
+    return null;
+  }
+  return d && typeof d === 'object' && !Array.isArray(d) ? (d as Record<string, unknown>) : null;
+}
+
+/** Short, non-content description of what came back (for error codes only). */
+export function answerShape(data: unknown): string {
+  const d = unwrapAnswer(data);
+  if (!d) return Array.isArray(data) ? 'array' : typeof data;
+  return Object.keys(d).slice(0, 8).join(',').slice(0, 80) || 'empty';
+}
+
 export function parseDraft(data: unknown): DraftText | null {
-  if (!data || typeof data !== 'object') return null;
-  const d = data as Record<string, unknown>;
+  const d = unwrapAnswer(data);
+  if (!d) return null;
+  // The web intro is required; a missing caption falls back to a factual line
+  // so one absent field never throws the whole draft away.
   const texts = {} as Pick<DraftText, keyof typeof LIMITS>;
   for (const k of Object.keys(LIMITS) as Array<keyof typeof LIMITS>) {
     const v = d[k];
-    if (typeof v !== 'string' || !v.trim()) return null;
-    texts[k] = v.trim().slice(0, LIMITS[k]);
+    if (typeof v === 'string' && v.trim()) texts[k] = v.trim().slice(0, LIMITS[k]);
+    else if (k === 'intro') return null;
+    else texts[k] = '';
   }
   const x = (d.extracted && typeof d.extracted === 'object' ? d.extracted : {}) as Record<string, unknown>;
   return {
@@ -327,8 +353,8 @@ function notesNumbers(notes: string): number[] {
  * otherwise it was guessed (e.g. read off the photo) and is dropped.
  */
 export function parseFill(data: unknown, notes: string, categoryIds: string[]): FormFill | null {
-  if (!data || typeof data !== 'object') return null;
-  const d = data as Record<string, unknown>;
+  const d = unwrapAnswer(data);
+  if (!d) return null;
   const nums = notesNumbers(notes);
   const traced = (v: number | null, scales: number[]) =>
     v != null && nums.some((n) => scales.some((s) => Math.abs(n * s - v) < 0.6)) ? v : null;

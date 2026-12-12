@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftFlags, parseFill, factsKey, missingFacts, parseDraft, specMarkdown, templateDraft, webDescription, type ContentFacts } from './nt-content-core';
+import { answerShape, draftFlags, parseFill, factsKey, missingFacts, parseDraft, specMarkdown, templateDraft, webDescription, type ContentFacts } from './nt-content-core';
 
 const base: ContentFacts = { sku: 'NT-ABC', name: 'Bình hút lộc', glaze: 'lam', height_mm: 300, mouth_mm: null, body_mm: null, technique: 'relief', weight_grams: null, profile_verified: false, notes: 'binh men lam cao 30 phan, mieng 12, than 20, nang 1.2kg, bo 2 chiec' };
 const ai = { extracted: { height_mm: 300, mouth_mm: 120, body_mm: 200, weight_grams: 1200, glaze: 'lam', technique: 'Vuốt tay', other: ['Bộ 2 chiếc'] }, missing: [], intro: 'Bình men lam, dáng thon.', facebook: 'Bình men lam cao 30 cm 🏺', tiktok: 'Bình men lam #gom', zalo: 'Dạ mẫu bình men lam ạ.' };
@@ -62,5 +62,21 @@ describe('parseFill', () => {
   });
   it('rejects a non-object answer', () => {
     expect(parseFill('nope', notes, [])).toBeNull();
+  });
+});
+
+describe('parseDraft tolerance', () => {
+  it('unwraps an array or a single wrapper key', () => {
+    expect(parseDraft([ai])!.intro).toBe(ai.intro);
+    expect(parseDraft({ draft: ai })!.intro).toBe(ai.intro);
+  });
+  it('keeps the draft when only captions are missing', () => {
+    const d = parseDraft({ ...ai, tiktok: undefined, zalo: '' })!;
+    expect(d.intro).toBe(ai.intro);
+    expect(d.tiktok).toBe('');
+  });
+  it('describes an unusable answer by keys only', () => {
+    expect(answerShape({ text: 'x', foo: 1 })).toBe('text,foo');
+    expect(answerShape('nope')).toBe('string');
   });
 });
