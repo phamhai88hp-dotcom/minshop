@@ -7,34 +7,48 @@ import { listOrders, orderStats, dailyOrderTotals } from '../../features/orders/
 import { countCustomers } from '../../features/customers/db';
 import { orderReference } from '../../features/orders/number';
 import RevenueChart from '../../components/RevenueChart.astro';
+import { can } from '../../features/auth/permissions';
 
 // First-run onboarding: bounce to the setup wizard until it's been completed.
 // (settings is populated by middleware; absent/incomplete → wizard.)
 if (!Astro.locals.settings?.setupComplete) return Astro.redirect('/admin/setup', 302);
 
-const stats = await orderStats(env.DB);
-const productCount = await countAllProducts(env.DB);
-const customerCount = await countCustomers(env.DB);
-const daily = await dailyOrderTotals(env.DB, 14);
-const recent = await listOrders(env.DB, 5);
-const lowStock = await lowStockProducts(env.DB, 5, 8);
+// Revenue, orders and customers belong to the "Đơn hàng & khách hàng" area;
+// product counts and low stock to products or inventory. Each block shows only
+// to accounts holding its area, and its query only runs for them.
+const user = Astro.locals.adminUser;
+const showOrders = can(user, 'orders');
+const showProducts = can(user, 'products') || can(user, 'inventory');
+const stats = showOrders ? await orderStats(env.DB) : null;
+const productCount = showProducts ? await countAllProducts(env.DB) : 0;
+const customerCount = showOrders ? await countCustomers(env.DB) : 0;
+const daily = showOrders ? await dailyOrderTotals(env.DB, 14) : [];
+const recent = showOrders ? await listOrders(env.DB, 5) : [];
+const lowStock = showProducts ? await lowStockProducts(env.DB, 5, 8) : [];
 const onCfg = getConfig().orderNumber;
 
 const cards = [
-  {
-    label: 'Doanh thu thuần',
-    value: formatPrice(stats.revenue_cents),
-    sub: stats.refunded_cents > 0 ? `Đã hoàn ${formatPrice(stats.refunded_cents)}` : null,
-  },
-  { label: 'Đơn hàng', value: String(stats.count), sub: null },
-  { label: 'Sản phẩm', value: String(productCount), sub: null },
-  { label: 'Khách hàng', value: String(customerCount), sub: null },
+  ...(stats
+    ? [
+        {
+          label: 'Doanh thu thuần',
+          value: formatPrice(stats.revenue_cents),
+          sub: stats.refunded_cents > 0 ? `Đã hoàn ${formatPrice(stats.refunded_cents)}` : null,
+        },
+        { label: 'Đơn hàng', value: String(stats.count), sub: null },
+      ]
+    : []),
+  ...(showProducts ? [{ label: 'Sản phẩm', value: String(productCount), sub: null }] : []),
+  ...(showOrders ? [{ label: 'Khách hàng', value: String(customerCount), sub: null }] : []),
 ];
 ---
 
 <AdminLayout title="Tổng quan" active="dashboard">
   <h1 class="mb-8 font-serif text-3xl tracking-tight">Tổng quan</h1>
-  <a href="/admin/products/new" class="mb-6 inline-block rounded bg-brand px-5 py-3 text-white">+ Nhập sản phẩm và ảnh</a>
+  {can(user, 'products') && <a href="/admin/products/new" class="mb-6 inline-block rounded bg-brand px-5 py-3 text-white">+ Nhập sản phẩm và ảnh</a>}
+  {cards.length === 0 && (
+    <p class="text-sm text-gray-500">Chọn một mục trong menu bên trái để bắt đầu.</p>
+  )}
 
   <div class="mb-12 grid grid-cols-2 gap-4 sm:grid-cols-4">
     {
@@ -48,11 +62,14 @@ const cards = [
     }
   </div>
 
+  {showOrders && (
   <div class="mb-12 rounded-lg border border-line p-5">
     <RevenueChart data={daily} />
   </div>
+  )}
 
   <div class="grid gap-12 lg:grid-cols-2">
+    {showOrders && (
     <section>
       <div class="mb-3 flex items-baseline justify-between">
         <h2 class="text-xs uppercase tracking-widest text-gray-400">Đơn hàng gần đây</h2>
@@ -90,7 +107,9 @@ const cards = [
         </tbody>
       </table>
     </section>
+    )}
 
+    {showProducts && (
     <section>
       <div class="mb-3 flex items-baseline justify-between">
         <h2 class="text-xs uppercase tracking-widest text-gray-400">Sắp hết hàng</h2>
@@ -129,5 +148,6 @@ const cards = [
         </tbody>
       </table>
     </section>
+    )}
   </div>
 </AdminLayout>

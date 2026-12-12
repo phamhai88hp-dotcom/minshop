@@ -33,6 +33,8 @@ type CloudflareRuntime = import('@astrojs/cloudflare').Runtime;
 declare namespace App {
   interface Locals extends CloudflareRuntime {
     adminEmail?: string;
+    /** Signed-in Admin account + its permission areas (src/middleware.ts). */
+    adminUser?: import('./features/auth/permissions').AdminUser;
     /** Runtime settings overlay (store name etc.), loaded once per request. */
     settings?: import('./features/settings/db').StoreSettings;
     /** Resolved header/footer navigation, batched with settings so uncached
