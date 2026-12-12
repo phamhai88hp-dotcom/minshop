@@ -65,7 +65,14 @@ export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
   if(ref||key){if(!/^[a-z0-9]{20}$/.test(ref)||!key.startsWith('sb_secret_')||key.length>1000)throw fail(400,'Cần project ref và khóa sb_secret_ hợp lệ.');await db({...await coreEnvironment(),projectRef:ref,supabaseKey:key},'rpc/nt_ai_health','','POST',{});config.projectRef=ref;config.supabaseKey=key;}
   if(client||secret){if(!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(client)||!secret||secret.length>500)throw fail(400,'OAuth client không hợp lệ.');if(config.googleRefreshToken&&config.googleClientId!==client)throw fail(409,'Không đổi OAuth client của kho đã liên kết tự động.');config.googleClientId=client;config.googleClientSecret=secret;}
   const gemini=typeof m.geminiKey==='string'?m.geminiKey.trim():'';
-  if(gemini){if(!/^[A-Za-z0-9_-]{20,200}$/.test(gemini))throw fail(400,'Gemini API key không hợp lệ.');config.geminiKey=gemini;}
+  // Old AI Studio keys look like "AIza…"; new ones (auth keys, 2026) look like "AQ.Ab…".
+  // Check the shape loosely, then prove the key with one free metadata call.
+  if(gemini){
+   if(!/^[A-Za-z0-9._-]{20,300}$/.test(gemini))throw fail(400,'Gemini API key không hợp lệ: chỉ dán đúng dãy key, không kèm khoảng trắng hay dấu ngoặc.');
+   const check=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':gemini}}).catch(()=>null);
+   if(check&&(check.status===400||check.status===401||check.status===403))throw fail(400,'Google từ chối key này ('+check.status+'). Kiểm tra lại key trong AI Studio, hoặc tạo key mới.');
+   config.geminiKey=gemini;
+  }
   await saveMediaConfig(config,cipher);return json({saved:true});
  }
  if(action==='agent-token'){
