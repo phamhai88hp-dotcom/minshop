@@ -92,10 +92,10 @@ if (
 const lightningExpired = isLightning && payExpired;
 
 const { storeName } = getConfig();
-const title = isDemo ? 'Demo checkout' : 'Pay with Lightning';
+const title = isDemo ? 'Thanh toán thử' : 'Thanh toán qua Lightning';
 const description = isDemo
-  ? `Simulated checkout for ${storeName}.`
-  : `Pay ${storeName} with Bitcoin Lightning.`;
+  ? `Thanh toán mô phỏng tại ${storeName}.`
+  : `Thanh toán cho ${storeName} bằng Bitcoin Lightning.`;
 ---
 
 <Layout title={title} description={description}>

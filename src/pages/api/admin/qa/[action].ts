@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { json } from '../../../../features/integrations/nt-media-core.mjs';
 import { cleanupQaData, listQaItems } from '../../../../features/qa/cleanup';
+import { healthReport } from '../../../../features/qa/health';
 
 export const prerender = false;
 
@@ -8,8 +9,9 @@ export const prerender = false;
 // the hidden test products it created. Only products carrying all QA marks
 // (QA-E2E- SKU, "[QA tự động]" name, not for sale) are ever listed or removed.
 
-// GET /api/admin/qa/items
+// GET /api/admin/qa/items, GET /api/admin/qa/health (daily web check, read-only)
 export const GET: APIRoute = async ({ params }) => {
+  if (params.action === 'health') return json(await healthReport());
   if (params.action !== 'items') return json({ error: 'Not found' }, 404);
   const items = await listQaItems();
   return json({ items: items.map(({ public_id, slug, name, sku, active }) => ({ public_id, slug, name, sku, active })) });

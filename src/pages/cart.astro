@@ -26,7 +26,7 @@ const methodRows = methods.map((m) => ({ m, ready: ready(m), primary: m === firs
 const METHOD: Record<string, { label: string; hint: string; setupHint: string }> = {
   stripe: { label: 'Thanh toán bằng thẻ', hint: 'Visa, Mastercard, Apple Pay và các phương thức khác', setupHint: 'Thiết lập thanh toán thẻ' },
   lightning: { label: 'Thanh toán Lightning ⚡', hint: 'Tức thì — từ ví Lightning bất kỳ', setupHint: 'Thiết lập Lightning' },
-  opennode: { label: 'Thanh toán Bitcoin', hint: 'On-chain or Lightning (OpenNode)', setupHint: 'Thiết lập OpenNode' },
+  opennode: { label: 'Thanh toán Bitcoin', hint: 'On-chain hoặc Lightning (OpenNode)', setupHint: 'Thiết lập OpenNode' },
   demo: { label: 'Thanh toán thử nghiệm', hint: 'Mô phỏng — tạo đơn thử nghiệm, không thu tiền', setupHint: '' },
 };
 
@@ -222,7 +222,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                   >
                     <span>
                       <span class="block text-sm font-medium">{METHOD[m]?.label ?? m}</span>
-                      <span class="block text-xs">{METHOD[m]?.setupHint ?? 'Set up'}</span>
+                      <span class="block text-xs">{METHOD[m]?.setupHint ?? 'Thiết lập'}</span>
                     </span>
                     <span aria-hidden="true">&rarr;</span>
                   </a>
