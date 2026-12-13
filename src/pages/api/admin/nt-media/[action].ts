@@ -25,11 +25,12 @@ async function googleFolder(access:string,stored?:string):Promise<string>{
  if(!created.ok)throw fail(502,'Không tạo được thư mục Drive.');
  const folder=await created.json() as {id:string;mimeType:string;trashed:boolean;appProperties?:Record<string,string>};if(!valid(folder))throw fail(502,'Không xác minh được thư mục Drive.');return folder.id;
 }
-// Create only app-owned subfolders; never move or delete existing assets.
+// Create only the app-owned San_pham folder (one subfolder per product lives in it);
+// never move or delete existing assets.
 async function ensureIntakeFolders(access:string,parent:string){
  const endpoint='https://www.googleapis.com/drive/v3/files';
  const headers={authorization:'Bearer '+access,'content-type':'application/json'};
- const names=['01_Nhap_san_pham_moi','02_San_pham_that','03_Cho_kiem_duyet','04_Da_xu_ly','90_Demo','99_Loi_nhap_lieu'];
+ const names=['San_pham'];
  if(!/^[A-Za-z0-9_-]+$/.test(parent))throw fail(400,'Invalid folder ID');
  for(const name of names){
   const q="'"+parent+"' in parents and trashed = false and name = '"+name+"'";

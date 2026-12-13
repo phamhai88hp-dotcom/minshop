@@ -22,7 +22,7 @@ export function validSession(value){try{const u=new URL(value);return u.protocol
 const fields="id,size,sha256Checksum,parents,trashed,appProperties,mimeType";
 const assetById=async(e,id)=>{if(!UUID.test(id||""))throw fail(400,"Invalid asset ID");const [a]=await db(e,"nt_assets","?id=eq."+id);if(!a)throw fail(404,"Asset not found");return a;};
 async function verify(e,t,a,p){const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(a.drive_file_id)+"?fields="+fields);if(r.status===404)return null;if(!r.ok)throw fail(502,"Drive verification unavailable");
- const f=await r.json();if(f.id!==a.drive_file_id||Number(f.size)!==Number(a.bytes)||f.sha256Checksum!==a.sha256||f.trashed!==false||!f.parents?.includes(e.googleFolderId)||f.appProperties?.request_id!==a.request_id||f.appProperties?.sku!==p.sku||f.appProperties?.product_id!==p.id||f.mimeType!==a.mime_type)throw fail(409,"Original integrity mismatch; manual review required");
+ const f=await r.json();if(f.id!==a.drive_file_id||Number(f.size)!==Number(a.bytes)||f.sha256Checksum!==a.sha256||f.trashed!==false||f.appProperties?.request_id!==a.request_id||f.appProperties?.sku!==p.sku||f.appProperties?.product_id!==p.id||f.mimeType!==a.mime_type||!await inOurFolder(e,t,f.parents,p.sku))throw fail(409,"Original integrity mismatch; manual review required");
  const job_id=await rpc(e,"nt_ingest_finalize",{p_asset:a.id});
  if(a.session_ciphertext)await db(e,"nt_assets","?id=eq."+a.id,"PATCH",{session_ciphertext:null,session_expires_at:null});
  return {id:a.id,state:"verified",job_id};
@@ -42,7 +42,9 @@ export async function startUpload(e,m,catalog,origin){if(!catalog||!REF.test(cat
  if(!m.restart_session&&a.session_ciphertext&&Date.parse(a.session_expires_at)>Date.now()){
   const session=await e.unseal(a.session_ciphertext);if(validSession(session))return {id:a.id,request_id:a.request_id,state:"uploading",session};
  }
- const meta={id:a.drive_file_id,name:p.sku+"-"+a.request_id+"-"+a.original_name,description:"Nguyet Thu AI | "+p.sku+" | "+catalog.name,parents:[e.googleFolderId],mimeType:a.mime_type,appProperties:{request_id:a.request_id,sku:p.sku,product_id:p.id,catalog_ref:catalog.item_id}};
+ // New layout: straight into San_pham/<SKU - Tên SP>/ as <SKU>-<ten>-goc-NN.<ext>.
+ const folder=await productFolder(e,t,p.sku,catalog.name);
+ const meta={id:a.drive_file_id,name:await originalLibraryName(e,a,p.sku,catalog.name),description:"Nguyet Thu AI | "+p.sku+" | "+catalog.name,parents:[folder],mimeType:a.mime_type,appProperties:{request_id:a.request_id,sku:p.sku,product_id:p.id,catalog_ref:catalog.item_id}};
  const r=await drive(e,t,"upload/drive/v3/files?uploadType=resumable",{method:"POST",headers:{"content-type":"application/json; charset=UTF-8","x-upload-content-type":a.mime_type,"x-upload-content-length":String(a.bytes),origin},body:JSON.stringify(meta)});
  if(!r.ok)throw fail(502,"Cannot open Drive upload session; retry");const session=r.headers.get("location");if(!validSession(session))throw fail(502,"Unexpected upload session");
  const ciphertext=await e.seal(session);const expires=new Date(Date.now()+6*86400000).toISOString();
@@ -52,7 +54,10 @@ export async function startUpload(e,m,catalog,origin){if(!catalog||!REF.test(cat
 }
 // QA cleanup only: delete one Drive original that the end-to-end check uploaded.
 // Refuses any file whose Drive metadata does not carry a QA-E2E- SKU in our folder.
-export async function deleteQaOriginal(e,fileId){if(typeof fileId!=="string"||!/^[A-Za-z0-9_-]{10,200}$/.test(fileId))throw fail(400,"Invalid Drive file");const t=await token(e);const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,parents,appProperties");if(r.status===404)return "missing";if(!r.ok)throw fail(502,"Drive lookup unavailable");const f=await r.json();if(!String(f.appProperties?.sku||"").startsWith("QA-E2E-")||!f.parents?.includes(e.googleFolderId))throw fail(409,"Not a QA file");const d=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId),{method:"DELETE"});if(d.status===404)return "missing";if(!d.ok)throw fail(502,"Drive delete failed");return "deleted";}
+export async function deleteQaOriginal(e,fileId){if(typeof fileId!=="string"||!/^[A-Za-z0-9_-]{10,200}$/.test(fileId))throw fail(400,"Invalid Drive file");const t=await token(e);const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,parents,appProperties");if(r.status===404)return "missing";if(!r.ok)throw fail(502,"Drive lookup unavailable");const f=await r.json();const sku=String(f.appProperties?.sku||"");if(!sku.startsWith("QA-E2E-")||!await inOurFolder(e,t,f.parents,sku))throw fail(409,"Not a QA file");const d=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId),{method:"DELETE"});if(d.status===404)return "missing";if(!d.ok)throw fail(502,"Drive delete failed");
+ // Also remove the QA product folder once it is empty (only folders tagged with a QA-E2E- SKU).
+ for(const id of f.parents||[]){if(id===e.googleFolderId||!/^[A-Za-z0-9_-]{10,200}$/.test(id))continue;const r2=await drive(e,t,"drive/v3/files/"+encodeURIComponent(id)+"?fields=id,mimeType,appProperties");if(!r2.ok)continue;const pf=await r2.json();if(pf.mimeType!==FOLDER_MIME||!String(pf.appProperties?.nt_sku||"").startsWith("QA-E2E-"))continue;const kids=await listFiles(e,t,"trashed = false and '"+quote(id)+"' in parents","id");if(!kids.length)await drive(e,t,"drive/v3/files/"+encodeURIComponent(id),{method:"DELETE"});}
+ return "deleted";}
 export async function finishUpload(e,id){const a=await assetById(e,id);const [p]=await db(e,"nt_products","?id=eq."+a.product_id+"&select=id,sku");if(!p)throw fail(409,"Product link missing");const v=await verify(e,await token(e),a,p);if(!v)throw fail(409,"Original not uploaded yet");return v;}
 export async function status(e,item){if(!REF.test(item||""))throw fail(400,"Invalid catalog identity");return rpc(e,"nt_ingest_status",{p_catalog_ref:item});}
 export async function getDerivative(e,id){if(!UUID.test(id||""))throw fail(400,"Invalid derivative");const [d]=await db(e,"nt_web_derivatives","?id=eq."+id);if(!d)throw fail(404,"Preview not found");return d;}
@@ -87,3 +92,62 @@ async function storeReview(e,m,bytes){
  return {id,state:"needs_review"};
 }
 export async function preview(e,id){const d=await getDerivative(e,id);const obj=await e.staging?.get(d.preview_key);if(!obj)throw fail(404,"Preview missing");return new Response(obj.body,{headers:{"content-type":"image/webp","cache-control":"private, no-store","x-content-type-options":"nosniff"}});}
+// ---- Drive library layout (Hải 2026-12-13) ----
+// NguyetThuAI - Originals/San_pham/<SKU - Tên SP>/<SKU>-<ten-khong-dau>-<goc|web|fb|tiktok>-NN.<ext>
+// Originals land here first; web/fb/tiktok copies are made from them and saved beside them.
+export const LIBRARY_FOLDER="San_pham";
+export const OLD_STAGE_FOLDERS=["01_Nhap_san_pham_moi","02_San_pham_that","03_Cho_kiem_duyet","04_Da_xu_ly","90_Demo","99_Loi_nhap_lieu"];
+const FOLDER_MIME="application/vnd.google-apps.folder";
+export function slugify(name){return String(name||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[đĐ]/g,"d").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60).replace(/-+$/,"");}
+export function productFolderName(sku,name){const n=String(name||"").replace(/[\\/\x00-\x1f]/g," ").replace(/\s+/g," ").trim().slice(0,120);return n?sku+" - "+n:sku;}
+const EXT={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/heic":"heic","image/heif":"heif","image/tiff":"tif","video/mp4":"mp4","video/quicktime":"mov","video/webm":"webm","video/x-matroska":"mkv","video/mpeg":"mpg","video/x-msvideo":"avi","video/3gpp":"3gp","video/3gpp2":"3g2","video/x-m4v":"m4v"};
+export function fileExt(originalName,mime){const m=/\.([A-Za-z0-9]{1,5})$/.exec(String(originalName||""));return m?m[1].toLowerCase():(EXT[mime]||"bin");}
+export function libraryFileName(sku,name,kind,n,ext){const slug=slugify(name);return [sku,slug,kind,String(n).padStart(2,"0")].filter(Boolean).join("-")+"."+ext;}
+const quote=v=>String(v).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+async function listFiles(e,t,q,fields="id,name,mimeType,parents,appProperties"){const out=[];let page="";do{const r=await drive(e,t,"drive/v3/files?"+new URLSearchParams({q,fields:"nextPageToken,files("+fields+")",pageSize:"200",spaces:"drive",...(page?{pageToken:page}:{})}));if(!r.ok)throw fail(502,"Drive list unavailable");const d=await r.json();out.push(...(d.files||[]));page=d.nextPageToken||"";}while(page);return out;}
+async function ensureFolder(e,t,parent,name,props){const [k,v]=Object.entries(props)[0];
+ const found=await listFiles(e,t,"trashed = false and mimeType = '"+FOLDER_MIME+"' and '"+quote(parent)+"' in parents and appProperties has { key='"+k+"' and value='"+quote(v)+"' }");
+ if(found.length>1)throw fail(409,"Trùng thư mục Drive: "+name);if(found.length)return found[0].id;
+ const r=await drive(e,t,"drive/v3/files?fields=id,mimeType,parents,appProperties",{method:"POST",headers:{"content-type":"application/json; charset=UTF-8"},body:JSON.stringify({name,parents:[parent],mimeType:FOLDER_MIME,appProperties:props})});
+ if(!r.ok)throw fail(502,"Không tạo được thư mục Drive: "+name);const f=await r.json();if(!f.id||f.mimeType!==FOLDER_MIME||!f.parents?.includes(parent))throw fail(502,"Không xác minh được thư mục Drive.");return f.id;}
+export async function libraryFolder(e,t){return ensureFolder(e,t,e.googleFolderId,LIBRARY_FOLDER,{nt_folder:LIBRARY_FOLDER});}
+export async function productFolder(e,t,sku,name){if(!SKU.test(sku||""))throw fail(400,"Invalid SKU");return ensureFolder(e,t,await libraryFolder(e,t),productFolderName(sku,name),{nt_sku:sku});}
+// True when the file sits in the root folder (old layout) or in this SKU's own product folder.
+async function inOurFolder(e,t,parents,sku){if(!Array.isArray(parents))return false;if(parents.includes(e.googleFolderId))return true;
+ for(const id of parents){if(!/^[A-Za-z0-9_-]{10,200}$/.test(id))continue;const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(id)+"?fields=id,mimeType,trashed,parents,appProperties");if(!r.ok)continue;const f=await r.json();
+  if(f.mimeType===FOLDER_MIME&&f.trashed===false&&f.appProperties?.nt_sku===sku)return true;}
+ return false;}
+// Position (1, 2, …) of an original among its product's originals, oldest first.
+async function originalNumber(e,a){const rows=await db(e,"nt_assets","?product_id=eq."+a.product_id+"&select=id,created_at&order=created_at.asc,id.asc");const i=(rows||[]).findIndex(r=>r.id===a.id);return i<0?(rows||[]).length+1:i+1;}
+export async function originalLibraryName(e,a,sku,name){return libraryFileName(sku,name,"goc",await originalNumber(e,a),fileExt(a.original_name,a.mime_type));}
+// Cron: move one verified original from the old root layout into its product folder and rename it. Never deletes.
+export async function moveOriginalToLibrary(e,a,sku,name){const t=await token(e);
+ const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(a.drive_file_id)+"?fields=id,name,parents,trashed,appProperties");if(r.status===404)return "missing";if(!r.ok)throw fail(502,"Drive lookup unavailable");
+ const f=await r.json();if(f.trashed||f.appProperties?.sku!==sku)return "skipped";
+ const folder=await productFolder(e,t,sku,name);const target=await originalLibraryName(e,a,sku,name);
+ if(f.parents?.includes(folder)&&f.name===target)return "already";
+ const q=new URLSearchParams({fields:"id,parents,name"});if(!f.parents?.includes(folder)){q.set("addParents",folder);const old=(f.parents||[]).filter(p=>p===e.googleFolderId);if(old.length)q.set("removeParents",old.join(","));}
+ const m=await drive(e,t,"drive/v3/files/"+encodeURIComponent(a.drive_file_id)+"?"+q,{method:"PATCH",headers:{"content-type":"application/json; charset=UTF-8"},body:JSON.stringify({name:target})});
+ if(!m.ok)throw fail(502,"Drive move failed");const moved=await m.json();if(!moved.parents?.includes(folder)||moved.name!==target)throw fail(502,"Drive move not confirmed");return "moved";}
+// Cron: save one generated copy (web/fb/tiktok) beside the originals. Idempotent by (source, kind).
+export async function saveLibraryCopy(e,{sku,name,kind,source,bytes,mime,ext}){if(!["goc","web","fb","tiktok"].includes(kind))throw fail(400,"Invalid kind");if(!/^[A-Za-z0-9._\/-]{1,300}$/.test(source||""))throw fail(400,"Invalid source");
+ const t=await token(e);const folder=await productFolder(e,t,sku,name);
+ const same=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents and appProperties has { key='nt_source' and value='"+quote(source)+"' } and appProperties has { key='nt_kind' and value='"+kind+"' }","id");
+ if(same.length)return {state:"exists",id:same[0].id};
+ const kindQ="appProperties has { key='nt_kind' and value='"+kind+"' }"+(kind==="goc"?" or appProperties has { key='sku' and value='"+quote(sku)+"' }":"");
+ const all=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents and ("+kindQ+")","id");
+ const fileName=libraryFileName(sku,name,kind,all.length+1,ext);
+ const boundary="nt"+crypto.randomUUID().replace(/-/g,"");
+ const meta={name:fileName,parents:[folder],description:"Nguyet Thu AI | "+sku+" | "+kind,appProperties:{nt_sku:sku,nt_kind:kind,nt_source:source}};
+ const body=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n",bytes,"\r\n--"+boundary+"--"]);
+ const r=await drive(e,t,"upload/drive/v3/files?uploadType=multipart&fields=id,size,parents",{method:"POST",headers:{"content-type":"multipart/related; boundary="+boundary},body});
+ if(!r.ok)throw fail(502,"Drive upload failed");const f=await r.json();if(Number(f.size)!==bytes.byteLength||!f.parents?.includes(folder))throw fail(502,"Drive upload not confirmed");return {state:"saved",id:f.id,name:fileName};}
+// Cron, once: put the old stage folders in Drive's trash, but only those that are empty.
+export async function trashEmptyStageFolders(e){const t=await token(e);const out={trashed:[],kept:[]};
+ const folders=await listFiles(e,t,"trashed = false and mimeType = '"+FOLDER_MIME+"' and '"+quote(e.googleFolderId)+"' in parents");
+ for(const f of folders){const n=f.appProperties?.nt_folder;if(!OLD_STAGE_FOLDERS.includes(n)||f.name!==n)continue;
+  const kids=await listFiles(e,t,"trashed = false and '"+quote(f.id)+"' in parents","id");
+  if(kids.length){out.kept.push(n);continue;}
+  const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(f.id)+"?fields=id,trashed",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({trashed:true})});
+  if(!r.ok)throw fail(502,"Drive trash failed");out.trashed.push(n);}
+ return out;}

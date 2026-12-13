@@ -6,6 +6,7 @@ import { getSetting } from './features/settings/db';
 import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
 import { processNextVideo } from './features/integrations/nt-video-frames';
+import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
 
 /**
@@ -78,6 +79,12 @@ async function runScheduledSweeps(): Promise<void> {
     await processNextVideo();
   } catch (err) {
     console.error('Scheduled video frames failed:', err);
+  }
+  // Drive kept one folder per product: move old originals, save web/fb/tiktok copies.
+  try {
+    await organizeDriveLibrary();
+  } catch (err) {
+    console.error('Scheduled Drive library failed:', err);
   }
   try {
     for (let i = 0; i < 2; i++) {
