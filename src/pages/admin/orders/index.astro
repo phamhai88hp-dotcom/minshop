@@ -205,6 +205,7 @@ const listError = Astro.url.searchParams.get('error');
   <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
     <h1 class="font-serif text-3xl tracking-tight">Đơn hàng</h1>
     <div class="flex flex-wrap items-center gap-3">
+      <a href="/admin/orders/nhap-ngoai" id="nt-external-link" class="rounded bg-brand px-4 py-2 text-sm text-white">+ Nhập đơn ngoài</a>
       {/* Lookup accepts the customer reference in any form it was communicated:
           the bare 10-char token, the full ord_ ID, or a legacy calculated
           number preserved in order_reference_aliases. */}

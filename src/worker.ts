@@ -7,6 +7,7 @@ import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
 import { processNextVideo } from './features/integrations/nt-video-frames';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
+import { syncEvidenceToDrive } from './features/orders/external';
 
 /**
  * Worker entrypoint.
@@ -59,6 +60,13 @@ async function runScheduledSweeps(): Promise<void> {
     await mirrorLatestBackupToDrive();
   } catch (err) {
     console.error('Scheduled backup mirror failed:', err);
+  }
+
+  // Evidence of orders entered from Facebook/Zalo/the shop → Drive Don_hang/Bang_chung.
+  try {
+    await syncEvidenceToDrive(3);
+  } catch (err) {
+    console.error('Scheduled order evidence copy failed:', err instanceof Error ? err.message.slice(0, 60) : 'error');
   }
 
   // Nguyet Thu media automation: a few originals and drafts per tick, so one
