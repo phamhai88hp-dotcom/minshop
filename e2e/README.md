@@ -38,3 +38,29 @@ QA_BASE_URL=https://minshop.<subdomain>.workers.dev QA_ADMIN_USER=... QA_ADMIN_P
 ```
 
 Trên máy dev không có khóa AI: thêm `QA_LOCAL_NO_AI=1` để bỏ bước AI điền form.
+
+# Kiểm tra web hằng ngày (chỉ đọc)
+
+Mỗi sáng **7:00 giờ Việt Nam**, workflow **Kiểm tra web hằng ngày** mở web thật
+(`minshop.eng4kid.workers.dev`, vì `gomnguyetthu.cv` chặn bot) bằng **iPhone 13** và **Pixel 7**:
+
+- trang chủ, danh sách sản phẩm, **mọi trang sản phẩm** trong sitemap (có tên, giá, ảnh hiện được);
+- trang Bài viết và **mọi bài viết**; mọi link trong web (không có link hỏng);
+- trên mỗi trang: ảnh không hiện, lỗi JavaScript, trang tràn ngang trên điện thoại;
+- Admin bằng tài khoản `kiemtra` (đi thẳng vào Sản phẩm, không mở trang tổng quan), rồi đọc
+  `GET /api/admin/qa/health`: sản phẩm đang bán thiếu ảnh, thiếu mô tả, hết hàng; AI viết mô tả
+  hoặc xử lý ảnh/video bị kẹt hay thất bại; ảnh bị AI đánh dấu chờ duyệt; bản sao lưu cũ hoặc chưa chép sang Drive.
+
+Bot **không sửa gì**: không gửi form, không thêm giỏ hàng, không tạo sản phẩm thử.
+
+Có vấn đề → một issue **"🔴 Kiểm tra web hằng ngày: có lỗi cần xem"** (GitHub gửi email), kèm ảnh chụp
+**trang công khai** (lưu ở nhánh `kiem-tra-anh`). Lỗi giống hôm trước → không báo lại. Hết lỗi → issue tự đóng.
+Không có lỗi → im lặng. "Cần sửa" làm lần chạy đỏ; "Cần biết" (ví dụ hết hàng) chỉ ghi vào issue.
+
+Hẹn giờ nằm ở `.github/workflows/daily-web-check-schedule.yml` trên nhánh `main` (GitHub chỉ chạy lịch
+từ nhánh mặc định); nó chỉ bấm chạy workflow trên `demo-vnd-ceramics`. Chạy tay: Actions → Kiểm tra web hằng ngày → Run workflow.
+
+```sh
+cd e2e && QA_BASE_URL=https://minshop.<subdomain>.workers.dev QA_ADMIN_USER=... QA_ADMIN_PASSWORD=... \
+  npx playwright test -c playwright.daily.config.ts && node daily/report.mjs
+```
