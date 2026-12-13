@@ -72,3 +72,39 @@ export function parseVision(data: unknown, provider: string): VisionReport | nul
   const pass = v.is_product_photo && v.sharp && v.well_lit && v.matches_declared && !v.defects_visible;
   return { pass, provider, ...v, notes };
 }
+
+// ---- Still frames from product videos (cron, Media Transformations) ----
+
+/** Seconds into the video to try. Short phone clips are a few seconds long;
+ * a time past the end fails for that frame only. */
+export const VIDEO_FRAME_TIMES = ['1s', '2.5s', '4s', '6s', '0s'] as const;
+export const VIDEO_MAX_BYTES = 100 * 1024 * 1024; // Media Transformations input limit
+export const VIDEO_MAX_ATTEMPTS = 3;
+export const VIDEO_PUBLISH_MAX = 2;
+
+export interface VideoMarker { state: 'running' | 'done' | 'failed'; attempts: number; at: number; code?: string; published?: string[] }
+
+export function parseVideoMarker(raw: string | null | undefined): VideoMarker | null {
+  if (!raw) return null;
+  try {
+    const m = JSON.parse(raw) as VideoMarker;
+    return m && typeof m === 'object' && typeof m.state === 'string' ? { ...m, attempts: Number(m.attempts) || 0, at: Number(m.at) || 0 } : null;
+  } catch { return null; }
+}
+
+/** Should the cron (re)try this video now? Done = never; running = only once
+ * the previous run is clearly dead; failed = until attempts are used up. */
+export function videoNeedsWork(m: VideoMarker | null, now = Date.now()): boolean {
+  if (!m) return true;
+  if (m.state === 'done') return false;
+  if (m.state === 'running') return now - m.at > 15 * 60_000 && m.attempts < VIDEO_MAX_ATTEMPTS;
+  return m.attempts < VIDEO_MAX_ATTEMPTS && now - m.at > 10 * 60_000;
+}
+
+export interface FrameCandidate { time: string; bytes: number; technicalPass: boolean; visionPass: boolean }
+
+/** Frames that passed both checks, best (largest file = most detail) first,
+ * at most `max`. */
+export function pickFrames<T extends FrameCandidate>(frames: T[], max = VIDEO_PUBLISH_MAX): T[] {
+  return frames.filter((f) => f.technicalPass && f.visionPass).sort((a, b) => b.bytes - a.bytes).slice(0, max);
+}
