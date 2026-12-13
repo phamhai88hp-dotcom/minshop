@@ -116,6 +116,7 @@ jobs:
             echo "crash" > daily-out/fingerprint.txt
           fi
           cat daily-out/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat daily-out/report.md
 
       - name: Tell the owner (issue), only when something changed
         if: always() && github.event_name != 'pull_request'
@@ -149,6 +150,13 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$body" > /dev/null
           echo "Lỗi đã thay đổi: đã bình luận vào #$open"
 
+      # On a PR the shop's own problems are reported but do not block the PR;
+      # only a check that could not run to the end does.
       - name: Mark the run red when there are problems
         if: steps.check.outcome != 'success'
-        run: exit 1
+        working-directory: e2e
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] && [ "$(cat daily-out/fingerprint.txt 2>/dev/null)" != crash ]; then
+            echo "::warning::Web đang có vấn đề (xem báo cáo), nhưng phần kiểm tra chạy đúng."; exit 0
+          fi
+          exit 1
