@@ -20,6 +20,8 @@ export async function login(page: Page) {
   await page.getByLabel('Mật khẩu').fill(password);
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
   await expect(page, 'Đăng nhập không vào được Admin').toHaveURL(/\/admin\/?$/);
+  // Leave the dashboard at once: it can show recent orders and customers.
+  await page.goto('/admin/products');
 }
 
 /** Fail the test on any uncaught script error in the page. */

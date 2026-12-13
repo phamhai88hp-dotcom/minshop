@@ -25,7 +25,9 @@ test.afterEach(async ({}, info) => {
     if (info.status === 'passed') throw new Error('Trang báo lỗi JavaScript: ' + errs.join(' | '));
   }
   // Failure screenshots come from the shared page, not the per-test one.
-  if (info.status !== info.expectedStatus && page && !page.isClosed()) {
+  // Never photograph pages that can list customers or orders (the repo and its artifacts are public).
+  const customerPage = page && !page.isClosed() && /^\/admin(\/?$|\/?\?|\/(orders|customers|audit)(\/|\?|$))/.test(new URL(page.url()).pathname + new URL(page.url()).search);
+  if (info.status !== info.expectedStatus && page && !page.isClosed() && !customerPage) {
     await info.attach('man-hinh-luc-loi', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   }
 });
