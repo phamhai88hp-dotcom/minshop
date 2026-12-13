@@ -65,22 +65,15 @@ const inventoryExceptionCount = canOrders ? await countUnresolvedInventoryExcept
 type NavItem = { key: Section; label: string; href: string; icon: string; need?: Permission | 'owner' };
 const allGroups: { title: string; items: NavItem[] }[] = [
   {
+    // Product photos are added inside each product's own form, so there is no
+    // separate photo entry here.
     title: 'Hàng hoá',
     items: [
       { key: 'products', label: 'Sản phẩm', href: '/admin/products', icon: 'vase', need: 'products' },
       { key: 'inventory', label: 'Kho', href: '/admin/inventory', icon: 'box', need: 'inventory' },
-      { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles', icon: 'tag', need: 'products' },
       { key: 'categories', label: 'Danh mục', href: '/admin/categories', icon: 'folder', need: 'products' },
-    ],
-  },
-  {
-    title: 'Ảnh & website',
-    items: [
-      { key: 'intake', label: 'Nạp ảnh gốc', href: '/admin/media-intake', icon: 'upload', need: 'media' },
-      { key: 'media', label: 'Thư viện ảnh', href: '/admin/media', icon: 'image', need: 'media' },
+      { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles', icon: 'tag', need: 'products' },
       { key: 'content', label: 'Mô tả & bài đăng', href: '/admin/content-drafts', icon: 'pen', need: 'products' },
-      { key: 'pages', label: 'Trang nội dung', href: '/admin/pages', icon: 'doc', need: 'content' },
-      { key: 'navigation', label: 'Menu web', href: '/admin/navigation', icon: 'list', need: 'content' },
     ],
   },
   {
@@ -92,11 +85,22 @@ const allGroups: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
+    // Thư viện ảnh = pictures for articles and content pages (not products).
+    title: 'Website',
+    items: [
+      { key: 'pages', label: 'Trang nội dung', href: '/admin/pages', icon: 'doc', need: 'content' },
+      { key: 'navigation', label: 'Menu web', href: '/admin/navigation', icon: 'list', need: 'content' },
+      { key: 'media', label: 'Ảnh cho bài viết', href: '/admin/media', icon: 'image', need: 'media' },
+    ],
+  },
+  {
     title: 'Hệ thống',
     items: [
       { key: 'settings', label: 'Cài đặt', href: '/admin/settings', icon: 'gear', need: 'settings' },
       { key: 'users', label: 'Nhân viên', href: '/admin/users', icon: 'person', need: 'users' },
       { key: 'audit', label: 'Lịch sử', href: '/admin/audit', icon: 'clock', need: 'owner' },
+      // /admin/media-intake now mainly holds the Drive + Gemini connection setup.
+      { key: 'intake', label: 'Kết nối Drive & AI', href: '/admin/media-intake', icon: 'upload', need: 'media' },
     ],
   },
 ];
