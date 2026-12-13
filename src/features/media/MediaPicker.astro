@@ -27,7 +27,7 @@ interface Props {
 
 const {
   id,
-  label = 'Choose from Media',
+  label = 'Thêm ảnh',
   allowUpload = true,
   buttonClass = 'rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-muted hover:border-brand hover:text-brand',
 } = Astro.props;
@@ -54,7 +54,7 @@ const {
   <dialog
     data-picker-dialog
     aria-label="Chọn ảnh"
-    class="w-[min(56rem,92vw)] rounded-md border border-line p-0 backdrop:bg-black/40"
+    class="m-auto w-[min(56rem,94vw)] max-h-[90vh] rounded-md border border-line p-0 backdrop:bg-black/40"
   >
     <div class="flex items-center justify-between border-b border-line px-5 py-4">
       <h2 class="font-serif text-xl tracking-tight">Chọn ảnh</h2>
@@ -68,29 +68,31 @@ const {
       </button>
     </div>
 
+    {/* Three ways to add a picture, in one place (Hải, 2026-12-13): take a
+        photo, upload a file, or reuse one already in the shop (product photos
+        and earlier uploads). A new photo/upload is stored and inserted at once. */}
     {
       allowUpload && (
-        <div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-          <input
-            type="file"
-            data-picker-file
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            class="block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover sm:w-auto"
-          />
-          <button
-            type="button"
-            data-picker-upload
-            class="rounded-md bg-brand px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-on-brand hover:bg-brand-hover"
-          >
-            Tải lên
-          </button>
+        <div class="grid grid-cols-2 gap-3 border-b border-line px-5 py-4">
+          <label class="flex cursor-pointer flex-col items-center gap-1.5 rounded-md border border-line bg-white/70 px-3 py-3 text-center text-sm hover:border-brand">
+            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a1 1 0 0 1 1-1h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" /></svg>
+            Chụp ảnh
+            <input type="file" data-picker-file accept="image/jpeg,image/png,image/webp" capture="environment" class="sr-only" />
+          </label>
+          <label class="flex cursor-pointer flex-col items-center gap-1.5 rounded-md border border-line bg-white/70 px-3 py-3 text-center text-sm hover:border-brand">
+            <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
+            Tải ảnh lên
+            <input type="file" data-picker-file accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" />
+          </label>
+          <p data-picker-uploading class="col-span-2 hidden text-center text-xs text-muted">Đang tải ảnh lên…</p>
         </div>
       )
     }
+    <p class="px-5 pt-4 text-xs uppercase tracking-widest text-muted">Hoặc chọn ảnh có sẵn</p>
 
     <p data-picker-error class="hidden px-5 pt-3 text-sm text-red-700"></p>
 
-    <div data-picker-grid class="grid max-h-[60vh] grid-cols-3 gap-4 overflow-y-auto p-5 sm:grid-cols-4">
+    <div data-picker-grid class="grid max-h-[50vh] grid-cols-3 gap-3 overflow-y-auto p-5 sm:grid-cols-4">
       <p class="col-span-full py-8 text-center text-sm text-muted">Đang tải…</p>
     </div>
 
@@ -109,7 +111,7 @@ const {
           data-picker-next
           class="rounded-md border border-line px-3 py-1.5 uppercase tracking-widest text-muted disabled:opacity-40"
         >
-          Next
+          Sau
         </button>
       </span>
     </div>
@@ -166,11 +168,11 @@ const {
         const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${offset}`, {
           headers: { accept: 'application/json' },
         });
-        if (!res.ok) throw new Error(`Media list failed (${res.status})`);
+        if (!res.ok) throw new Error(`Không tải được danh sách ảnh (${res.status}).`);
         payload = (await res.json()) as PickerPage;
       } catch (err) {
         grid.innerHTML = '';
-        showError(err instanceof Error ? err.message : 'Could not load media.');
+        showError(err instanceof Error ? err.message : 'Không tải được danh sách ảnh.');
         return;
       }
 
@@ -203,7 +205,7 @@ const {
       }
 
       const from = total === 0 ? 0 : offset + 1;
-      countEl.textContent = `${from}–${offset + payload.media.length} of ${total}`;
+      countEl.textContent = `${from}–${offset + payload.media.length} / ${total} ảnh`;
       prev.disabled = offset === 0;
       next.disabled = offset + PAGE_SIZE >= total;
     }
@@ -223,31 +225,35 @@ const {
       load();
     });
 
-    const uploadBtn = root.querySelector<HTMLButtonElement>('[data-picker-upload]');
-    uploadBtn?.addEventListener('click', async () => {
-      const input = root.querySelector<HTMLInputElement>('[data-picker-file]')!;
-      const file = input.files?.[0];
-      if (!file) return showError('Choose a file first.');
-      clearError();
-      uploadBtn.disabled = true;
-      try {
-        const body = new FormData();
-        body.append('files', file);
-        const res = await fetch('/api/admin/media', {
-          method: 'POST',
-          headers: { accept: 'application/json' },
-          body,
-        });
-        const payload = (await res.json()) as { error?: string };
-        if (!res.ok) throw new Error(payload.error ?? 'Upload failed.');
-        input.value = '';
-        offset = 0; // newest first, so the upload lands on page one
-        await load();
-      } catch (err) {
-        showError(err instanceof Error ? err.message : 'Upload failed.');
-      } finally {
-        uploadBtn.disabled = false;
-      }
+    // Taking a photo or choosing a file uploads it and inserts it right away.
+    const uploading = root.querySelector<HTMLElement>('[data-picker-uploading]');
+    root.querySelectorAll<HTMLInputElement>('[data-picker-file]').forEach((input) => {
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        clearError();
+        uploading?.classList.remove('hidden');
+        try {
+          const body = new FormData();
+          body.append('files', file);
+          const res = await fetch('/api/admin/media', {
+            method: 'POST',
+            headers: { accept: 'application/json' },
+            body,
+          });
+          const payload = (await res.json()) as { error?: string; media?: PickerItem[] };
+          if (!res.ok || !payload.media?.[0]) throw new Error(payload.error ?? 'Tải ảnh lên không được.');
+          dialog.dispatchEvent(
+            new CustomEvent('media:selected', { detail: payload.media[0], bubbles: true }),
+          );
+          dialog.close();
+        } catch (err) {
+          showError(err instanceof Error ? err.message : 'Tải ảnh lên không được.');
+        } finally {
+          input.value = '';
+          uploading?.classList.add('hidden');
+        }
+      });
     });
   });
 </script>
