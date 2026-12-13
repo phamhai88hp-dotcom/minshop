@@ -5,6 +5,7 @@ import { releaseExpiredReservations } from './features/orders/reservations';
 import { getSetting } from './features/settings/db';
 import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
+import { processNextVideo } from './features/integrations/nt-video-frames';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
 
 /**
@@ -71,6 +72,12 @@ async function runScheduledSweeps(): Promise<void> {
     }
   } catch (err) {
     console.error('Scheduled media processing failed:', err);
+  }
+  // One video per tick: still frames for products that only have a video.
+  try {
+    await processNextVideo();
+  } catch (err) {
+    console.error('Scheduled video frames failed:', err);
   }
   try {
     for (let i = 0; i < 2; i++) {

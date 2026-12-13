@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assessTechnical, parseVision } from './nt-processor-core';
+import { assessTechnical, parseVideoMarker, parseVision, pickFrames, videoNeedsWork } from './nt-processor-core';
 
 describe('nt processor core', () => {
   it('passes a normal web photo', () => {
@@ -16,5 +16,27 @@ describe('nt processor core', () => {
     expect(parseVision(ok, 'x')!.pass).toBe(true);
     expect(parseVision({ ...ok, defects_visible: true }, 'x')!.pass).toBe(false);
     expect(parseVision({ ...ok, matches_declared: false }, 'x')!.pass).toBe(false);
+  });
+});
+
+describe('video frames', () => {
+  const now = 1_000_000_000;
+  it('works a video once, retries failures a few times, never a done one', () => {
+    expect(videoNeedsWork(null, now)).toBe(true);
+    expect(videoNeedsWork({ state: 'done', attempts: 1, at: 0 }, now)).toBe(false);
+    expect(videoNeedsWork({ state: 'running', attempts: 1, at: now - 60_000 }, now)).toBe(false);
+    expect(videoNeedsWork({ state: 'running', attempts: 1, at: now - 20 * 60_000 }, now)).toBe(true);
+    expect(videoNeedsWork({ state: 'failed', attempts: 1, at: now - 11 * 60_000 }, now)).toBe(true);
+    expect(videoNeedsWork({ state: 'failed', attempts: 3, at: 0 }, now)).toBe(false);
+  });
+  it('reads markers defensively', () => {
+    expect(parseVideoMarker('not json')).toBeNull();
+    expect(parseVideoMarker(null)).toBeNull();
+    expect(parseVideoMarker('{"state":"done","attempts":"2","at":5}')).toEqual({ state: 'done', attempts: 2, at: 5 });
+  });
+  it('publishes only frames that pass both checks, at most two, most detailed first', () => {
+    const f = (time: string, bytes: number, t: boolean, v: boolean) => ({ time, bytes, technicalPass: t, visionPass: v });
+    const picked = pickFrames([f('1s', 100, true, true), f('2s', 300, true, false), f('3s', 200, true, true), f('4s', 900, false, true), f('5s', 150, true, true)]);
+    expect(picked.map((p) => p.time)).toEqual(['3s', '5s']);
   });
 });

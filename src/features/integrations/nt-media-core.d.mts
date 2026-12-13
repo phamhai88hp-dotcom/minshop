@@ -26,3 +26,6 @@ export function failJob(e:CoreEnvironment,m:Record<string,unknown>):Promise<unkn
 export function commitReview(e:CoreEnvironment,m:Record<string,unknown>):Promise<unknown>;
 export function commitReviewBytes(e:CoreEnvironment,m:Record<string,unknown>,bytes:Uint8Array,report:Record<string,unknown>):Promise<unknown>;
 export function preview(e:CoreEnvironment,id:string):Promise<Response>;
+export function verifiedVideos(e: unknown, limit?: number): Promise<Array<{ id: string; product_id: string; drive_file_id: string; bytes: number; mime_type: string; created_at: string }>>;
+export function videoProduct(e: unknown, productId: string): Promise<{ catalog_ref: string; sku: string } | null>;
+export function downloadVideo(e: unknown, assetId: string): Promise<Response>;

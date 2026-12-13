@@ -46,10 +46,12 @@ jobs:
             -e 's/__BUCKET__/minshop-check-images/g' \
             -e 's/__FILES_BUCKET__/minshop-check-files/g' \
             -e '/^  "ai": { "binding": "AI" },$/d' \
+            -e '/^  "media": { "binding": "MEDIA" },$/d' \
             wrangler.template.jsonc > wrangler.jsonc
           # Workers AI only runs remotely; a check run has no Cloudflare login,
           # so the isolated config leaves it out (the code falls back without it).
           ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "AI"'
+          ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "MEDIA"'
 
       - name: Run complete verification
         run: npm run verify
@@ -123,10 +125,12 @@ jobs:
             -e 's/__BUCKET__/minshop-check-images/g' \
             -e 's/__FILES_BUCKET__/minshop-check-files/g' \
             -e '/^  "ai": { "binding": "AI" },$/d' \
+            -e '/^  "media": { "binding": "MEDIA" },$/d' \
             wrangler.template.jsonc > wrangler.jsonc
           # Workers AI only runs remotely; a check run has no Cloudflare login,
           # so the isolated config leaves it out (the code falls back without it).
           ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "AI"'
+          ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "MEDIA"'
 
       - name: Verify the theme builds and honours the contract
         run: npm run verify:theme
