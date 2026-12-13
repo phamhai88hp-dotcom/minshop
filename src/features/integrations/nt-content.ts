@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { purgeCacheTags } from '../cache/purge';
 import { CACHE_TAG } from '../cache/tags';
 import { loadMediaConfig } from './nt-media';
-import { AiUnavailable, callWorkersAi, generateJson, type AiResult } from './nt-ai-provider';
+import { AiUnavailable, generateJson, type AiKeys, type AiResult } from './nt-ai-provider';
 import {
   answerShape, FILL_SCHEMA, FILL_SYSTEM, fillPrompt, parseFill, type FormFill,
   CONTENT_SCHEMA, CONTENT_SYSTEM, contentPrompt, draftFlags, factsKey, missingFacts, parseDraft, templateDraft, webDescription,
@@ -90,15 +90,15 @@ async function productThumb(imageKey: string | null): Promise<{ mime: string; ba
 }
 
 async function askModel(facts: ContentFacts & { image_key: string | null }, fetcher: typeof fetch): Promise<AiResult> {
-  const { config } = await loadMediaConfig().catch(() => ({ config: {} as { geminiKey?: string; geminiModel?: string } }));
+  const { config } = await loadMediaConfig().catch(() => ({ config: {} as AiKeys }));
   const image = await productThumb(facts.image_key);
   const base = { system: CONTENT_SYSTEM, schema: CONTENT_SCHEMA as unknown as Record<string, unknown> };
   try {
-    return await generateJson({ ...base, prompt: contentPrompt(facts, !!image), image }, { geminiKey: config.geminiKey, geminiModel: config.geminiModel }, fetcher);
+    return await generateJson({ ...base, prompt: contentPrompt(facts, !!image), image, accept: (d) => parseDraft(d) !== null }, { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
   } catch (err) {
-    // With a photo there is no automatic text fallback inside generateJson;
-    // drafting can still go ahead from the notes alone.
-    if (err instanceof AiUnavailable && image) return callWorkersAi({ ...base, prompt: contentPrompt(facts, false) });
+    // Fewer providers read photos; drafting can still go ahead from the
+    // notes alone with every text provider in the chain.
+    if (err instanceof AiUnavailable && image) return generateJson({ ...base, prompt: contentPrompt(facts, false), accept: (d) => parseDraft(d) !== null }, { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
     throw err;
   }
 }
@@ -238,16 +238,17 @@ export async function fillFromNotes(notes: string, fetcher: typeof fetch = fetch
   if (!text) throw new DraftError(400, 'Hãy gõ vài dòng mô tả trước.');
   if (text.length > MAX_NOTES) throw new DraftError(400, 'Mô tả quá dài (tối đa 4.000 ký tự).');
   const { results } = await env.DB.prepare('SELECT public_id id,name FROM categories WHERE public_id IS NOT NULL ORDER BY name LIMIT 200').all<{ id: string; name: string }>();
-  const { config } = await loadMediaConfig().catch(() => ({ config: {} as { geminiKey?: string; geminiModel?: string } }));
+  const { config } = await loadMediaConfig().catch(() => ({ config: {} as AiKeys }));
+  const categoryIds = results.map((c) => c.id);
   let out: AiResult;
   try {
-    out = await generateJson({ system: FILL_SYSTEM, prompt: fillPrompt(text, results), schema: FILL_SCHEMA as unknown as Record<string, unknown> },
-      { geminiKey: config.geminiKey, geminiModel: config.geminiModel }, fetcher);
+    out = await generateJson({ system: FILL_SYSTEM, prompt: fillPrompt(text, results), schema: FILL_SCHEMA as unknown as Record<string, unknown>, accept: (d) => parseFill(d, text, categoryIds) !== null },
+      { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
   } catch (err) {
-    if (err instanceof AiUnavailable) throw new DraftError(503, 'AI tạm hết lượt miễn phí hoặc chưa nhập Gemini key. Điền tay hoặc thử lại sau ít phút.');
+    if (err instanceof AiUnavailable) throw new DraftError(503, 'AI tạm hết lượt miễn phí (đã thử mọi AI dự phòng). Điền tay hoặc thử lại sau ít phút.');
     throw err;
   }
-  const fill = parseFill(out.data, text, results.map((c) => c.id));
+  const fill = parseFill(out.data, text, categoryIds);
   if (!fill) throw new DraftError(502, 'AI trả kết quả không đọc được. Thử lại một lần nữa.');
   return { provider: out.provider, fill };
 }

@@ -17,7 +17,7 @@ import { purgeCacheTags } from '../cache/purge';
 import { CACHE_TAG } from '../cache/tags';
 import { coreEnvironment } from './nt-media';
 import { db, digest, downloadVideo, MAX_WEB, verifiedVideos, videoProduct } from './nt-media-core.mjs';
-import { AiUnavailable, generateJson, geminiCoolingDown } from './nt-ai-provider';
+import { aiCoolingDown, AiUnavailable, generateJson, hasVisionProvider } from './nt-ai-provider';
 import {
   assessTechnical, parseVideoMarker, parseVision, pickFrames, videoNeedsWork,
   VIDEO_FRAME_TIMES, VIDEO_MAX_BYTES, VISION_SCHEMA, visionPrompt, VISION_SYSTEM,
@@ -66,8 +66,8 @@ export async function processNextVideo(now = Date.now()): Promise<VideoOutcome> 
   const images = env.IMAGES as unknown as ImagesFull | undefined;
   if (!media || !images) return 'not_configured';
   const e = await coreEnvironment();
-  if (!e.projectRef || !e.supabaseKey || !e.googleRefreshToken || !e.googleFolderId || !e.geminiKey) return 'not_configured';
-  if (await geminiCoolingDown()) return 'cooldown';
+  if (!e.projectRef || !e.supabaseKey || !e.googleRefreshToken || !e.googleFolderId || !hasVisionProvider(e)) return 'not_configured';
+  if (await aiCoolingDown(e, true)) return 'cooldown';
 
   // Oldest verified video that still needs work. Give a fresh upload 10
   // minutes so the photo pipeline (and browser-made frames) go first.
@@ -79,7 +79,7 @@ export async function processNextVideo(now = Date.now()): Promise<VideoOutcome> 
     if (videoNeedsWork(m, now)) { video = v; marker = m; break; }
   }
   if (!video) return 'idle';
-  const attempts = (marker?.attempts ?? 0) + 1;
+  let attempts = (marker?.attempts ?? 0) + 1;
   await writeMarker(video.id, { state: 'running', attempts, at: now });
   const finish = async (state: 'done' | 'failed', code: string, published?: string[]) => {
     await writeMarker(video!.id, { state, attempts, at: Date.now(), code, ...(published ? { published } : {}) });
@@ -131,11 +131,13 @@ export async function processNextVideo(now = Date.now()): Promise<VideoOutcome> 
       try {
         const out = await generateJson(
           { system: VISION_SYSTEM, prompt: visionPrompt(link.sku, product), schema: VISION_SCHEMA as unknown as Record<string, unknown>, image: { mime: 'image/jpeg', base64: base64(thumb) } },
-          { geminiKey: e.geminiKey, geminiModel: e.geminiModel },
+          e,
         );
         visionPass = parseVision(out.data, out.provider)?.pass === true;
       } catch (err) {
-        if (err instanceof AiUnavailable) return finish('failed', 'vision_' + err.code);
+        // Every free AI busy or out of quota: not this video's fault, so the
+        // try is handed back and the video waits for the next round.
+        if (err instanceof AiUnavailable) { attempts -= 1; return finish('failed', 'vision_' + err.code); }
         errors.push(time + ':vision');
       }
       frames.push({ time, bytes: web.length, technicalPass: true, visionPass, web, width: dims.width, height: dims.height });
