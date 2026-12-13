@@ -10,6 +10,7 @@ import { guestOrderUrl } from '../../features/orders/guestAccess.ts';
 import { paginate, queryHref } from '../../pagination';
 import Pagination from '../../components/Pagination.astro';
 import { catalogPath } from '../../features/settings/home';
+const ORDER_STATUS_VI: Record<string, string> = { paid: 'Đã thanh toán', refunded: 'Đã hoàn tiền', partially_refunded: 'Hoàn tiền một phần' };
 
 if (!(await accountsEnabled())) return Astro.redirect('/', 303);
 const email = await getCustomerEmail(Astro.cookies);
@@ -70,8 +71,8 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                 <div class="tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</div>
                 <div class="text-xs capitalize text-faint">
                   {o.refunded_cents > 0 && o.refunded_cents < o.amount_total_cents
-                    ? 'Partially refunded'
-                    : o.status}
+                    ? 'Hoàn tiền một phần'
+                    : (ORDER_STATUS_VI[o.status] ?? o.status)}
                 </div>
               </div>
             </li>

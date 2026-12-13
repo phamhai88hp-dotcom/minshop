@@ -60,8 +60,8 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
       <Fragment>
         <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Cảm ơn bạn! Đơn hàng đã được xác nhận.</h1>
         <p class="mb-6 text-sm text-muted">
-          Order #{orderRef}
-          {order.email && <Fragment> · a receipt is on its way to {order.email}</Fragment>}
+          Đơn hàng #{orderRef}
+          {order.email && <Fragment> · biên nhận đã được gửi tới {order.email}</Fragment>}
         </p>
 
         <div class="overflow-hidden rounded-lg border border-line bg-surface">
@@ -140,8 +140,8 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
         <meta http-equiv="refresh" content="3" />
         <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Đang xác nhận đơn hàng…</h1>
         <p class="text-muted">
-          Your payment went through and we're recording your order. This page
-          refreshes automatically — it usually takes just a few seconds.
+          Thanh toán đã thành công và chúng tôi đang ghi nhận đơn hàng. Trang này
+          tự làm mới, thường chỉ mất vài giây.
         </p>
       </Fragment>
     )
