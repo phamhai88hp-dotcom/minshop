@@ -1,0 +1,18 @@
+{
+  "id": "/admin",
+  "name": "Nguyệt Thư – Quản trị",
+  "short_name": "NT Quản trị",
+  "description": "Trang quản trị cửa hàng Nguyệt Thư cho chủ cửa hàng và nhân viên.",
+  "lang": "vi",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E3D3BA",
+  "theme_color": "#5C2E18",
+  "icons": [
+    { "src": "/icons/nt-admin-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/nt-admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/nt-admin-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
