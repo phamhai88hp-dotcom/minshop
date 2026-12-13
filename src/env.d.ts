@@ -60,6 +60,9 @@ declare namespace Cloudflare {
     // Transformations enabled). Absent = uploads stored as-is (imageOptimize.ts
     // guards + falls back), so the free-plan default config omits it.
     IMAGES?: ImagesBindingMin;
+    // Optional: Media Transformations binding (remote only). The cron uses it to
+    // take still frames from product videos already in Drive.
+    MEDIA?: unknown;
     // Semantic search (config.search.provider='vector'). Present only when bound:
     // AI = Workers AI (embeddings); VECTORIZE = the Vectorize index. Both optional
     // so the default FTS path needs neither.

@@ -70,6 +70,8 @@
   // stays OFF unless Admin turns on image_optimize.
   "images": { "binding": "IMAGES" },
   "ai": { "binding": "AI" },
+  // Media Transformations: the cron takes still frames from product videos.
+  "media": { "binding": "MEDIA" },
   "vars": {
     "WORKERS_CACHE_DISABLED": "1",
     "NT_INVENTORY_ENABLED": "1",
