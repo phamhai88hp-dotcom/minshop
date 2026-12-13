@@ -125,6 +125,10 @@ jobs:
         working-directory: e2e
         run: |
           title="🔴 Kiểm tra web hằng ngày: có lỗi cần xem"
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != true ]; then
+            echo "::error::Repo đang tắt Issues nên bot không gửi được thông báo. Bật ở Settings → General → Features → Issues."
+            exit 1
+          fi
           fp=$(cat daily-out/fingerprint.txt 2>/dev/null || true)
           open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq "[.[] | select(.title == \"$title\" and .user.login == \"github-actions[bot]\")][0].number // empty")
           if [ -z "$fp" ]; then
