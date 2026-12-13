@@ -73,6 +73,21 @@ export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
    if(check&&(check.status===400||check.status===401||check.status===403))throw fail(400,'Google từ chối key này ('+check.status+'). Kiểm tra lại key trong AI Studio, hoặc tạo key mới.');
    config.geminiKey=gemini;
   }
+  // Optional backup keys for when the first free quota runs out (same checks).
+  const gemini2=typeof m.geminiKey2==='string'?m.geminiKey2.trim():'';
+  if(gemini2){
+   if(!/^[A-Za-z0-9._-]{20,300}$/.test(gemini2))throw fail(400,'Gemini API key thứ 2 không hợp lệ: chỉ dán đúng dãy key, không kèm khoảng trắng hay dấu ngoặc.');
+   const check=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':gemini2}}).catch(()=>null);
+   if(check&&(check.status===400||check.status===401||check.status===403))throw fail(400,'Google từ chối key thứ 2 ('+check.status+'). Kiểm tra lại key trong AI Studio, hoặc tạo key mới.');
+   config.geminiKey2=gemini2;
+  }
+  const groq=typeof m.groqKey==='string'?m.groqKey.trim():'';
+  if(groq){
+   if(!/^gsk_[A-Za-z0-9]{20,200}$/.test(groq))throw fail(400,'Groq API key không hợp lệ: key bắt đầu bằng gsk_, chỉ dán đúng dãy key.');
+   const check=await fetch('https://api.groq.com/openai/v1/models',{headers:{authorization:'Bearer '+groq}}).catch(()=>null);
+   if(check&&(check.status===400||check.status===401||check.status===403))throw fail(400,'Groq từ chối key này ('+check.status+'). Kiểm tra lại key, hoặc tạo key mới.');
+   config.groqKey=groq;
+  }
   await saveMediaConfig(config,cipher);return json({saved:true});
  }
  if(action==='agent-token'){

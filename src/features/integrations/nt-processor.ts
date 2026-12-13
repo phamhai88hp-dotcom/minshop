@@ -10,7 +10,7 @@ import { env } from 'cloudflare:workers';
 import { readImageDimensions } from '../media/dimensions';
 import { coreEnvironment, publishWebImage } from './nt-media';
 import { claim, commitReviewBytes, digest, downloadOriginal, failJob, MAX_WEB } from './nt-media-core.mjs';
-import { AiUnavailable, generateJson, geminiCoolingDown } from './nt-ai-provider';
+import { aiCoolingDown, AiUnavailable, generateJson, hasVisionProvider } from './nt-ai-provider';
 import { assessTechnical, parseVision, VISION_SCHEMA, visionPrompt, VISION_SYSTEM, type TechnicalReport } from './nt-processor-core';
 
 const MAX_INPUT = 70 * 1024 * 1024; // Images binding input ceiling
@@ -41,10 +41,10 @@ export async function processNextImage(): Promise<ProcessOutcome> {
   const images = env.IMAGES as unknown as ImagesFull | undefined;
   if (!images) return 'not_configured';
   const e = await coreEnvironment();
-  if (!e.projectRef || !e.supabaseKey || !e.googleRefreshToken || !e.googleFolderId || !e.geminiKey) return 'not_configured';
-  // Vision needs Gemini; while its free quota is out, leave jobs queued
-  // instead of spending their three attempts.
-  if (await geminiCoolingDown()) return 'cooldown';
+  if (!e.projectRef || !e.supabaseKey || !e.googleRefreshToken || !e.googleFolderId || !hasVisionProvider(e)) return 'not_configured';
+  // Vision needs a provider that reads photos; while all are out of free
+  // quota, leave jobs queued instead of spending their three attempts.
+  if (await aiCoolingDown(e, true)) return 'cooldown';
   const job = (await claim(e)) as { id: string; lease_token: string; sku: string } | null;
   if (!job) return 'idle';
   const m = { job_id: job.id, lease_token: job.lease_token };
@@ -77,7 +77,7 @@ export async function processNextImage(): Promise<ProcessOutcome> {
     try {
       const out = await generateJson(
         { system: VISION_SYSTEM, prompt: visionPrompt(job.sku, facts), schema: VISION_SCHEMA as unknown as Record<string, unknown>, image: { mime: 'image/jpeg', base64: base64(thumb) } },
-        { geminiKey: e.geminiKey, geminiModel: e.geminiModel },
+        e,
       );
       vision = parseVision(out.data, out.provider);
     } catch (err) {
