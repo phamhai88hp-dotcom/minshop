@@ -7,6 +7,7 @@ import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
 import { processNextVideo } from './features/integrations/nt-video-frames';
 import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
+import { syncOrdersSheet } from './features/integrations/nt-orders-sheet';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
 
 /**
@@ -85,6 +86,12 @@ async function runScheduledSweeps(): Promise<void> {
     await organizeDriveLibrary();
   } catch (err) {
     console.error('Scheduled Drive library failed:', err);
+  }
+  // Hourly read-only copy of this/last month's orders to Drive (Don_hang/).
+  try {
+    await syncOrdersSheet();
+  } catch (err) {
+    console.error('Scheduled orders sheet failed:', err);
   }
   try {
     for (let i = 0; i < 2; i++) {

@@ -151,3 +151,16 @@ export async function trashEmptyStageFolders(e){const t=await token(e);const out
   const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(f.id)+"?fields=id,trashed",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({trashed:true})});
   if(!r.ok)throw fail(502,"Drive trash failed");out.trashed.push(n);}
  return out;}
+// Cron: write one month's orders into Don_hang/"Don hang YYYY-MM" (a Google Sheet,
+// converted from CSV by Drive). Read-only copy; D1 stays the source of truth.
+export const ORDERS_FOLDER="Don_hang";
+export async function saveOrdersSheet(e,month,csv){if(!/^\d{4}-\d{2}$/.test(month||""))throw fail(400,"Invalid month");const t=await token(e);
+ const folder=await ensureFolder(e,t,e.googleFolderId,ORDERS_FOLDER,{nt_folder:ORDERS_FOLDER});
+ const found=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents and appProperties has { key='nt_orders_month' and value='"+month+"' }","id,mimeType");
+ const media=new Blob([csv],{type:"text/csv"});
+ if(found.length){const r=await drive(e,t,"upload/drive/v3/files/"+encodeURIComponent(found[0].id)+"?uploadType=media&fields=id",{method:"PATCH",headers:{"content-type":"text/csv; charset=UTF-8"},body:media});if(!r.ok)throw fail(502,"Drive sheet update failed");return {state:"updated",id:found[0].id};}
+ const boundary="nt"+crypto.randomUUID().replace(/-/g,"");
+ const meta={name:"Don hang "+month,parents:[folder],mimeType:"application/vnd.google-apps.spreadsheet",appProperties:{nt_orders_month:month}};
+ const body=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: text/csv; charset=UTF-8\r\n\r\n",csv,"\r\n--"+boundary+"--"]);
+ const r=await drive(e,t,"upload/drive/v3/files?uploadType=multipart&fields=id,mimeType,parents",{method:"POST",headers:{"content-type":"multipart/related; boundary="+boundary},body});
+ if(!r.ok)throw fail(502,"Drive sheet create failed");const f=await r.json();if(!f.parents?.includes(folder))throw fail(502,"Drive sheet not confirmed");return {state:"created",id:f.id};}
