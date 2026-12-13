@@ -1,0 +1,20 @@
+name: Hẹn giờ kiểm tra web hằng ngày (7:00 giờ Việt Nam)
+# GitHub runs schedules only from the default branch (main). The check itself
+# lives on demo-vnd-ceramics (.github/workflows/daily-web-check.yml); this file
+# only starts it every morning.
+on:
+  schedule:
+    - cron: '0 0 * * *' # 00:00 UTC = 7:00 Asia/Ho_Chi_Minh (GitHub may start it a few minutes late)
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  start:
+    if: github.repository == 'phamhai88hp-dotcom/minshop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Start the daily web check on demo-vnd-ceramics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/daily-web-check.yml/dispatches" -f ref=demo-vnd-ceramics
