@@ -159,9 +159,9 @@ const editAddressHref = (() => {
   return `/checkout?${params}`;
 })();
 const RAIL_LABEL: Record<InAppRail, string> = {
-  lightning: 'Pay with Lightning',
-  opennode: 'Pay with Bitcoin',
-  demo: 'Place demo order',
+  lightning: 'Thanh toán qua Lightning',
+  opennode: 'Thanh toán bằng Bitcoin',
+  demo: 'Đặt đơn thử',
 };
 
 /**
@@ -202,10 +202,10 @@ const errors: string[] = [];
 const submitted = isPost || rail === 'demo';
 if (submitted) {
   if (!/.+@.+\..+/.test(addr.email)) errors.push('A valid email is required.');
-  if (!addr.name) errors.push('Name is required.');
-  if (!addr.line1) errors.push('Address is required.');
-  if (!addr.city) errors.push('City is required.');
-  if (!addr.postal) errors.push('Postal code is required.');
+  if (!addr.name) errors.push('Vui lòng nhập họ tên.');
+  if (!addr.line1) errors.push('Vui lòng nhập địa chỉ.');
+  if (!addr.city) errors.push('Vui lòng nhập tỉnh/thành phố.');
+  if (!addr.postal) errors.push('Vui lòng nhập mã bưu chính.');
   if (addr.country.length !== 2) errors.push('Use a 2-letter country code (e.g. US).');
 
   if (errors.length === 0) {
@@ -233,10 +233,10 @@ if (submitted) {
           }),
         );
         errors.push(
-          `We can't calculate shipping for ${quote.missingWeight.map((m) => m.name).join(', ')} right now. Please contact us to complete this order.`,
+          `Chưa tính được phí giao hàng cho ${quote.missingWeight.map((m) => m.name).join(', ')}. Vui lòng liên hệ cửa hàng để hoàn tất đơn.`,
         );
       } else if (overweight) {
-        errors.push('This order is too heavy for the available shipping services.');
+        errors.push('Đơn hàng quá nặng so với các dịch vụ giao hàng hiện có.');
       } else {
         errors.push(`Sorry, we don't ship to ${addr.country} yet.`);
       }
@@ -247,7 +247,7 @@ if (submitted) {
       if (chosenLabel) {
         const chosen = options.find((o) => o.label === chosenLabel);
         if (!chosen) {
-          errors.push('Please choose a shipping option.');
+          errors.push('Vui lòng chọn cách giao hàng.');
         } else {
           // Finalize: mint the invoice for subtotal + the chosen shipping.
           // Claim the order's public identity + guest credential BEFORE the
@@ -270,7 +270,7 @@ if (submitted) {
           );
           if (!reserved) {
             await deleteGuestAccessIfUnsettled(env.DB, publicId);
-            errors.push('Some inventory just sold out — please review your cart.');
+            errors.push('Một số sản phẩm vừa hết hàng, vui lòng kiểm tra lại giỏ hàng.');
           } else {
             const shippingAddress = {
               name: addr.name,

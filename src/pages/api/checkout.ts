@@ -199,8 +199,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (short) {
     const msg =
       short.availableStock <= 0
-        ? `${short.name} is sold out.`
-        : `Only ${short.availableStock} of ${short.name} left — please adjust your cart.`;
+        ? `${short.name} đã hết hàng.`
+        : `Chỉ còn ${short.availableStock} sản phẩm ${short.name}, vui lòng điều chỉnh giỏ hàng.`;
     return redirect(`${errorPath}?error=${encodeURIComponent(msg)}`, 303);
   }
 
@@ -290,7 +290,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (shippingApplies && shipCountry == null) {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
-        'The configured shipping destinations are not supported by card checkout. Please contact us to complete this order.',
+        'Thanh toán thẻ chưa hỗ trợ nơi giao hàng này. Vui lòng liên hệ cửa hàng để hoàn tất đơn.',
       )}`,
       303,
     );
@@ -322,10 +322,10 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
         missing
-          ? "We can't calculate shipping for one of these items right now. Please contact us to complete this order."
+          ? 'Chưa tính được phí giao hàng cho một số sản phẩm. Vui lòng liên hệ cửa hàng để hoàn tất đơn.'
           : quote.omitted.some((o) => o.reason === 'overweight')
-            ? 'This order is too heavy for the available shipping services.'
-            : `Sorry, we don't ship to ${shipCountry} yet.`,
+            ? 'Đơn hàng quá nặng so với các dịch vụ giao hàng hiện có.'
+            : `Xin lỗi, cửa hàng chưa giao đến ${shipCountry}.`,
       )}`,
       303,
     );
@@ -373,7 +373,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (!reserved) {
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
     return redirect(
-      `${errorPath}?error=${encodeURIComponent('Some inventory just sold out — please review your cart.')}`,
+      `${errorPath}?error=${encodeURIComponent('Một số sản phẩm vừa hết hàng, vui lòng kiểm tra lại giỏ hàng.')}`,
       303,
     );
   }
