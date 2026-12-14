@@ -4,7 +4,10 @@ name: Hẹn giờ kiểm tra web hằng ngày (7:00 giờ Việt Nam)
 # only starts it every morning.
 on:
   schedule:
-    - cron: '0 0 * * *' # 00:00 UTC = 7:00 Asia/Ho_Chi_Minh (GitHub may start it a few minutes late)
+    # 23:40 UTC = 6:40 Asia/Ho_Chi_Minh, so the report is ready by 7:00. Not on the
+    # hour: GitHub drops scheduled runs when load peaks at :00 (the 00:00 run of
+    # 2026-12-14 never started).
+    - cron: '40 23 * * *'
   workflow_dispatch:
 permissions:
   actions: write
