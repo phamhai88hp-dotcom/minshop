@@ -7,6 +7,7 @@ import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
 import { processNextVideo } from './features/integrations/nt-video-frames';
 import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
+import { processNextClip } from './features/integrations/nt-video-clip';
 import { syncOrdersSheet } from './features/integrations/nt-orders-sheet';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
 import { syncEvidenceToDrive } from './features/orders/external';
@@ -89,9 +90,17 @@ async function runScheduledSweeps(): Promise<void> {
   } catch (err) {
     console.error('Scheduled video frames failed:', err);
   }
+  // Short muted MP4 clip per product video (web + Drive). The free plan allows 50
+  // outgoing requests per run, so the Drive library waits when a clip was made.
+  let clipWork = false;
+  try {
+    clipWork = await processNextClip();
+  } catch (err) {
+    console.error('Scheduled video clip failed:', err);
+  }
   // Drive kept one folder per product: move old originals, save web/fb/tiktok copies.
   try {
-    await organizeDriveLibrary();
+    if (!clipWork) await organizeDriveLibrary();
   } catch (err) {
     console.error('Scheduled Drive library failed:', err);
   }

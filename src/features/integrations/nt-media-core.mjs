@@ -136,7 +136,7 @@ export async function libraryContext(e,sku,name){const t=await token(e);const fo
  const files=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents","id,appProperties");return {t,folder,sku,files};}
 // Cron: save one generated copy (web/fb/tiktok, or goc for photos that never had a Drive original)
 // beside the originals. Idempotent by (source, kind).
-export async function saveLibraryCopy(e,ctx,{name,kind,source,bytes,mime,ext}){if(!["goc","web","fb","tiktok"].includes(kind))throw fail(400,"Invalid kind");if(!/^[A-Za-z0-9._\/-]{1,300}$/.test(source||""))throw fail(400,"Invalid source");
+export async function saveLibraryCopy(e,ctx,{name,kind,source,bytes,mime,ext}){if(!["goc","web","fb","tiktok","video"].includes(kind))throw fail(400,"Invalid kind");if(!/^[A-Za-z0-9._\/-]{1,300}$/.test(source||""))throw fail(400,"Invalid source");
  const {t,folder,sku,files}=ctx;const ap=f=>f.appProperties||{};
  const same=files.find(f=>ap(f).nt_source===source&&ap(f).nt_kind===kind);if(same)return {state:"exists",id:same.id};
  const n=files.filter(f=>ap(f).nt_kind===kind||(kind==="goc"&&ap(f).sku===sku)).length+1;
