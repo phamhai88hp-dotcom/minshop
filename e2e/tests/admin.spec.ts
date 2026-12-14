@@ -176,3 +176,33 @@ test('Lưu cấu hình (Nạp ảnh gốc → Thiết lập kết nối): báo l
   });
   await expect(page.locator('#nt-log')).toHaveText('');
 });
+
+test('Nhập đơn ngoài: AI đọc tin nhắn và đọc file CSV, không lưu đơn nào', async ({}, info) => {
+  // Reads only: nothing is saved, so no order, stock or Sheet row is created on the live shop.
+  // The message is made up (no real customer). Failure screenshots of this page are skipped (orders path).
+  await page.goto('/admin/orders/nhap-ngoai');
+  await expect(page.getByRole('heading', { name: 'Nhập đơn ngoài' })).toBeVisible();
+  await page.locator('#nt-text').fill('Chị Thử Nghiệm 0900 000 001, số 1 đường Kiểm Tra, Huế. Lấy 2 bình gốm giá 150k, ship 25k, chưa thanh toán.');
+  await page.getByRole('button', { name: 'AI đọc tin nhắn' }).click();
+  const status = page.locator('#nt-status');
+  await expect.poll(async () => ((await status.innerText()).includes('đang đọc') ? 'chờ' : 'xong'), { timeout: 90_000 }).toBe('xong');
+  const msg = await status.innerText();
+  if (/chưa đọc được|chưa được bật/.test(msg)) {
+    info.annotations.push({ type: 'AI đọc đơn', description: msg });
+  } else {
+    const card = page.locator('.nt-order').first();
+    await expect(card.locator('[data-k=phone]')).toHaveValue('0900000001');
+    await expect(card.locator('[data-k=price]').first()).toHaveValue('150000');
+    await expect(card.locator('[data-k=shipping]')).toHaveValue('25000');
+    info.annotations.push({ type: 'AI đọc đơn', description: `Tên: ${await card.locator('[data-k=name]').inputValue()} · Địa chỉ: ${await card.locator('[data-k=address]').inputValue()}` });
+  }
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'File Excel / CSV' }).click();
+  await page.locator('#nt-sheet').setInputFiles({
+    name: 'don-thu.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Mã đơn,Kênh,Tên khách,SĐT,Địa chỉ,Mã SP,Số lượng,Giá\nT1,Zalo,Khách Thử,0900000002,Huế,,1,100000\nT2,Facebook,Khách Thử Hai,0900000003,Huế,,2,50000\n'),
+  });
+  await expect(status).toHaveText('Đọc được 2 đơn.');
+  await expect(page.locator('.nt-order')).toHaveCount(2);
+  await expect(page.locator('.nt-order').nth(1).locator('[data-k=channel]')).toHaveValue('facebook');
+});

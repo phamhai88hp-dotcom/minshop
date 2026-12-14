@@ -25,6 +25,8 @@ import { shouldSendCustomerOrderEmail } from '../../../features/email/orderPolic
 import RefundPanel from '../../../features/refunds/RefundPanel.astro';
 import { formatWeight } from '../../../features/shipping/weight';
 import { parseOrderOrLegacyPublicId } from '../../../features/ids/publicId';
+import { externalSource } from '../../../features/orders/external';
+import { CHANNEL_LABELS, type Channel } from '../../../features/orders/external-core';
 
 // The route param is the order public ID — ord_ or a preserved legacy shape
 // (hex32/UUID). Numeric row ids are not accepted.
@@ -43,11 +45,16 @@ const PAYMENT_LABELS: Record<string, string> = {
   lightning: 'Lightning',
   opennode: 'Bitcoin (OpenNode)',
   demo: 'Demo (no charge)',
+  external: 'Đơn ngoài web',
 };
 const paymentLabel = order.payment_method
   ? (PAYMENT_LABELS[order.payment_method] ?? order.payment_method)
   : '—';
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
+// Orders entered from Facebook/Zalo/the shop: where from, the evidence, phone.
+const external = order.payment_method === 'external' ? await externalSource(order.id) : null;
+const externalContact = external && order.ship_address ? (JSON.parse(order.ship_address) as { phone?: string | null }) : null;
+const SOURCE_LABELS: Record<string, string> = { text: 'tin nhắn', image: 'ảnh chụp', sheet: 'file Excel/CSV', manual: 'nhập tay' };
 const items = await listOrderItemsWithImages(env.DB, order.id);
 const inventoryExceptions = await listOrderInventoryExceptions(env.DB, order.id);
 const fulfilled = order.fulfillment_status === 'fulfilled';
@@ -163,6 +170,33 @@ const willEmailCustomer =
   <div class="mt-4 mb-8">
     <h1 class="font-serif text-3xl tracking-tight">Order #{num}</h1>
   </div>
+
+  {
+    external && (
+      <section id="nt-external" data-public-id={order.public_id} class="mb-8 rounded-md border border-line p-4 text-sm">
+        <h2 class="mb-2 font-medium">Đơn ngoài web · {CHANNEL_LABELS[external.channel as Channel] ?? external.channel}</h2>
+        <p>
+          Nhập từ {SOURCE_LABELS[external.source_kind] ?? external.source_kind}
+          {external.ai_provider && <span> (AI đọc: {external.ai_provider})</span>}
+          {external.created_by && <span> · người nhập: {external.created_by}</span>}
+        </p>
+        {externalContact?.phone && <p class="mt-1">SĐT khách: <a class="underline" href={`tel:${externalContact.phone}`}>{externalContact.phone}</a></p>}
+        {external.note && <p class="mt-1">Ghi chú: {external.note}</p>}
+        {external.evidence_key ? (
+          <p class="mt-1">
+            Bằng chứng: <a class="underline" target="_blank" rel="noopener" href={`/api/admin/orders/external/evidence?key=${encodeURIComponent(external.evidence_key)}`}>{external.evidence_name ?? 'xem'}</a>
+            {external.drive_file_id ? <span> · đã chép vào Drive Don_hang/Bang_chung</span> : <span class="text-muted"> · đang chờ chép vào Drive</span>}
+          </p>
+        ) : <p class="mt-1 text-muted">Không có bằng chứng kèm theo (nhập tay).</p>}
+        <div class="mt-3 flex flex-wrap gap-2">
+          {order.status === 'pending' && <button type="button" data-nt-action="paid" class="rounded bg-brand px-4 py-2 text-white">Đã thu tiền</button>}
+          {order.status !== 'canceled' && <button type="button" data-nt-action="cancel" class="rounded border border-red-300 px-4 py-2 text-red-700">Huỷ đơn (trả hàng về kho)</button>}
+          {order.status === 'canceled' && <span class="text-red-700">Đơn đã huỷ.</span>}
+        </div>
+        <p id="nt-external-msg" class="mt-2" role="status" aria-live="polite"></p>
+      </section>
+    )
+  }
 
   {
     error && (
@@ -694,3 +728,22 @@ const willEmailCustomer =
     )
   }
 </AdminLayout>
+
+<script>
+  // Đơn ngoài web: "Đã thu tiền" and "Huỷ đơn" (puts stock back through the ledger).
+  const box = document.getElementById('nt-external');
+  if (box) {
+    for (const b of box.querySelectorAll<HTMLButtonElement>('[data-nt-action]')) {
+      b.addEventListener('click', async () => {
+        const action = b.dataset.ntAction;
+        if (action === 'cancel' && !window.confirm('Huỷ đơn này? Hàng sẽ được trả về kho và đơn không tính vào doanh thu.')) return;
+        b.disabled = true;
+        const msg = document.getElementById('nt-external-msg')!;
+        const r = await fetch('/api/admin/orders/external/update', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ public_id: box.dataset.publicId, action }) });
+        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        if (r.ok) location.reload();
+        else { msg.textContent = d.error || 'Có lỗi, thử lại.'; b.disabled = false; }
+      });
+    }
+  }
+</script>
