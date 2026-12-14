@@ -130,18 +130,24 @@ export async function moveOriginalToLibrary(e,a,sku,name){const t=await token(e)
  const m=await drive(e,t,"drive/v3/files/"+encodeURIComponent(a.drive_file_id)+"?"+q,{method:"PATCH",headers:{"content-type":"application/json; charset=UTF-8"},body:JSON.stringify({name:target})});
  if(!m.ok)throw fail(502,"Drive move failed");const moved=await m.json();if(!moved.parents?.includes(folder)||moved.name!==target)throw fail(502,"Drive move not confirmed");return "moved";}
 // Cron: save one generated copy (web/fb/tiktok) beside the originals. Idempotent by (source, kind).
-export async function saveLibraryCopy(e,{sku,name,kind,source,bytes,mime,ext}){if(!["goc","web","fb","tiktok"].includes(kind))throw fail(400,"Invalid kind");if(!/^[A-Za-z0-9._\/-]{1,300}$/.test(source||""))throw fail(400,"Invalid source");
- const t=await token(e);const folder=await productFolder(e,t,sku,name);
- const same=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents and appProperties has { key='nt_source' and value='"+quote(source)+"' } and appProperties has { key='nt_kind' and value='"+kind+"' }","id");
- if(same.length)return {state:"exists",id:same[0].id};
- const kindQ="appProperties has { key='nt_kind' and value='"+kind+"' }"+(kind==="goc"?" or appProperties has { key='sku' and value='"+quote(sku)+"' }":"");
- const all=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents and ("+kindQ+")","id");
- const fileName=libraryFileName(sku,name,kind,all.length+1,ext);
+// One token, one folder lookup and one listing per product, shared by its copies:
+// the free Workers plan allows only 50 outgoing requests per cron run.
+export async function libraryContext(e,sku,name){const t=await token(e);const folder=await productFolder(e,t,sku,name);
+ const files=await listFiles(e,t,"trashed = false and '"+quote(folder)+"' in parents","id,appProperties");return {t,folder,sku,files};}
+// Cron: save one generated copy (web/fb/tiktok, or goc for photos that never had a Drive original)
+// beside the originals. Idempotent by (source, kind).
+export async function saveLibraryCopy(e,ctx,{name,kind,source,bytes,mime,ext}){if(!["goc","web","fb","tiktok"].includes(kind))throw fail(400,"Invalid kind");if(!/^[A-Za-z0-9._\/-]{1,300}$/.test(source||""))throw fail(400,"Invalid source");
+ const {t,folder,sku,files}=ctx;const ap=f=>f.appProperties||{};
+ const same=files.find(f=>ap(f).nt_source===source&&ap(f).nt_kind===kind);if(same)return {state:"exists",id:same.id};
+ const n=files.filter(f=>ap(f).nt_kind===kind||(kind==="goc"&&ap(f).sku===sku)).length+1;
+ const fileName=libraryFileName(sku,name,kind,n,ext);
  const boundary="nt"+crypto.randomUUID().replace(/-/g,"");
- const meta={name:fileName,parents:[folder],description:"Nguyet Thu AI | "+sku+" | "+kind,appProperties:{nt_sku:sku,nt_kind:kind,nt_source:source}};
+ const appProperties={nt_sku:sku,nt_kind:kind,nt_source:source};
+ const meta={name:fileName,parents:[folder],description:"Nguyet Thu AI | "+sku+" | "+kind,appProperties};
  const body=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n",bytes,"\r\n--"+boundary+"--"]);
  const r=await drive(e,t,"upload/drive/v3/files?uploadType=multipart&fields=id,size,parents",{method:"POST",headers:{"content-type":"multipart/related; boundary="+boundary},body});
- if(!r.ok)throw fail(502,"Drive upload failed");const f=await r.json();if(Number(f.size)!==bytes.byteLength||!f.parents?.includes(folder))throw fail(502,"Drive upload not confirmed");return {state:"saved",id:f.id,name:fileName};}
+ if(!r.ok)throw fail(502,"Drive upload failed");const f=await r.json();if(Number(f.size)!==bytes.byteLength||!f.parents?.includes(folder))throw fail(502,"Drive upload not confirmed");
+ files.push({id:f.id,appProperties});return {state:"saved",id:f.id,name:fileName};}
 // Cron, once: put the old stage folders in Drive's trash, but only those that are empty.
 export async function trashEmptyStageFolders(e){const t=await token(e);const out={trashed:[],kept:[]};
  const folders=await listFiles(e,t,"trashed = false and mimeType = '"+FOLDER_MIME+"' and '"+quote(e.googleFolderId)+"' in parents");

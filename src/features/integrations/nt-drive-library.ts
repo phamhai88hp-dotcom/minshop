@@ -12,7 +12,7 @@
 // drive_tidy_v1), so each step runs once.
 import { env } from 'cloudflare:workers';
 import { coreEnvironment } from './nt-media';
-import { db, moveOriginalToLibrary, saveLibraryCopy, trashEmptyStageFolders } from './nt-media-core.mjs';
+import { db, libraryContext, moveOriginalToLibrary, saveLibraryCopy, trashEmptyStageFolders } from './nt-media-core.mjs';
 
 interface ImagesPad {
   input(stream: ReadableStream): {
@@ -63,11 +63,13 @@ export async function organizeDriveLibrary(now = Date.now()): Promise<LibraryRep
   if (!e.projectRef || !e.supabaseKey || !e.googleRefreshToken || !e.googleFolderId || !images) return 'not_configured';
   const report: LibraryReport = { moved: 0, copied: 0, failed: 0 };
 
-  // 1. Originals still in the old flat layout → their product folder (3 per tick).
+  // Free Workers plan: 50 outgoing requests per cron run, shared with the other
+  // sweeps. So one move OR one photo's copies per run, never both.
+  // 1. Originals still in the old flat layout → their product folder (1 per run).
   const assets = (await db(e, 'nt_assets', '?state=eq.verified&select=id,product_id,drive_file_id,original_name,mime_type,created_at&order=created_at.asc&limit=200') ?? []) as Array<{ id: string; product_id: string; drive_file_id: string; original_name: string; mime_type: string }>;
   let moves = 0;
   for (const a of assets) {
-    if (moves >= 3) break;
+    if (moves >= 1) break;
     const key = 'drive_move:' + a.id;
     const m = await marker(key);
     if (!due(m, now)) continue;
@@ -92,8 +94,8 @@ export async function organizeDriveLibrary(now = Date.now()): Promise<LibraryRep
     JOIN products p ON p.id=pi.product_id
     JOIN nt_skus s ON s.product_id=p.public_id AND s.kind='product'
     LEFT JOIN nt_ai_runtime r ON r.key='drive_copy:'||pi.image_key
-    WHERE (r.key IS NULL OR r.value LIKE '%"failed"%') AND s.sku NOT LIKE 'QA-E2E-%'
-    ORDER BY pi.product_id, pi.position, pi.id LIMIT 20`).all<{ image_key: string; item_id: string; sku: string; name: string }>()).results ?? [];
+    WHERE ? = 0 AND (r.key IS NULL OR r.value LIKE '%"failed"%') AND s.sku NOT LIKE 'QA-E2E-%'
+    ORDER BY pi.product_id, pi.position, pi.id LIMIT 20`).bind(report.moved).all<{ image_key: string; item_id: string; sku: string; name: string }>()).results ?? [];
   for (const row of rows) {
     const key = 'drive_copy:' + row.image_key;
     const m = await marker(key);
@@ -102,17 +104,18 @@ export async function organizeDriveLibrary(now = Date.now()): Promise<LibraryRep
       const obj = await env.BUCKET.get(row.image_key);
       if (!obj) { await setMarker(key, JSON.stringify({ state: 'done', code: 'image_missing', at: now })); break; }
       const bytes = new Uint8Array(await obj.arrayBuffer());
-      const base = { sku: row.sku, name: row.name, source: row.image_key };
+      const ctx = await libraryContext(e, row.sku, row.name);
+      const base = { name: row.name, source: row.image_key };
       const fromDrive = row.image_key.startsWith('media/nt-');
       if (!fromDrive) {
         const mime = obj.httpMetadata?.contentType || 'image/jpeg';
         const ext = (/\.([a-z0-9]{2,5})$/i.exec(row.image_key)?.[1] ?? 'jpg').toLowerCase();
-        await saveLibraryCopy(e, { ...base, kind: 'goc', bytes, mime, ext });
+        await saveLibraryCopy(e, ctx, { ...base, kind: 'goc', bytes, mime, ext });
       }
       const web = fromDrive ? bytes : await webp(images, bytes);
-      await saveLibraryCopy(e, { ...base, kind: 'web', bytes: web, mime: 'image/webp', ext: 'webp' });
-      await saveLibraryCopy(e, { ...base, kind: 'fb', bytes: await pad(images, web, SOCIAL_SIZES.fb), mime: 'image/jpeg', ext: 'jpg' });
-      await saveLibraryCopy(e, { ...base, kind: 'tiktok', bytes: await pad(images, web, SOCIAL_SIZES.tiktok), mime: 'image/jpeg', ext: 'jpg' });
+      await saveLibraryCopy(e, ctx, { ...base, kind: 'web', bytes: web, mime: 'image/webp', ext: 'webp' });
+      await saveLibraryCopy(e, ctx, { ...base, kind: 'fb', bytes: await pad(images, web, SOCIAL_SIZES.fb), mime: 'image/jpeg', ext: 'jpg' });
+      await saveLibraryCopy(e, ctx, { ...base, kind: 'tiktok', bytes: await pad(images, web, SOCIAL_SIZES.tiktok), mime: 'image/jpeg', ext: 'jpg' });
       await setMarker(key, JSON.stringify({ state: 'done', at: now }));
       report.copied++;
     } catch (err) {

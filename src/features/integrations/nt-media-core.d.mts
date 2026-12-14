@@ -39,7 +39,9 @@ export function libraryFolder(e:CoreEnvironment,token:string):Promise<string>;
 export function productFolder(e:CoreEnvironment,token:string,sku:string,name:string):Promise<string>;
 export function originalLibraryName(e:CoreEnvironment,a:{id:string;product_id:string;original_name:string;mime_type:string},sku:string,name:string):Promise<string>;
 export function moveOriginalToLibrary(e:CoreEnvironment,a:{id:string;product_id:string;drive_file_id:string;original_name:string;mime_type:string},sku:string,name:string):Promise<'moved'|'already'|'missing'|'skipped'>;
-export function saveLibraryCopy(e:CoreEnvironment,o:{sku:string;name:string;kind:'goc'|'web'|'fb'|'tiktok';source:string;bytes:Uint8Array;mime:string;ext:string}):Promise<{state:'saved'|'exists';id:string;name?:string}>;
+export interface LibraryContext {t:string;folder:string;sku:string;files:Array<{id:string;appProperties?:Record<string,string>}>}
+export function libraryContext(e:CoreEnvironment,sku:string,name:string):Promise<LibraryContext>;
+export function saveLibraryCopy(e:CoreEnvironment,ctx:LibraryContext,o:{name:string;kind:'goc'|'web'|'fb'|'tiktok';source:string;bytes:Uint8Array;mime:string;ext:string}):Promise<{state:'saved'|'exists';id:string;name?:string}>;
 export function trashEmptyStageFolders(e:CoreEnvironment):Promise<{trashed:string[];kept:string[]}>;
 export const ORDERS_FOLDER:string;
 export function saveOrdersSheet(e:CoreEnvironment,month:string,csv:string):Promise<{state:'created'|'updated';id:string}>;
