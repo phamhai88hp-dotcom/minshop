@@ -845,6 +845,19 @@ const L = [
     `\n| npm audit (nghiêm trọng/cao/TB) | ${code.npmAudit ? `${code.npmAudit.critical}/${code.npmAudit.high}/${code.npmAudit.moderate}` : '—'} | — |` : '',
 ];
 writeFileSync(join(OUT, 'report.md'), L.join('\n') + '\n');
+// Short version safe for a public page (GitHub run summary): scores and kinds of problem only.
+const S = [
+  `## Bộ đánh giá tự chấm: **${overall}/100**`,
+  ``,
+  `| Bộ | Điểm | Lần trước | Ghi chú | Vấn đề chính |`,
+  `|---|---:|---:|---|---|`,
+  ...suites.map((x) => `| ${x.name} | **${x.score ?? '—'}** | ${prevScore(x.key) ?? '—'} | ${x.detail} | ${x.issues.length ? x.issues.slice(0, 4).map((i) => (x.key === 'phone' || x.key === 'desktop' || x.key === 'aesthetic') ? i : i.slice(0, 160)).join('<br>') : 'Không thấy lỗi'} |`),
+  ``,
+  `| Việc thật | Điểm | Chạm | Màn | Giây |`,
+  `|---|---:|---:|---:|---:|`,
+  ...taskRows.map((t) => `| ${t.title} | ${t.score ?? (t.skipped ? 'bỏ qua' : '—')} | ${t.taps}/${t.target.taps} | ${t.screens}/${t.target.screens} | ${Math.round(t.ms / 1000)}/${t.target.seconds} |`),
+];
+writeFileSync(join(OUT, 'summary.md'), S.join('\n') + '\n');
 writeFileSync(join(OUT, 'danh-gia.json'), JSON.stringify({ base: BASE, at: new Date().toISOString(), overall, suites, tasks: taskRows, cleanup: cleanupResult, phone, desktop, security: sec, bugs, code }, null, 2));
 console.log('\n' + suites.map((x) => `${String(x.score ?? '—').padStart(3)}  ${x.name}`).join('\n'));
 console.log(`\nĐiểm chung ${overall}/100 — báo cáo: ${join(OUT, 'report.md')}`);
