@@ -24,7 +24,7 @@ const data = {
 
   <section class="mt-6 grid gap-3">
     <label class="text-sm">Sản phẩm khách đang hỏi
-      <input id="rt-product" list="rt-products" placeholder="Gõ tên hoặc mã sản phẩm" class="mt-1 block w-full rounded border border-line p-2" autocomplete="off" />
+      <input id="rt-product" list="rt-products" placeholder="Gõ tên hoặc mã sản phẩm" class="nt-field" autocomplete="off" />
     </label>
     <datalist id="rt-products">{products.map((p) => <option value={`${p.name} · ${p.sku}`} />)}</datalist>
     <div class="flex flex-wrap gap-2" id="rt-groups">

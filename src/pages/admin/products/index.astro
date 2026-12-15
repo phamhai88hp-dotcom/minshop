@@ -60,7 +60,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
 
 <AdminLayout title="Sản phẩm" active="products">
   <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <h1 class="font-serif text-3xl tracking-tight">Sản phẩm</h1>
+    <h1 class="nt-h1">Sản phẩm</h1>
     <a href="/admin/products/new" class="rounded-md bg-brand px-4 py-2 text-white hover:bg-brand-hover">+ Thêm SP mới</a>
   </div>
   {Astro.url.searchParams.get('created') && (
@@ -69,7 +69,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
   {products.length > 0 && (
     <form class="mb-8 flex flex-wrap items-end gap-3 rounded-md border border-line p-4" data-product-edit-picker>
       <label class="min-w-64 flex-1 text-sm">Cập nhật SP đã có
-        <select name="product" class="mt-1 block w-full rounded border border-line p-2">
+        <select name="product" class="nt-field">
           {products.map((p) => <option value={p.public_id}>{p.name}</option>)}
         </select>
       </label>
@@ -113,7 +113,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[42rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs text-gray-400">
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('name')} class="hover:text-brand">Sản phẩm{arrow('name')}</a>
         </th>
@@ -157,7 +157,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
             </td>
             <td data-label="Đang bán" class="py-3 pr-4">{p.active ? 'Có' : <span class="text-gray-400">Không</span>}</td>
             <td data-label="" class="py-3 text-right">
-              <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
+              <div class="flex justify-end gap-4 text-xs">
                 <a
                   href={`/products/${p.slug}`}
                   target="_blank"

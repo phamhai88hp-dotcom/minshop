@@ -26,17 +26,22 @@ if (!product) {
   return new Response('Not found', { status: 404 });
 }
 
-const productSku = await env.DB.prepare('SELECT sku FROM nt_skus WHERE item_id=?').bind(product.public_id).first<{sku:string}>();
-const productProfile = await env.DB.prepare('SELECT * FROM nt_profiles WHERE product_id=?').bind(product.public_id).first<Record<string,string|number|null>>();
-const categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
-const productCategories = await categoriesForProduct(env.DB, product.id);
+// Independent reads: run them together instead of one after another (each is a
+// round trip to D1, so in sequence the page waited ~8 times).
+const [productSku, productProfile, allCategories, productCategories, images, variants, extras] = await Promise.all([
+  env.DB.prepare('SELECT sku FROM nt_skus WHERE item_id=?').bind(product.public_id).first<{sku:string}>(),
+  env.DB.prepare('SELECT * FROM nt_profiles WHERE product_id=?').bind(product.public_id).first<Record<string,string|number|null>>(),
+  listCategories(env.DB),
+  categoriesForProduct(env.DB, product.id),
+  listProductImages(env.DB, product.id),
+  // Variants + extras (show all, including any inactive, so the admin sees everything).
+  listVariants(env.DB, product.id, true),
+  listExtras(env.DB, product.id, true),
+]);
+const categoryOptions = flattenTree(buildTree(allCategories));
 const selectedCategoryIds = productCategories.map((c) => c.id);
-const images = await listProductImages(env.DB, product.id);
 const error = Astro.url.searchParams.get('error');
 
-// Variants + extras (show all, including any inactive, so the admin sees everything).
-const variants = await listVariants(env.DB, product.id, true);
-const extras = await listExtras(env.DB, product.id, true);
 // The product's main photo — a variant with no specific image falls back to this
 // (so new variants default to showing it rather than an empty box).
 const imgBase = getConfig().images.baseUrl;
@@ -93,7 +98,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
   <section id="gallery" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-4 flex items-baseline justify-between gap-3">
-      <h2 class="text-xs uppercase tracking-widest text-gray-400">Hình ảnh</h2>
+      <h2 class="text-xs text-gray-400">Hình ảnh</h2>
       <span class="text-xs text-gray-400">Thay đổi tại đây được lưu tự động</span>
     </div>
 
@@ -115,7 +120,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       <p class="w-full text-xs text-muted">Video và ảnh gốc lớn (trên 5 MB, HEIC, RAW): dùng <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, file đi thẳng lên Google Drive.</p>
       <button
         type="submit"
-        class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+        class="rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
       >
         Thêm ảnh
       </button>
@@ -216,13 +221,13 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 />
                 <button
                   type="submit"
-                  class="shrink-0 text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+                  class="shrink-0 text-xs text-gray-400 hover:text-brand"
                 >
                   Lưu
                 </button>
               </form>
 
-              <div class="flex shrink-0 items-center gap-3 text-xs uppercase tracking-widest">
+              <div class="flex shrink-0 items-center gap-3 text-xs">
                 <form data-js-action="primary" method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="primary" />
                   <input type="hidden" name="image_id" value={img.public_id} />
@@ -247,14 +252,14 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
   <section id="options" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-5">
-      <h2 class="text-xs uppercase tracking-widest text-gray-400">Biến thể và tùy chọn bổ sung</h2>
+      <h2 class="text-xs text-gray-400">Biến thể và tùy chọn bổ sung</h2>
       <p class="mt-1 max-w-prose text-xs text-gray-500">
         Tùy chọn thêm cho sản phẩm. <strong class="font-medium text-gray-700">Biến thể</strong> có giá và số lượng riêng, ví dụ kích cỡ hoặc kiểu dáng để khách chọn. <strong class="font-medium text-gray-700">Tùy chọn bổ sung</strong> là lựa chọn cộng thêm vào giá, ví dụ gói quà, không quản lý tồn riêng. Nhấn <strong class="font-medium text-gray-700">Cập nhật sản phẩm</strong> để lưu cùng thông tin phía trên.
       </p>
     </div>
 
     {/* Variant group label (e.g. "Size") — submits with the product form. */}
-    <label class="mb-8 flex max-w-xs flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+    <label class="mb-8 flex max-w-xs flex-col gap-1 text-xs text-gray-400">
       Tên nhóm biến thể
       <input
         form="product-form"
@@ -343,7 +348,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         </button>
                       ))}
                       {images.length === 0 && (
-                        <span class="px-1 py-2 text-[10px] normal-case text-gray-400">
+                        <span class="px-1 py-2 text-xs normal-case text-gray-400">
                           Thêm ảnh vào bộ sưu tập trước
                         </span>
                       )}
@@ -352,7 +357,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 </div>
               );
             })()}
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               Tên
               <input
                 form="product-form"
@@ -363,7 +368,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-40 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               Giá bán ({product.currency.toUpperCase()})
               <input
                 form="product-form"
@@ -376,7 +381,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-28 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               Cho bán
               <input
                 form="product-form"
@@ -389,7 +394,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-20 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               SKU
               <input
                 form="product-form"
@@ -400,7 +405,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-32 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               Khối lượng ({weightUnit})
               <input
                 form="product-form"
@@ -426,7 +431,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
             <button
               type="button"
               data-remove-row
-              class="hidden pb-1.5 text-xs uppercase tracking-widest text-red-600 hover:underline"
+              class="hidden pb-1.5 text-xs text-red-600 hover:underline"
             >
               Xóa
             </button>
@@ -437,7 +442,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     <button
       type="button"
       data-add-variant
-      class="mt-3 mb-8 hidden rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+      class="mt-3 mb-8 hidden rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
     >
       + Thêm biến thể
     </button>
@@ -449,7 +454,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         [...extras, null].map((ex) => (
           <div data-extra-row data-blank={ex ? undefined : ''} class="flex flex-wrap items-end gap-3 border-b border-line pb-3">
             <input form="product-form" type="hidden" name="e_id" value={ex?.public_id ?? ''} />
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               Tên
               <input
                 form="product-form"
@@ -460,7 +465,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-48 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="nt-caption">
               Giá cộng thêm ({product.currency.toUpperCase()})
               <input
                 form="product-form"
@@ -479,7 +484,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
             <button
               type="button"
               data-remove-row
-              class="hidden pb-1.5 text-xs uppercase tracking-widest text-red-600 hover:underline"
+              class="hidden pb-1.5 text-xs text-red-600 hover:underline"
             >
               Xóa
             </button>
@@ -490,7 +495,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     <button
       type="button"
       data-add-extra
-      class="mt-3 hidden rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+      class="mt-3 hidden rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
     >
       + Thêm tùy chọn
     </button>

@@ -54,7 +54,7 @@ const cards = [
     {
       cards.map((c) => (
         <div class="rounded-lg border border-line p-5">
-          <p class="text-xs uppercase tracking-widest text-gray-400">{c.label}</p>
+          <p class="text-xs text-gray-400">{c.label}</p>
           <p class="mt-2 font-serif text-2xl tabular-nums">{c.value}</p>
           {c.sub && <p class="mt-1 text-xs tabular-nums text-gray-400">{c.sub}</p>}
         </div>
@@ -72,8 +72,8 @@ const cards = [
     {showOrders && (
     <section>
       <div class="mb-3 flex items-baseline justify-between">
-        <h2 class="text-xs uppercase tracking-widest text-gray-400">Đơn hàng gần đây</h2>
-        <a href="/admin/orders" class="text-xs uppercase tracking-widest text-accent hover:underline">
+        <h2 class="text-xs text-gray-400">Đơn hàng gần đây</h2>
+        <a href="/admin/orders" class="text-xs text-accent hover:underline">
           Xem tất cả
         </a>
       </div>
@@ -112,10 +112,10 @@ const cards = [
     {showProducts && (
     <section>
       <div class="mb-3 flex items-baseline justify-between">
-        <h2 class="text-xs uppercase tracking-widest text-gray-400">Sắp hết hàng</h2>
+        <h2 class="text-xs text-gray-400">Sắp hết hàng</h2>
         <a
           href="/admin/products?sort=stock&dir=asc"
-          class="text-xs uppercase tracking-widest text-accent hover:underline"
+          class="text-xs text-accent hover:underline"
         >
           Xem tất cả
         </a>
