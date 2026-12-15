@@ -1,0 +1,168 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { buildAnalysis, contactFor } from '../../../features/customers/analysis';
+import { aiPayload } from '../../../features/customers/analysis-core';
+import { CHANNEL_LABELS, type Channel } from '../../../features/orders/external-core';
+
+const allowed = [3, 6, 12, 24];
+const months = allowed.includes(Number(Astro.url.searchParams.get('thang'))) ? Number(Astro.url.searchParams.get('thang')) : 12;
+const { analysis: a, lines, codes } = await buildAnalysis(months);
+const payload = aiPayload(a, (k) => codes.get(k) ?? 'KH-????');
+const vnd = (n: number) => n.toLocaleString('vi-VN') + ' đ';
+const pct = (x: number) => Math.round(x * 100) + '%';
+const channelName = (c: string) => (c === 'web' ? 'Website' : (CHANNEL_LABELS[c as Channel] ?? c));
+const maxMonth = Math.max(1, ...a.byMonth.map((m) => m.revenue));
+const people = a.topCustomers.map((c) => ({ ...c, code: codes.get(c.key) ?? '', ...contactFor(c.key, lines) }));
+const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sku} · ${i.item}` : i.item]));
+---
+<AdminLayout title="Phân tích khách hàng" active="customers">
+  <a href="/admin/customers" class="text-sm text-muted hover:text-ink">← Khách hàng</a>
+  <h1 class="mt-2 font-serif text-3xl tracking-tight">Phân tích khách hàng</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">
+    Tính từ mọi đơn (web và đơn ngoài), trừ đơn đã huỷ. Bấm "AI nhận xét" để AI đọc số liệu: AI chỉ nhận mã khách (KH-…), tỉnh/thành và các con số,
+    không nhận tên, SĐT, email hay địa chỉ. Bảng dưới đây hiện đầy đủ cho Admin.
+  </p>
+
+  <form method="GET" class="mt-4 flex flex-wrap items-end gap-2">
+    <label class="text-sm">Khoảng thời gian
+      <select name="thang" class="mt-1 block rounded border border-line p-2" onchange="this.form.submit()">
+        {allowed.map((m) => <option value={m} selected={m === months}>{m} tháng gần nhất</option>)}
+      </select>
+    </label>
+    <noscript><button class="rounded border border-line px-3 py-2">Xem</button></noscript>
+  </form>
+
+  {a.orders === 0 ? (
+    <p class="my-8 rounded border border-line p-4">Chưa có đơn nào trong {months} tháng gần nhất.</p>
+  ) : (
+    <>
+      <section class="my-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded border border-line p-3"><p class="text-xs text-muted">Doanh thu</p><p class="text-lg font-medium tabular-nums">{vnd(a.revenue)}</p></div>
+        <div class="rounded border border-line p-3"><p class="text-xs text-muted">Số đơn · TB/đơn</p><p class="text-lg font-medium tabular-nums">{a.orders} · {vnd(a.avgOrder)}</p></div>
+        <div class="rounded border border-line p-3"><p class="text-xs text-muted">Khách (có tên/SĐT)</p><p class="text-lg font-medium tabular-nums">{a.customers}</p></div>
+        <div class="rounded border border-line p-3"><p class="text-xs text-muted">Khách mua lại · % doanh thu</p><p class="text-lg font-medium tabular-nums">{a.repeatCustomers} · {pct(a.repeatRevenueShare)}</p></div>
+      </section>
+      {a.anonymousOrders > 0 && <p class="text-xs text-muted">{a.anonymousOrders} đơn không có tên/SĐT (khách lẻ) được tính vào doanh thu nhưng không tính là khách.</p>}
+      {a.avgDaysBetweenOrders !== null && <p class="text-xs text-muted">Khách mua lại trung bình sau {a.avgDaysBetweenOrders} ngày.</p>}
+
+      <section id="nt-ai" class="my-6 rounded border border-line p-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="nt-ai-run" data-months={months} class="rounded bg-brand px-5 py-3 text-white">AI nhận xét</button>
+          <span id="nt-ai-status" class="text-sm text-muted" role="status" aria-live="polite"></span>
+        </div>
+        <div id="nt-ai-out" class="mt-4 grid gap-3 text-sm"></div>
+        <details class="mt-4 text-xs">
+          <summary class="cursor-pointer text-muted">Xem đúng dữ liệu sẽ gửi cho AI</summary>
+          <pre id="nt-ai-payload" class="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-gray-50 p-2">{JSON.stringify(payload, null, 1)}</pre>
+        </details>
+      </section>
+
+      <div class="grid gap-6 lg:grid-cols-2">
+        <section>
+          <h2 class="mb-2 text-xl font-medium">Theo tháng</h2>
+          <table class="w-full text-left text-sm"><tbody>
+            {a.byMonth.map((m) => (
+              <tr class="border-b border-line">
+                <td class="py-2 pr-2 tabular-nums">{m.month.slice(5)}/{m.month.slice(0, 4)}</td>
+                <td class="w-1/2 py-2 pr-2"><div class="h-2 rounded bg-brand" style={`width:${Math.max(2, Math.round((m.revenue / maxMonth) * 100))}%`}></div></td>
+                <td class="py-2 pr-2 text-right tabular-nums">{m.orders} đơn</td>
+                <td class="py-2 text-right tabular-nums">{vnd(m.revenue)}</td>
+              </tr>
+            ))}
+          </tbody></table>
+        </section>
+        <section>
+          <h2 class="mb-2 text-xl font-medium">Theo kênh</h2>
+          <table class="w-full text-left text-sm"><tbody>
+            {a.byChannel.map((c) => (
+              <tr class="border-b border-line"><td class="py-2">{channelName(c.channel)}</td><td class="py-2 text-right tabular-nums">{c.orders} đơn</td><td class="py-2 text-right tabular-nums">{vnd(c.revenue)}</td><td class="py-2 text-right tabular-nums text-muted">{pct(a.revenue ? c.revenue / a.revenue : 0)}</td></tr>
+            ))}
+          </tbody></table>
+        </section>
+        <section>
+          <h2 class="mb-2 text-xl font-medium">Mặt hàng bán chạy</h2>
+          <table class="w-full text-left text-sm"><tbody>
+            {a.topItems.map((i) => (
+              <tr class="border-b border-line"><td class="py-2">{i.sku && <span class="tabular-nums">{i.sku} · </span>}{i.item}</td><td class="py-2 text-right tabular-nums">{i.qty} cái</td><td class="py-2 text-right tabular-nums">{vnd(i.revenue)}</td></tr>
+            ))}
+          </tbody></table>
+          {a.pairs.length > 0 && (
+            <>
+              <h3 class="mt-4 mb-1 font-medium">Hay được mua cùng nhau</h3>
+              <ul class="text-sm">{a.pairs.map((p) => <li>{itemName.get(p.a) ?? p.a} + {itemName.get(p.b) ?? p.b}: {p.orders} đơn</li>)}</ul>
+            </>
+          )}
+        </section>
+        <section>
+          <h2 class="mb-2 text-xl font-medium">Tỉnh / thành</h2>
+          <table class="w-full text-left text-sm"><tbody>
+            {a.byProvince.map((p) => (
+              <tr class="border-b border-line"><td class="py-2">{p.province}</td><td class="py-2 text-right tabular-nums">{p.orders} đơn</td><td class="py-2 text-right tabular-nums">{vnd(p.revenue)}</td></tr>
+            ))}
+          </tbody></table>
+        </section>
+      </div>
+
+      <section class="my-8">
+        <h2 class="mb-2 text-xl font-medium">Khách mua nhiều nhất</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[36rem] text-left text-sm">
+            <thead><tr class="border-b border-line text-xs text-muted"><th class="py-2 pr-2 font-normal">Mã</th><th class="py-2 pr-2 font-normal">Khách</th><th class="py-2 pr-2 font-normal">Kênh</th><th class="py-2 pr-2 text-right font-normal">Đơn</th><th class="py-2 pr-2 text-right font-normal">Tổng</th><th class="py-2 font-normal">Lần cuối</th></tr></thead>
+            <tbody>
+              {people.map((c) => (
+                <tr class="border-b border-line">
+                  <td class="py-2 pr-2 tabular-nums">{c.code}</td>
+                  <td class="py-2 pr-2">{c.name || '—'}{c.phone && <a class="ml-1 underline" href={`tel:${c.phone}`}>{c.phone}</a>}{!c.phone && c.email && <span class="ml-1 text-muted">{c.email}</span>}{c.province && <span class="block text-xs text-muted">{c.province}</span>}</td>
+                  <td class="py-2 pr-2">{c.channels.map(channelName).join(', ')}</td>
+                  <td class="py-2 pr-2 text-right tabular-nums">{c.orders}</td>
+                  <td class="py-2 pr-2 text-right tabular-nums">{vnd(c.revenue)}</td>
+                  <td class="py-2 tabular-nums">{c.last.split('-').reverse().join('/')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  )}
+</AdminLayout>
+
+<script>
+  // "AI nhận xét": asks the server, which sends only the anonymised numbers.
+  const btn = document.getElementById('nt-ai-run') as HTMLButtonElement | null;
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      const status = document.getElementById('nt-ai-status')!;
+      const out = document.getElementById('nt-ai-out')!;
+      btn.disabled = true;
+      status.textContent = 'AI đang đọc số liệu… (khoảng 10–30 giây)';
+      out.textContent = '';
+      try {
+        const r = await fetch('/api/admin/orders/analysis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ months: Number(btn.dataset.months) }) });
+        const d = (await r.json().catch(() => ({}))) as { error?: string; provider?: string; insight?: { summary: string; findings: Array<{ title: string; detail: string }>; actions: string[] } };
+        if (!r.ok || !d.insight) throw new Error(d.error || 'Không phân tích được, thử lại.');
+        const p = (cls: string, text: string) => { const e = document.createElement('p'); e.className = cls; e.textContent = text; return e; };
+        out.appendChild(p('', d.insight.summary));
+        for (const f of d.insight.findings) {
+          const box = document.createElement('div');
+          box.className = 'rounded border border-line p-3';
+          box.appendChild(p('font-medium', f.title));
+          box.appendChild(p('mt-1', f.detail));
+          out.appendChild(box);
+        }
+        if (d.insight.actions.length) {
+          out.appendChild(p('font-medium', 'Nên làm tiếp'));
+          const ul = document.createElement('ul');
+          ul.className = 'list-disc pl-5';
+          for (const x of d.insight.actions) { const li = document.createElement('li'); li.textContent = x; ul.appendChild(li); }
+          out.appendChild(ul);
+        }
+        status.textContent = 'AI: ' + (d.provider ?? '') + '. Đây là gợi ý, hãy đối chiếu với số liệu bên dưới.';
+      } catch (e) {
+        status.textContent = (e as Error).message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+</script>

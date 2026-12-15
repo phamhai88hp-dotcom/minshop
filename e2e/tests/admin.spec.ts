@@ -187,6 +187,8 @@ test('Nhập đơn ngoài: AI đọc tin nhắn và đọc file CSV, không lưu
   const status = page.locator('#nt-status');
   await expect.poll(async () => ((await status.innerText()).includes('đang đọc') ? 'chờ' : 'xong'), { timeout: 90_000 }).toBe('xong');
   const msg = await status.innerText();
+  // Printed so the deploy log shows whether the AI really read the message.
+  console.log('[Nhập đơn ngoài] ' + info.project.name + ': ' + msg);
   if (/chưa đọc được|chưa được bật/.test(msg)) {
     info.annotations.push({ type: 'AI đọc đơn', description: msg });
   } else {

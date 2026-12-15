@@ -30,7 +30,10 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
 ---
 
 <AdminLayout title="Khách hàng" active="customers">
-  <h1 class="mb-8 font-serif text-3xl tracking-tight">Khách hàng</h1>
+  <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+    <h1 class="font-serif text-3xl tracking-tight">Khách hàng</h1>
+    <a href="/admin/customers/phan-tich" id="nt-analysis-link" class="rounded bg-brand px-4 py-2 text-sm text-white">Phân tích khách hàng</a>
+  </div>
 
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
