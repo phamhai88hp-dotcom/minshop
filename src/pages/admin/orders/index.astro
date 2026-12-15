@@ -287,14 +287,14 @@ const openRequests = await countOpenRequests().catch(() => 0);
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('order')} class="hover:text-brand">Order #{arrow('order')}</a>
+          <a href={sortHref('order')} class="hover:text-brand">Mã đơn{arrow('order')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">Mã công khai</th>
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('email')} class="hover:text-brand">Email{arrow('email')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('total')} class="hover:text-brand">Total{arrow('total')}</a>
+          <a href={sortHref('total')} class="hover:text-brand">Tổng tiền{arrow('total')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('status')} class="hover:text-brand">Trạng thái{arrow('status')}</a>
@@ -303,7 +303,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
           <a href={sortHref('fulfillment')} class="hover:text-brand">Xử lý đơn{arrow('fulfillment')}</a>
         </th>
         <th class="py-3 font-normal">
-          <a href={sortHref('when')} class="hover:text-brand">When{arrow('when')}</a>
+          <a href={sortHref('when')} class="hover:text-brand">Thời gian{arrow('when')}</a>
         </th>
       </tr>
     </thead>
@@ -311,7 +311,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
       {
         orders.map((o) => (
           <tr class="border-b border-line">
-            <td data-label="Order #" class="py-3 pr-4">
+            <td data-label="Mã đơn" class="py-3 pr-4">
               <a href={`/admin/orders/${o.public_id}`} class="text-accent tabular-nums hover:underline">
                 #{o.id}
               </a>
@@ -346,7 +346,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
                 '—'
               )}
             </td>
-            <td data-label="Total" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
+            <td data-label="Tổng tiền" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
             <td data-label="Trạng thái" class="py-3 pr-4">
               <span class="rounded-full bg-white px-2 py-0.5 text-xs uppercase tracking-wide text-gray-500 ring-1 ring-line">
                 {o.status}
@@ -363,7 +363,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
                 {o.fulfillment_status === 'fulfilled' ? 'Fulfilled' : 'Unfulfilled'}
               </span>
             </td>
-            <td data-label="When" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
+            <td data-label="Thời gian" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
           </tr>
         ))
       }
@@ -371,7 +371,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
         orders.length === 0 && (
           <tr>
             <td colspan="7" class="py-8 text-center text-gray-400">
-              {filtered ? 'No orders match these filters.' : 'No orders yet.'}
+              {filtered ? 'Không có đơn phù hợp bộ lọc.' : 'Chưa có đơn hàng.'}
             </td>
           </tr>
         )

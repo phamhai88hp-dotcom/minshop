@@ -40,13 +40,13 @@
 
   /* Warm the neutral scale so every existing gray-* utility on Admin pages
      follows the ivory/charcoal palette without touching each page. Each step
-     keeps the contrast of Tailwind's gray (400 stays ≥3:1, 500+ ≥4.5:1 on paper). */
+     is at least as dark as Tailwind's gray: 400+ clears 4.5:1 on paper. */
   --color-gray-50: #faf7f2;
   --color-gray-100: #f1ece4;
   --color-gray-200: #e6ddd0;
   --color-gray-300: #d3c8b9;
-  --color-gray-400: #8f857a;
-  --color-gray-500: #6f665c;
+  --color-gray-400: #736a5f;   /* ≥4.5:1 on paper and white (WCAG AA text) */
+  --color-gray-500: #665d53;
   --color-gray-600: #574f47;
   --color-gray-700: #443d37;
   --color-gray-800: #332e2a;
@@ -107,6 +107,14 @@
   }
   table {
     font-variant-numeric: tabular-nums;
+  }
+  input[type='file'] {
+    min-height: 2.75rem;
+  }
+  input[type='file']::file-selector-button {
+    min-height: 2.5rem;
+    margin-right: 0.75rem;
+    border-radius: var(--radius-md);
   }
   h1 {
     letter-spacing: -0.01em;
@@ -199,5 +207,31 @@
   .admin-table td[data-label=''] {
     margin-top: 0.375rem;
     padding-top: 0.625rem;
+  }
+}
+
+/* Finger-sized tap targets on phones (≥40px), without touching each page.
+   In the components layer, so any page that sets its own display/size utility
+   (block, flex, h-*, …) still wins. Links inside running text are left alone. */
+@media (max-width: 639px) {
+  @layer components {
+    main :is(a[href], button, summary):not(p *, li > span *, .prose *) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.5rem;
+      min-width: 2.5rem;
+    }
+    main :is(button, [type='submit']) {
+      justify-content: center;
+    }
+    main label:has(> input[type='checkbox'], > input[type='radio']) {
+      min-height: 2.5rem;
+      align-items: center;
+    }
+    main input[type='checkbox'],
+    main input[type='radio'] {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
   }
 }

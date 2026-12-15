@@ -145,9 +145,9 @@ export async function menuReferencesFor(
 }
 
 export const TARGET_TYPE_LABELS: Record<MenuTargetType, string> = {
-  home: 'Home',
-  catalog: 'Catalog',
-  page: 'Page',
-  product: 'Product',
-  category: 'Category',
+  home: 'Trang chủ',
+  catalog: 'Tất cả sản phẩm',
+  page: 'Trang',
+  product: 'Sản phẩm',
+  category: 'Danh mục',
 };

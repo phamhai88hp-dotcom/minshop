@@ -37,7 +37,7 @@ describe('settings availability', () => {
     expect(stripeConfigured(configured, caps({ vault: true }))).toBe(true);
     expect(featureAvailability('discounts_enabled', configured, caps({ vault: false }))).toEqual({
       available: false,
-      reason: 'Unavailable until Stripe is configured',
+      reason: 'Chưa dùng được cho tới khi cài Stripe',
     });
   });
 
@@ -64,7 +64,7 @@ describe('settings availability', () => {
   it('reports binding-backed features as unavailable when bindings are absent', () => {
     expect(featureAvailability('image_optimize', settings(), caps())).toEqual({
       available: false,
-      reason: 'Unavailable until the IMAGES binding is added',
+      reason: 'Chưa dùng được cho tới khi thêm binding IMAGES',
     });
     expect(semanticSearchAvailable(caps({ ai: true, vectorize: false }))).toBe(false);
     expect(semanticSearchAvailable(caps({ ai: true, vectorize: true }))).toBe(true);

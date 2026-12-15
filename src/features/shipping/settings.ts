@@ -103,7 +103,7 @@ function isAmount(value: unknown): value is number {
 function validateBands(bands: unknown, zoneIndex: number, rateIndex: number) {
   const errors: ShippingValidationError[] = [];
   if (!Array.isArray(bands) || bands.length === 0) {
-    errors.push({ zoneIndex, rateIndex, field: 'bands', message: 'Add at least one weight band.' });
+    errors.push({ zoneIndex, rateIndex, field: 'bands', message: 'Thêm ít nhất một mức khối lượng.' });
     return errors;
   }
   if (bands.length > SHIPPING_LIMITS.bandsPerRate) {
@@ -111,7 +111,7 @@ function validateBands(bands: unknown, zoneIndex: number, rateIndex: number) {
       zoneIndex,
       rateIndex,
       field: 'bands',
-      message: `At most ${SHIPPING_LIMITS.bandsPerRate} bands per service.`,
+      message: `Tối đa ${SHIPPING_LIMITS.bandsPerRate} mức cho mỗi dịch vụ.`,
     });
     return errors;
   }
@@ -119,7 +119,7 @@ function validateBands(bands: unknown, zoneIndex: number, rateIndex: number) {
   bands.forEach((band: WeightBand, bandIndex) => {
     const last = bandIndex === bands.length - 1;
     if (!isAmount(band?.amountCents)) {
-      errors.push({ zoneIndex, rateIndex, bandIndex, field: 'amount', message: 'Enter a price.' });
+      errors.push({ zoneIndex, rateIndex, bandIndex, field: 'amount', message: 'Nhập giá.' });
     }
     if (band?.upToGrams == null) {
       if (!last) {
@@ -128,7 +128,7 @@ function validateBands(bands: unknown, zoneIndex: number, rateIndex: number) {
           rateIndex,
           bandIndex,
           field: 'upTo',
-          message: 'Only the last band can have no maximum.',
+          message: 'Chỉ mức cuối cùng được để trống khối lượng tối đa.',
         });
       }
       return;
@@ -139,7 +139,7 @@ function validateBands(bands: unknown, zoneIndex: number, rateIndex: number) {
         rateIndex,
         bandIndex,
         field: 'upTo',
-        message: 'Enter a weight above zero.',
+        message: 'Nhập khối lượng lớn hơn 0.',
       });
       return;
     }
@@ -149,7 +149,7 @@ function validateBands(bands: unknown, zoneIndex: number, rateIndex: number) {
         rateIndex,
         bandIndex,
         field: 'upTo',
-        message: 'Each band must be heavier than the one above it.',
+        message: 'Mỗi mức phải nặng hơn mức phía trên.',
       });
     }
     previous = band.upToGrams;
@@ -163,22 +163,22 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
   const errors: ShippingValidationError[] = [];
 
   if (typeof doc.enabled !== 'boolean') {
-    errors.push({ field: 'document', message: 'Enabled must be true or false.' });
+    errors.push({ field: 'document', message: 'Trạng thái bật/tắt không hợp lệ.' });
   }
   if (!Number.isSafeInteger(doc.packageWeightGrams) || doc.packageWeightGrams < 0) {
-    errors.push({ field: 'packageWeight', message: 'Enter a package weight of zero or more.' });
+    errors.push({ field: 'packageWeight', message: 'Nhập khối lượng bao bì từ 0 trở lên.' });
   }
   if (!Array.isArray(doc.zones)) {
-    errors.push({ field: 'document', message: 'Zones must be a list.' });
+    errors.push({ field: 'document', message: 'Danh sách vùng không hợp lệ.' });
     return errors;
   }
   if (doc.zones.length > SHIPPING_LIMITS.zones) {
-    errors.push({ field: 'document', message: `At most ${SHIPPING_LIMITS.zones} zones.` });
+    errors.push({ field: 'document', message: `Tối đa ${SHIPPING_LIMITS.zones} vùng.` });
   }
   if (doc.enabled && doc.zones.length === 0) {
     errors.push({
       field: 'document',
-      message: 'Add at least one zone with one rate before turning shipping on.',
+      message: 'Thêm ít nhất một vùng có một biểu phí trước khi bật giao hàng.',
     });
   }
 
@@ -189,28 +189,28 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
   doc.zones.forEach((zone, zoneIndex) => {
     const name = (zone?.name ?? '').trim();
     if (!name) {
-      errors.push({ zoneIndex, field: 'name', message: 'Name this zone.' });
+      errors.push({ zoneIndex, field: 'name', message: 'Đặt tên cho vùng này.' });
     } else if (name.length > SHIPPING_LIMITS.zoneName) {
       errors.push({
         zoneIndex,
         field: 'name',
-        message: `Keep the name under ${SHIPPING_LIMITS.zoneName} characters.`,
+        message: `Tên dưới ${SHIPPING_LIMITS.zoneName} ký tự.`,
       });
     } else if (names.has(name.toLowerCase())) {
-      errors.push({ zoneIndex, field: 'name', message: 'Another zone already uses this name.' });
+      errors.push({ zoneIndex, field: 'name', message: 'Đã có vùng khác dùng tên này.' });
     } else {
       names.add(name.toLowerCase());
     }
 
     const zoneCountries = Array.isArray(zone?.countries) ? zone.countries : [];
     if (zoneCountries.length === 0) {
-      errors.push({ zoneIndex, field: 'countries', message: 'Choose at least one destination.' });
+      errors.push({ zoneIndex, field: 'countries', message: 'Chọn ít nhất một nơi giao.' });
     }
     if (zoneCountries.length > SHIPPING_LIMITS.countriesPerZone) {
       errors.push({
         zoneIndex,
         field: 'countries',
-        message: `At most ${SHIPPING_LIMITS.countriesPerZone} countries per zone.`,
+        message: `Tối đa ${SHIPPING_LIMITS.countriesPerZone} quốc gia mỗi vùng.`,
       });
     }
     const hasCatchAll = zoneCountries.includes(CATCH_ALL);
@@ -219,14 +219,14 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
         errors.push({
           zoneIndex,
           field: 'countries',
-          message: 'Rest of world cannot be combined with specific countries.',
+          message: '"Các nước còn lại" không đi chung với quốc gia cụ thể.',
         });
       }
       if (catchAllIndex >= 0) {
         errors.push({
           zoneIndex,
           field: 'countries',
-          message: 'Only one zone can be Rest of world.',
+          message: 'Chỉ một vùng được là "Các nước còn lại".',
         });
       }
       catchAllIndex = zoneIndex;
@@ -242,7 +242,7 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
         errors.push({
           zoneIndex,
           field: 'countries',
-          message: `${countryName(cc)} is already in another zone.`,
+          message: `${countryName(cc)} đã nằm trong vùng khác.`,
         });
       }
       countries.add(cc);
@@ -250,11 +250,11 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
 
     const rates = Array.isArray(zone?.rates) ? zone.rates : [];
     if (rates.length === 0) {
-      errors.push({ zoneIndex, field: 'document', message: 'Add at least one shipping rate.' });
+      errors.push({ zoneIndex, field: 'document', message: 'Thêm ít nhất một biểu phí giao hàng.' });
     }
     const freeOver = zone?.freeOverCents;
     if (freeOver != null && (!isAmount(freeOver) || freeOver <= 0)) {
-      errors.push({ zoneIndex, field: 'freeOver', message: 'Enter an amount above zero.' });
+      errors.push({ zoneIndex, field: 'freeOver', message: 'Nhập số tiền lớn hơn 0.' });
     }
     const resolved = rates.length + (freeOver != null ? 1 : 0);
     if (resolved > SHIPPING_LIMITS.resolvedOptionsPerZone) {
@@ -271,20 +271,20 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
     rates.forEach((rate, rateIndex) => {
       const label = (rate?.label ?? '').trim();
       if (!label) {
-        errors.push({ zoneIndex, rateIndex, field: 'label', message: 'Name this rate.' });
+        errors.push({ zoneIndex, rateIndex, field: 'label', message: 'Đặt tên cho biểu phí này.' });
       } else if (label.length > SHIPPING_LIMITS.rateLabel) {
         errors.push({
           zoneIndex,
           rateIndex,
           field: 'label',
-          message: `Keep the label under ${SHIPPING_LIMITS.rateLabel} characters.`,
+          message: `Tên dưới ${SHIPPING_LIMITS.rateLabel} ký tự.`,
         });
       } else if (labels.has(label.toLowerCase())) {
         errors.push({
           zoneIndex,
           rateIndex,
           field: 'label',
-          message: 'Another rate in this zone uses this label.',
+          message: 'Vùng này đã có biểu phí khác cùng tên.',
         });
       } else if (freeOver != null && label.toLowerCase() === FREE_SHIPPING_LABEL.toLowerCase()) {
         // The free option is synthesized under this exact label; a configured rate
@@ -302,12 +302,12 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
       const pricing = rate?.pricing;
       if (pricing?.type === 'flat' || pricing?.type === 'pickup') {
         if (!isAmount(pricing.amountCents)) {
-          errors.push({ zoneIndex, rateIndex, field: 'amount', message: 'Enter a price.' });
+          errors.push({ zoneIndex, rateIndex, field: 'amount', message: 'Nhập giá.' });
         }
       } else if (pricing?.type === 'weight') {
         errors.push(...validateBands(pricing.bands, zoneIndex, rateIndex));
       } else {
-        errors.push({ zoneIndex, rateIndex, field: 'amount', message: 'Choose a pricing mode.' });
+        errors.push({ zoneIndex, rateIndex, field: 'amount', message: 'Chọn cách tính giá.' });
       }
     });
   });
@@ -316,7 +316,7 @@ export function validateShippingDocument(doc: RuntimeShippingConfig): ShippingVa
     errors.push({
       zoneIndex: catchAllIndex,
       field: 'countries',
-      message: 'Rest of world must be the last zone.',
+      message: '"Các nước còn lại" phải là vùng cuối cùng.',
     });
   }
 
@@ -447,7 +447,7 @@ export function validateBuildTimeShipping(cfg: ShippingConfig): string | null {
     zones: cfg.zones.map((zone, index) => ({
       // Build-time zones have no names; supply one so name rules cannot fail a
       // configuration the merchant has no way to edit from here.
-      name: zone.name ?? `Zone ${index + 1}`,
+      name: zone.name ?? `Vùng ${index + 1}`,
       countries: zone.countries,
       rates: zone.rates.map((rate) =>
         'pricing' in rate
@@ -473,7 +473,7 @@ export function validateBuildTimeShipping(cfg: ShippingConfig): string | null {
     (e) =>
       e.field !== 'name' &&
       !(
-        e.message === 'Add at least one shipping rate.' &&
+        e.message === 'Thêm ít nhất một biểu phí giao hàng.' &&
         e.zoneIndex != null &&
         thresholdOnly.has(e.zoneIndex)
       ),
@@ -779,9 +779,9 @@ export function migrationCandidate(
 /** Deterministic name for a legacy zone: the country for a single-country zone,
  *  "Rest of world" for a catch-all, and a positional fallback otherwise. */
 export function legacyZoneName(countries: string[], index: number): string {
-  if (countries.length === 1 && countries[0] === CATCH_ALL) return 'Rest of world';
+  if (countries.length === 1 && countries[0] === CATCH_ALL) return 'Các nước còn lại';
   if (countries.length === 1 && isCountryCode(countries[0]!)) return countryName(countries[0]!);
-  return `Zone ${index + 1}`;
+  return `Vùng ${index + 1}`;
 }
 
 // ── Form parsing ─────────────────────────────────────────────────────────────
@@ -844,7 +844,7 @@ export function parseShippingForm(
     if (freeOverValue !== '') {
       const major = Number(freeOverValue);
       if (!Number.isFinite(major) || major < 0) {
-        errors.push({ zoneIndex, field: 'freeOver', message: 'Enter an amount above zero.' });
+        errors.push({ zoneIndex, field: 'freeOver', message: 'Nhập số tiền lớn hơn 0.' });
       } else {
         freeOverCents = toMinorUnits(major, currency);
       }
@@ -890,7 +890,7 @@ export function parseShippingForm(
               field: 'upTo',
               message:
                 parsed.status === 'blank'
-                  ? 'Enter a maximum weight.'
+                  ? 'Nhập khối lượng tối đa.'
                   : weightErrorMessage(parsed.reason, unit),
             });
             upToGrams = Number.NaN;
@@ -957,13 +957,13 @@ export function weightErrorMessage(
 ): string {
   switch (reason) {
     case 'negative':
-      return 'Weight cannot be negative.';
+      return 'Khối lượng không được âm.';
     case 'precision':
-      return `Too many decimal places for ${unit}.`;
+      return `Quá nhiều chữ số thập phân cho ${unit}.`;
     case 'over_limit':
-      return 'That weight is too heavy for parcel shipping.';
+      return 'Khối lượng này quá nặng để gửi bưu kiện.';
     default:
-      return 'Enter a weight as a number.';
+      return 'Nhập khối lượng bằng số.';
   }
 }
 

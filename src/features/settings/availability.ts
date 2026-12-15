@@ -45,18 +45,18 @@ export function featureAvailability(
   if (key === 'discounts_enabled' || key === 'tax_enabled') {
     return stripeConfigured(settings, caps)
       ? { available: true }
-      : { available: false, reason: 'Unavailable until Stripe is configured' };
+      : { available: false, reason: 'Chưa dùng được cho tới khi cài Stripe' };
   }
   if (key === 'accounts_enabled') {
     if (!caps.authSecret) {
-      return { available: false, reason: 'Unavailable until AUTH_SECRET is set' };
+      return { available: false, reason: 'Chưa dùng được cho tới khi đặt AUTH_SECRET' };
     }
     if (!emailConfigured(settings, caps)) {
-      return { available: false, reason: 'Unavailable until email is enabled and configured' };
+      return { available: false, reason: 'Chưa dùng được cho tới khi bật và cài email' };
     }
   }
   if (key === 'image_optimize' && !caps.images) {
-    return { available: false, reason: 'Unavailable until the IMAGES binding is added' };
+    return { available: false, reason: 'Chưa dùng được cho tới khi thêm binding IMAGES' };
   }
   return { available: true };
 }

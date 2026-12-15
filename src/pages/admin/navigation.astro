@@ -79,9 +79,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   {
     key: 'header',
     title: 'Đầu trang',
-    note: `Up to ${MENU_CAPS.header} items — the header also holds your logo, search, and cart.`,
+    note: `Tối đa ${MENU_CAPS.header} mục — đầu trang còn có logo, ô tìm kiếm và giỏ hàng.`,
   },
-  { key: 'footer', title: 'Chân trang', note: `Up to ${MENU_CAPS.footer} items.` },
+  { key: 'footer', title: 'Chân trang', note: `Tối đa ${MENU_CAPS.footer} mục.` },
 ];
 ---
 
@@ -89,8 +89,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   <div class="mb-8">
     <h1 class="font-serif text-3xl tracking-tight">Menu điều hướng</h1>
     <p class="mt-2 text-sm text-gray-500">
-      Choose what appears in your header and footer. Changes appear on the storefront within a
-      minute.
+      Chọn những mục hiện ở đầu và cuối trang web. Thay đổi hiện trên web trong vòng 1 phút.
     </p>
   </div>
 
@@ -208,7 +207,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
           maxlength={MAX_MENU_LABEL}
           data-label-input
           placeholder={
-            initialDefaultLabel ? `Defaults to “${initialDefaultLabel}”` : 'Defaults to its name'
+            initialDefaultLabel ? `Mặc định là “${initialDefaultLabel}”` : 'Mặc định là tên của nó'
           }
           class="mt-1 block rounded-md border border-line px-3 py-2 text-sm normal-case tracking-normal"
         />
@@ -231,7 +230,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         value="add"
         data-add-button
         disabled={nothingToAdd}
-        title={nothingToAdd ? 'Nothing matches — clear or widen your search' : undefined}
+        title={nothingToAdd ? 'Không có kết quả — xoá hoặc mở rộng từ khoá' : undefined}
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand"
       >
         Add
@@ -476,14 +475,14 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             ? ''
             : (picker.select.selectedOptions[0]?.textContent ?? ''))
         : (singletonLabels[typeSel.value] ?? '');
-      labelInput.placeholder = name ? `Defaults to \u201C${name}\u201D` : 'Defaults to its name';
+      labelInput.placeholder = name ? `Mặc định là \u201C${name}\u201D` : 'Mặc định là tên của nó';
     };
 
     const setAddEnabled = (enabled: boolean) => {
       if (!addButton) return;
       addButton.disabled = !enabled;
       if (enabled) addButton.removeAttribute('title');
-      else addButton.title = 'Nothing matches — clear or widen your search';
+      else addButton.title = 'Không có kết quả — xoá hoặc mở rộng từ khoá';
     };
 
     const apply = () => {

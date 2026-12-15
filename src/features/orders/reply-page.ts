@@ -26,7 +26,7 @@ function render() {
     const card = document.createElement('article');
     card.className = 'rounded border border-line p-3';
     const h = document.createElement('h2'); h.className = 'text-sm font-medium'; h.textContent = `${t.grp} · ${t.title}`;
-    const ta = document.createElement('textarea'); ta.rows = 5; ta.className = 'mt-2 block w-full rounded border border-line p-2 text-sm';
+    const ta = document.createElement('textarea'); ta.rows = 5; ta.className = 'mt-2 block w-full rounded border border-line p-2 text-sm'; ta.setAttribute('aria-label', `Nội dung mẫu: ${t.title}`);
     ta.value = fillTemplate(t.body, p, data.origin, data.techniques);
     const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mt-2 rounded bg-brand px-4 py-2 text-sm text-white'; btn.textContent = 'Sao chép';
     btn.addEventListener('click', async () => {
