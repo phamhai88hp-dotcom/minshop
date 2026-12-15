@@ -34,8 +34,7 @@ function formatSize(bytes: number | null): string | null {
     <div>
       <h1 class="font-serif text-3xl tracking-tight">Thư viện ảnh</h1>
       <p class="mt-1 text-sm text-gray-500">
-        {total} file{total === 1 ? '' : 's'}. Deleting here removes the file everywhere —
-        it is refused while anything still uses it.
+        {total} tệp. Xoá ở đây là xoá khỏi mọi nơi — không xoá được khi tệp vẫn đang được dùng.
       </p>
     </div>
   </div>
@@ -56,6 +55,7 @@ function formatSize(bytes: number | null): string | null {
   >
     <input
       type="file"
+      aria-label="Chọn ảnh để tải lên"
       name="files"
       accept="image/jpeg,image/png,image/webp,image/gif"
       multiple

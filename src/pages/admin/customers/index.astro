@@ -46,10 +46,10 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
           <a href={sortHref('orders')} class="hover:text-brand">Đơn hàng{arrow('orders')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('lifetime')} class="hover:text-brand">Lifetime value{arrow('lifetime')}</a>
+          <a href={sortHref('lifetime')} class="hover:text-brand">Tổng đã mua{arrow('lifetime')}</a>
         </th>
         <th class="py-3 font-normal">
-          <a href={sortHref('last')} class="hover:text-brand">Last order{arrow('last')}</a>
+          <a href={sortHref('last')} class="hover:text-brand">Đơn gần nhất{arrow('last')}</a>
         </th>
       </tr>
     </thead>
@@ -66,8 +66,8 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
               </a>
             </td>
             <td data-label="Đơn hàng" class="py-3 pr-4 tabular-nums">{c.orders}</td>
-            <td data-label="Lifetime value" class="py-3 pr-4 tabular-nums">{formatPrice(c.lifetime_cents)}</td>
-            <td data-label="Last order" class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone)}</td>
+            <td data-label="Tổng đã mua" class="py-3 pr-4 tabular-nums">{formatPrice(c.lifetime_cents)}</td>
+            <td data-label="Đơn gần nhất" class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone)}</td>
           </tr>
         ))
       }

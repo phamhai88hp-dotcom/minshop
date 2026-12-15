@@ -216,8 +216,7 @@ const majorAmount = (minor: number) => toMajorUnits(minor, order.currency).toFix
               Refund {formatPrice(remaining, order.currency)} through provider
             </button>
             <p class="mt-2 text-xs text-muted">
-              Sends the money back. For a partial refund, use your provider’s dashboard — it
-              syncs back here automatically.
+              Hoàn tiền cho khách. Muốn hoàn một phần, làm trong trang của cổng thanh toán — kết quả tự cập nhật về đây.
             </p>
           </form>
         )}
@@ -295,8 +294,8 @@ const majorAmount = (minor: number) => toMajorUnits(minor, order.currency).toFix
               </button>
             </div>
             <p class="text-xs text-muted">
-              Use this only if a refund you made at the provider never appeared here. Enter the
-              <strong> tổng tiền đã hoàn đến hiện tại</strong>, not just the latest amount.
+              Chỉ dùng khi khoản hoàn tiền đã làm ở cổng thanh toán không hiện ở đây. Nhập
+              <strong> tổng tiền đã hoàn đến hiện tại</strong>, không phải chỉ số tiền lần gần nhất.
             </p>
           </form>
         )}

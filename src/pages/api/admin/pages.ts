@@ -13,7 +13,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   const article = form.get('content_type') === 'article';
   const title = String(form.get('title') ?? '').trim();
   if (!title) {
-    return redirect(`/admin/pages/new?error=${encodeURIComponent('Title is required.')}`, 303);
+    return redirect(`/admin/pages/new?error=${encodeURIComponent('Cần nhập tiêu đề.')}`, 303);
   }
 
   const slugBase = String(form.get('slug') ?? '').trim() || title;

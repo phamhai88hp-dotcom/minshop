@@ -21,11 +21,11 @@ const prefill = request && request.state === 'new' ? requestToDraft(request) : n
   </p>
 
   <section id="nt-src" class="my-6 rounded border border-line p-4">
-    <div class="flex flex-wrap gap-2" role="tablist">
-      <button type="button" data-tab="text" class="nt-tab rounded border border-line px-3 py-2" aria-selected="true">Dán tin nhắn</button>
-      <button type="button" data-tab="image" class="nt-tab rounded border border-line px-3 py-2">Ảnh chụp đơn</button>
-      <button type="button" data-tab="sheet" class="nt-tab rounded border border-line px-3 py-2">File Excel / CSV</button>
-      <button type="button" data-tab="manual" class="nt-tab rounded border border-line px-3 py-2">Nhập tay</button>
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Cách nhập đơn">
+      <button type="button" data-tab="text" class="nt-tab rounded border border-line px-3 py-2" aria-pressed="true">Dán tin nhắn</button>
+      <button type="button" data-tab="image" class="nt-tab rounded border border-line px-3 py-2" aria-pressed="false">Ảnh chụp đơn</button>
+      <button type="button" data-tab="sheet" class="nt-tab rounded border border-line px-3 py-2" aria-pressed="false">File Excel / CSV</button>
+      <button type="button" data-tab="manual" class="nt-tab rounded border border-line px-3 py-2" aria-pressed="false">Nhập tay</button>
     </div>
 
     <div data-pane="text" class="mt-4">
@@ -89,7 +89,7 @@ const prefill = request && request.state === 'new' ? requestToDraft(request) : n
 </AdminLayout>
 
 <style>
-  .nt-tab[aria-selected='true'] { border-color: var(--color-brand, #8a5a3c); font-weight: 600; }
+  .nt-tab[aria-pressed='true'] { border-color: var(--color-brand, #8a5a3c); font-weight: 600; }
 </style>
 
 <script>

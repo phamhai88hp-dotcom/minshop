@@ -62,7 +62,7 @@ const cards = [
     }
   </div>
 
-  {showOrders && (
+  {showOrders && daily.some((d) => d.orders > 0) && (
   <div class="mb-12 rounded-lg border border-line p-5">
     <RevenueChart data={daily} />
   </div>

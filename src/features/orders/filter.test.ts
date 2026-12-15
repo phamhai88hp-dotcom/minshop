@@ -10,11 +10,11 @@ const parse = (qs: string) => parseOrderFilters(new URLSearchParams(qs));
 
 describe('parseOrderFilters', () => {
   it('reads each supported filter', () => {
-    const f = parse('status=refunded&fulfillment=fulfilled&method=lightning&review=1');
+    const f = parse('status=refunded&fulfillment=fulfilled&method=stripe&review=1');
     expect(f).toEqual({
       status: 'refunded',
       fulfillment: 'fulfilled',
-      method: 'lightning',
+      method: 'stripe',
       review: true,
     });
   });

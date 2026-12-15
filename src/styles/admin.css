@@ -21,28 +21,141 @@
    weight here — and no theme may restyle Admin by accident. */
 @import "./themes/_admin.css";
 
-/* Admin's own tokens: the upstream light palette, frozen. These match the
-   default theme's values today, but they are Admin's, not the default theme's —
-   the default theme can evolve without dragging Admin along. */
+/* Admin's own tokens — Nguyệt Thư "gốm" palette (2026-12-15): ivory paper,
+   charcoal ink, terracotta accent. Matches the printed catalogue. Admin keeps
+   its own palette, independent of whichever storefront theme is active. */
 @theme {
-  --color-brand: #111827;
-  --color-brand-hover: #374151;
-  --color-ink: #111827;
-  --color-accent: #2563eb;
-  --color-paper: #faf8f4;
-  --color-line: #e7e2d9;
-  --color-surface: #ffffff;
-  --color-muted: #4b5563;
-  --color-faint: #6b7280;
-  --color-on-brand: #ffffff;
+  --color-brand: #2b2825;        /* charcoal: primary buttons, active nav */
+  --color-brand-hover: #4a443e;
+  --color-ink: #2b2825;
+  --color-accent: #a4502f;       /* terracotta: links, highlights */
+  --color-clay: #b5583a;         /* terracotta fill */
+  --color-clay-soft: #f5e8de;    /* terracotta tint: active/selected */
+  --color-paper: #f7f3ec;        /* ivory page */
+  --color-line: #e6ddd0;         /* warm hairline */
+  --color-surface: #fffdf9;      /* cards, inputs */
+  --color-muted: #5c554d;
+  --color-faint: #756d64;
+  --color-on-brand: #fffdf9;
+
+  /* Warm the neutral scale so every existing gray-* utility on Admin pages
+     follows the ivory/charcoal palette without touching each page. Each step
+     is at least as dark as Tailwind's gray: 400+ clears 4.5:1 on paper. */
+  --color-gray-50: #faf7f2;
+  --color-gray-100: #f1ece4;
+  --color-gray-200: #e6ddd0;
+  --color-gray-300: #d3c8b9;
+  --color-gray-400: #736a5f;   /* ≥4.5:1 on paper and white (WCAG AA text) */
+  --color-gray-500: #665d53;
+  --color-gray-600: #574f47;
+  --color-gray-700: #443d37;
+  --color-gray-800: #332e2a;
+  --color-gray-900: #2b2825;
+  --color-red-600: #b42318;    /* ≥4.5:1 on paper for small "Xoá" links */
 
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     Helvetica, Arial, sans-serif;
-  --font-serif: 'Hoefler Text', 'Iowan Old Style', 'Palatino Linotype', Palatino,
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua',
     Georgia, 'Times New Roman', serif;
 
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
+  --radius: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+}
+
+/* Admin-wide control styling, in the base layer so any utility on an element
+   still wins. One look for every field and button instead of a dozen hand-made
+   variants per page. */
+@layer base {
+  /* Long help text on a wide screen is hard to follow: keep lines near 80 characters. */
+  main p, main li, main dd { max-width: 80ch; }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-feature-settings: 'tnum' 0;
+  }
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], [type='hidden']),
+  select,
+  textarea {
+    background-color: var(--color-surface);
+    border-color: var(--color-line);
+    min-height: 2.75rem; /* 44px touch target */
+    border-radius: var(--radius-md);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  textarea {
+    min-height: 6rem;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--color-clay);
+    box-shadow: 0 0 0 3px rgb(181 88 58 / 0.18);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-clay);
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  button,
+  [type='submit'],
+  .button {
+    border-radius: var(--radius-md);
+    min-height: 2.5rem;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+  input[type='file'] {
+    min-height: 2.75rem;
+  }
+  input[type='file']::file-selector-button {
+    min-height: 2.5rem;
+    margin-right: 0.75rem;
+    border-radius: var(--radius-md);
+  }
+  h1 {
+    letter-spacing: -0.01em;
+  }
+}
+
+/* iPhone Safari zooms the page when a focused field's text is under 16px.
+   Keep every field at 16px on phones so tapping a field never zooms. */
+@media (max-width: 639px) {
+  input:not([type='checkbox'], [type='radio'], [type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Vietnamese reads poorly in spaced-out capitals (stacked diacritics, e.g.
+   "ĐƠN HÀNG GẦN ĐÂY"). Admin labels are written in sentence case, so drop the
+   all-caps + wide tracking that the upstream template uses everywhere. Inputs
+   that force capitals (country codes) keep it. */
+.uppercase:not(input) {
+  text-transform: none;
+}
+.tracking-widest,
+.tracking-wider,
+.tracking-\[0\.2em\],
+.tracking-\[0\.25em\] {
+  letter-spacing: 0.01em;
+}
+
+/* Cards: a raised ivory-white surface with a hairline and a soft shadow. */
+@layer components {
+  .rounded-lg.border,
+  .rounded-xl.border {
+    background-color: var(--color-surface);
+    box-shadow: 0 1px 2px rgb(43 40 37 / 0.04);
+  }
 }
 
 @import "./base.css";
@@ -50,4 +163,79 @@
 /* Entry marker — see the note in global.css. */
 :root {
   --minshop-css-entry: admin;
+}
+
+/* Phone lists (products, orders, customers…): each row is a compact card —
+   title across the top, then the figures two per line with a small label
+   above each value, actions on their own line. Overrides the stacked
+   one-figure-per-line cards from base.css, which made a 2-product list
+   scroll for two screens. */
+@media (max-width: 639px) {
+  .admin-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem 0.875rem;
+    box-shadow: 0 1px 2px rgb(43 40 37 / 0.04);
+  }
+  .admin-table td {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.125rem;
+    padding-block: 0.375rem;
+    text-align: left;
+  }
+  .admin-table td + td {
+    border-top: 0;
+  }
+  .admin-table td::before {
+    color: var(--color-faint);
+    font-size: 0.75rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .admin-table td:first-child,
+  .admin-table td[data-label=''],
+  .admin-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .admin-table td:first-child {
+    padding-top: 0;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-line);
+    margin-bottom: 0.25rem;
+  }
+  .admin-table td[data-label=''] {
+    margin-top: 0.375rem;
+    padding-top: 0.625rem;
+  }
+}
+
+/* Finger-sized tap targets on phones (≥40px), without touching each page.
+   In the components layer, so any page that sets its own display/size utility
+   (block, flex, h-*, …) still wins. Links inside running text are left alone. */
+@media (max-width: 639px) {
+  @layer components {
+    main :is(a[href], button, summary):not(p *, li > span *, .prose *) {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.5rem;
+      min-width: 2.5rem;
+    }
+    main :is(button, [type='submit']) {
+      justify-content: center;
+    }
+    main label:has(> input[type='checkbox'], > input[type='radio']) {
+      min-height: 2.5rem;
+      align-items: center;
+    }
+    main input[type='checkbox'],
+    main input[type='radio'] {
+      width: 1.25rem;
+      height: 1.25rem;
+    }
+  }
 }

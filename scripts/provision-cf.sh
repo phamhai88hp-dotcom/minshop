@@ -81,7 +81,7 @@ echo "▸ [5/5] Deploying + setting AUTH_SECRET + SECRETS_KEK…"
 $W deploy
 openssl rand -base64 32 | $W secret put AUTH_SECRET
 # Key-encryption key for the in-dashboard payment-key vault (features/secrets).
-# With this set, the store owner can paste Stripe/OpenNode keys in Settings and
+# With this set, the store owner can paste Stripe keys in Settings and
 # they're stored AES-GCM-encrypted in D1 — no further `wrangler secret put` needed.
 openssl rand -base64 32 | $W secret put SECRETS_KEK
 

@@ -10,12 +10,12 @@ import { recordPaidWebhookOrder } from '../../../features/orders/recordWebhook';
 
 export const prerender = false;
 
-const METHODS: PaymentMethod[] = ['stripe', 'lightning', 'opennode'];
+const METHODS: PaymentMethod[] = ['stripe'];
 
 // Per-provider webhook: POST /api/webhook/<method>. Lets multiple rails run at
 // once — each posts to its OWN path, because a single endpoint can only verify
 // one provider's signature. Point each provider's webhook config at its path
-// (Stripe dashboard → /api/webhook/stripe, the Lightning mint → /api/webhook/lightning).
+// (Stripe dashboard → /api/webhook/stripe).
 export const POST: APIRoute = async ({ request, params }) => {
   const method = params.provider as PaymentMethod;
   const settings = await getStoreSettings(env.DB);
