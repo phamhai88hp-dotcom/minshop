@@ -19,14 +19,14 @@ export interface PageFields {
  */
 export function parsePageForm(form: FormData): { data: PageFields } | { error: string } {
   const title = String(form.get('title') ?? '').trim();
-  if (!title) return { error: 'Title is required.' };
+  if (!title) return { error: 'Cần nhập tiêu đề.' };
   if (title.length > MAX_TITLE) {
-    return { error: `Title must be ${MAX_TITLE} characters or fewer.` };
+    return { error: `Tiêu đề tối đa ${MAX_TITLE} ký tự.` };
   }
 
   const body = String(form.get('body_markdown') ?? '');
   if (body.length > MAX_BODY) {
-    return { error: `Page content must be ${MAX_BODY.toLocaleString()} characters or fewer.` };
+    return { error: `Nội dung tối đa ${MAX_BODY.toLocaleString('vi-VN')} ký tự.` };
   }
 
   return {

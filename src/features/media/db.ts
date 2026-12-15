@@ -190,8 +190,8 @@ export async function attachMediaToProduct(
   // Nothing inserted — say which of the two guards refused.
   const media = await getMedia(db, mediaId);
   return media
-    ? { ok: false, error: 'That image is already in this product’s gallery.' }
-    : { ok: false, error: 'That image is no longer in the media library.' };
+    ? { ok: false, error: 'Ảnh này đã có trong bộ ảnh của sản phẩm.' }
+    : { ok: false, error: 'Ảnh này không còn trong thư viện ảnh.' };
 }
 
 /**

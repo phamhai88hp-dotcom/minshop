@@ -164,7 +164,7 @@ const willEmailCustomer =
     href="/admin/orders"
     class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
   >
-    &larr; Back to orders
+    &larr; Quay lại danh sách đơn
   </a>
   {/* Refund controls all live in the Refunds panel below, so the one button
       that moves money can't sit next to bookkeeping ones that don't. */}
@@ -318,7 +318,7 @@ const willEmailCustomer =
     {
       labelUnreconciled && labelRecord && (
         <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p class="mb-2 font-medium">A purchased label is not reflected on this order</p>
+          <p class="mb-2 font-medium">Có nhãn vận chuyển đã mua nhưng chưa gắn vào đơn này</p>
           <p class="mb-2">
             {labelRecord.provider} {labelRecord.service}
             {labelRecord.amount_cents != null && <> · {formatPrice(labelRecord.amount_cents)}</>}
@@ -326,9 +326,7 @@ const willEmailCustomer =
             {' '}· Shippo transaction <code class="text-xs">{labelRecord.transaction_id}</code>
           </p>
           <p class="mb-2">
-            The order changed state (refunded or fulfilled another way) while this label was being
-            bought, so its tracking was not applied. The charge is real — void the label in Shippo
-            if it won’t be used.
+            Đơn đã đổi trạng thái (đã hoàn tiền hoặc giao cách khác) trong lúc mua nhãn, nên mã vận đơn chưa được gắn. Tiền nhãn đã bị trừ thật — nếu không dùng, hãy huỷ nhãn trong Shippo.
           </p>
           {labelRecord.label_url && (
             <a href={labelRecord.label_url} target="_blank" rel="noopener" class="font-medium underline">
@@ -342,9 +340,8 @@ const willEmailCustomer =
       !canLabel && labelUncertain && labelRecord && (
         <div class="mb-4 space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <p>
-            A label purchase for this order did not complete cleanly
-            {labelRecord.error && <> ({labelRecord.error})</>} — it <strong>may</strong> have been
-            charged (Shippo order reference <code class="text-xs">{order.public_id}</code>).
+            Lần mua nhãn vận chuyển cho đơn này chưa hoàn tất
+            {labelRecord.error && <> ({labelRecord.error})</>} — <strong>có thể</strong> đã bị trừ tiền (mã tham chiếu Shippo <code class="text-xs">{order.public_id}</code>).
           </p>
           <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
             <input type="hidden" name="_action" value="label_reconcile" />
@@ -353,17 +350,14 @@ const willEmailCustomer =
             </button>
           </form>
           <details class="text-xs text-amber-900/80">
-            <summary class="cursor-pointer">The request never reached Shippo? (risk-bearing override)</summary>
+            <summary class="cursor-pointer">Yêu cầu chưa tới được Shippo? (bỏ qua, tự chịu rủi ro)</summary>
             <p class="mt-2">
-              Force-discarding abandons the single-purchase guarantee for this order: if the
-              lost request did reach Shippo and completes later, that label will exist only
-              in your Shippo dashboard and will not be recorded here. Reconcile first when
-              in doubt.
+              Bỏ qua nghĩa là không còn bảo đảm chỉ mua một nhãn cho đơn này: nếu yêu cầu thật ra đã tới Shippo và hoàn tất sau, nhãn đó chỉ có trong trang Shippo, không ghi ở đây. Chưa chắc thì hãy đối soát trước.
             </p>
             <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
               <input type="hidden" name="_action" value="label_force_discard" />
               <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium uppercase tracking-wider hover:bg-amber-100">
-                I accept the risk — force discard
+                Tôi chấp nhận rủi ro — bỏ qua
               </button>
             </form>
           </details>
@@ -410,16 +404,13 @@ const willEmailCustomer =
               <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">Mua nhãn vận chuyển</p>
               {labelInFlight ? (
                 <p class="rounded-md border border-line bg-paper px-3 py-2 text-gray-600">
-                  A label purchase is in progress for this order. Refresh in a moment — if it
-                  doesn’t complete within a couple of minutes it can be reconciled here.
+                  Đang mua nhãn vận chuyển cho đơn này. Tải lại trang sau ít phút — nếu vài phút vẫn chưa xong thì đối soát tại đây.
                 </p>
               ) : labelUncertain ? (
                 <div class="space-y-3">
                   <p class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
-                    A label purchase for this order did not complete cleanly
-                    {labelRecord?.error && <> ({labelRecord.error})</>} — it <strong>may</strong> have
-                    been charged. Reconciling asks Shippo directly: a found label is recorded here
-                    and the order fulfilled; a confirmed no-purchase reopens rate fetching.
+                    Lần mua nhãn vận chuyển cho đơn này chưa hoàn tất
+                    {labelRecord?.error && <> ({labelRecord.error})</>} — <strong>có thể</strong> đã bị trừ tiền. Bấm đối soát để hỏi thẳng Shippo: nếu có nhãn thì ghi vào đây và đánh dấu đã giao; nếu chắc chắn chưa mua thì được lấy giá cước lại.
                   </p>
                   <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
                     <input type="hidden" name="_action" value="label_reconcile" />
@@ -428,17 +419,14 @@ const willEmailCustomer =
                     </button>
                   </form>
                   <details class="text-xs text-amber-900/80">
-                    <summary class="cursor-pointer">The request never reached Shippo? (risk-bearing override)</summary>
+                    <summary class="cursor-pointer">Yêu cầu chưa tới được Shippo? (bỏ qua, tự chịu rủi ro)</summary>
                     <p class="mt-2">
-                      Force-discarding abandons the single-purchase guarantee for this order: if the
-                      lost request did reach Shippo and completes later, that label will exist only
-                      in your Shippo dashboard and will not be recorded here. Reconcile first when
-                      in doubt.
+                      Bỏ qua nghĩa là không còn bảo đảm chỉ mua một nhãn cho đơn này: nếu yêu cầu thật ra đã tới Shippo và hoàn tất sau, nhãn đó chỉ có trong trang Shippo, không ghi ở đây. Chưa chắc thì hãy đối soát trước.
                     </p>
                     <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
                       <input type="hidden" name="_action" value="label_force_discard" />
                       <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium uppercase tracking-wider hover:bg-amber-100">
-                        I accept the risk — force discard
+                        Tôi chấp nhận rủi ro — bỏ qua
                       </button>
                     </form>
                   </details>
@@ -558,8 +546,7 @@ const willEmailCustomer =
                     Xem mức phí
                   </button>
                   <p class="text-xs text-gray-500">
-                    Address and box size are remembered for the next label. Weight is prefilled
-                    from the order’s recorded shipment weight when there is one.
+                    Địa chỉ và cỡ thùng được nhớ cho lần sau. Cân nặng lấy sẵn từ cân nặng đã ghi của đơn (nếu có).
                   </p>
                 </form>
               )}
@@ -671,8 +658,7 @@ const willEmailCustomer =
             Gửi email liên kết đơn hàng mới
           </button>
           <p class="mt-2 text-xs text-gray-500">
-            Use this if the customer reports a forwarded or leaked link. The old links stop
-            working the moment the new one is issued.
+            Dùng khi khách báo link xem đơn bị chuyển cho người khác hoặc bị lộ. Link cũ hết hiệu lực ngay khi cấp link mới.
           </p>
         </form>
       </div>

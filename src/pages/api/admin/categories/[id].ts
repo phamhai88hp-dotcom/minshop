@@ -40,7 +40,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   let parentId: number | null = null;
   if (parsed.data.parentPublicId) {
     const parent = await getCategoryByPublicId(env.DB, parsed.data.parentPublicId);
-    if (!parent) return fail('That parent category no longer exists.');
+    if (!parent) return fail('Danh mục cha không còn tồn tại.');
     parentId = parent.id;
   }
 
@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (parentId != null) {
     const blocked = new Set(await descendantIds(env.DB, id));
     if (blocked.has(parentId)) {
-      return fail('A category cannot be moved under itself or one of its sub-categories.');
+      return fail('Không thể chuyển danh mục vào chính nó hoặc danh mục con của nó.');
     }
   }
 

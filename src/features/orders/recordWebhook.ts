@@ -11,7 +11,7 @@ import {
   markInventoryReservationPaymentPending,
   markInventoryReservationTerminal,
 } from './reservations';
-import { markPendingSettled } from '../payments/lightning/pending';
+import { markPendingSettled } from '../payments/pending';
 import { purgeStockProductCache } from '../cache/purge';
 
 /**

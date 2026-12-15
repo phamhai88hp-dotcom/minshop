@@ -135,8 +135,6 @@ const destination = stripeDestination(
 const heading = isBuyNow ? 'Mua ngay' : 'Thanh toán';
 const METHOD: Record<string, { label: string; hint: string }> = {
   stripe: { label: 'Thanh toán bằng thẻ', hint: 'Visa, Mastercard, Apple Pay…' },
-  lightning: { label: 'Thanh toán qua Lightning ⚡', hint: 'Tức thì, từ ví Lightning bất kỳ' },
-  opennode: { label: 'Thanh toán bằng Bitcoin', hint: 'On-chain hoặc Lightning (OpenNode)' },
   demo: { label: 'Thanh toán thử', hint: 'Mô phỏng, tạo đơn thử, không thu tiền' },
 };
 ---

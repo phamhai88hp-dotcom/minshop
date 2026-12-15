@@ -27,15 +27,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            mcp/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install storefront dependencies
         run: npm ci
-
-      - name: Install MCP dependencies
-        run: npm ci --prefix mcp
 
       - name: Create isolated Wrangler configuration
         run: |

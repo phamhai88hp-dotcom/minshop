@@ -1,6 +1,6 @@
 ---
 import { getConfig, formatPrice } from '../../../config';
-import type { PendingPayment } from '../lightning/pending';
+import type { PendingPayment } from '../pending';
 
 // Simulated checkout view. Rendered by /pay/[publicId] for demo-backed payments.
 // The form posts back to that same route, which calls settleDemoCheckout().

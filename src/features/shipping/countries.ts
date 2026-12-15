@@ -36,7 +36,7 @@ export function countryName(code: string): string {
   const cc = code.toUpperCase();
   if (displayNames === undefined) {
     try {
-      displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+      displayNames = new Intl.DisplayNames(['vi'], { type: 'region' });
     } catch {
       displayNames = null;
     }
@@ -47,6 +47,6 @@ export function countryName(code: string): string {
 /** Codes with names, sorted for a picker. Built on demand; callers may cache. */
 export function countryOptions(): Array<{ code: string; name: string }> {
   return COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) =>
-    a.name.localeCompare(b.name),
+    a.name.localeCompare(b.name, 'vi'),
   );
 }

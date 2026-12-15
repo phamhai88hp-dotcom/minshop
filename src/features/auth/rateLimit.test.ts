@@ -57,7 +57,7 @@ it('returns a non-cacheable 429 with retry guidance', async () => {
   expect(response.headers.get('retry-after')).toBe('60');
   expect(response.headers.get('cache-control')).toBe('no-store');
   expect(response.headers.get('access-control-allow-origin')).toBe('*');
-  await expect(response.json()).resolves.toEqual({ error: 'Too many requests. Try again shortly.' });
+  await expect(response.json()).resolves.toEqual({ error: 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.' });
 });
 
 it('keeps catalog search 429s readable cross-origin', () => {

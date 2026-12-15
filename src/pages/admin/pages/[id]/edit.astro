@@ -66,7 +66,7 @@ const tools = [
           rel="noopener"
           class="text-sm text-accent hover:underline"
         >
-          View on store ↗
+          Xem trên web ↗
         </a>
       )
     }
@@ -187,7 +187,7 @@ const tools = [
                 preview in split view. */}
             <MediaPicker
               id="page-body"
-              label="Image"
+              label="Ảnh"
               buttonClass="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-brand"
             />
           </div>
@@ -264,11 +264,11 @@ const tools = [
         type="submit"
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        Lưu
       </button>
       <span class="text-xs text-gray-400">
-        Published pages appear in the footer and sitemap. Storefront caching means a change
-        can take up to a minute to appear.
+        Trang đã xuất bản hiện ở chân trang và sitemap. Thay đổi có thể mất tới một phút mới
+        hiện trên web.
       </span>
     </div>
   </form>
@@ -318,7 +318,7 @@ const tools = [
     // and the filename is rarely a good description.
     document.addEventListener('media:selected', (event) => {
       const detail = (event as CustomEvent).detail as { imageKey: string; url: string };
-      const raw = window.prompt('Describe this image for screen readers:', '') ?? '';
+      const raw = window.prompt('Mô tả ngắn cho ảnh (có thể bỏ trống):', '') ?? '';
       // Escape \ [ and ]. A lone ] closes the alt span early; a lone [ opens a
       // link, so "Photo of [blue shirt" turns the rest into a link instead of
       // an image. The backslash has to be escaped too or it eats the next char.

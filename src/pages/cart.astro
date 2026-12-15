@@ -25,8 +25,6 @@ const firstReady = methods.find(ready);
 const methodRows = methods.map((m) => ({ m, ready: ready(m), primary: m === firstReady }));
 const METHOD: Record<string, { label: string; hint: string; setupHint: string }> = {
   stripe: { label: 'Thanh toán bằng thẻ', hint: 'Visa, Mastercard, Apple Pay và các phương thức khác', setupHint: 'Thiết lập thanh toán thẻ' },
-  lightning: { label: 'Thanh toán Lightning ⚡', hint: 'Tức thì — từ ví Lightning bất kỳ', setupHint: 'Thiết lập Lightning' },
-  opennode: { label: 'Thanh toán Bitcoin', hint: 'On-chain hoặc Lightning (OpenNode)', setupHint: 'Thiết lập OpenNode' },
   demo: { label: 'Thanh toán thử nghiệm', hint: 'Mô phỏng — tạo đơn thử nghiệm, không thu tiền', setupHint: '' },
 };
 

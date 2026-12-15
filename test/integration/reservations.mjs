@@ -12,7 +12,7 @@ import {
 } from '../../src/features/orders/reservations.ts';
 import { reservationItems } from '../../src/features/orders/reservationItems.ts';
 import { recordPaidOrder } from '../../src/features/orders/db.ts';
-import { pendingToPaidOrder } from '../../src/features/payments/lightning/pending.ts';
+import { pendingToPaidOrder } from '../../src/features/payments/pending.ts';
 import {
   claimNotification,
   markNotificationSent,

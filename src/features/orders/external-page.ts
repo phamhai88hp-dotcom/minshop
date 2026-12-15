@@ -30,7 +30,7 @@ let requestId: number | null = prefill ? Number(prefill.dataset.request) || null
 // ---------------------------------------------------------------- tabs
 for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-tab')) {
   b.addEventListener('click', () => {
-    for (const x of document.querySelectorAll<HTMLButtonElement>('.nt-tab')) x.setAttribute('aria-selected', String(x === b));
+    for (const x of document.querySelectorAll<HTMLButtonElement>('.nt-tab')) x.setAttribute('aria-pressed', String(x === b));
     for (const p of document.querySelectorAll<HTMLElement>('[data-pane]')) p.hidden = p.dataset.pane !== b.dataset.tab;
     status('');
   });

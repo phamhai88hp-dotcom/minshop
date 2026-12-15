@@ -15,31 +15,13 @@ interface Guide {
 }
 const GUIDES: Record<string, Guide> = {
   stripe: {
-    title: 'Set up card payments (Stripe)',
-    intro: 'Accept Visa, Mastercard, Apple Pay and more via Stripe Checkout.',
+    title: 'Thiết lập thanh toán bằng thẻ (Stripe)',
+    intro: 'Nhận Visa, Mastercard, Apple Pay… qua trang thanh toán của Stripe.',
     steps: [
-      'Create a Stripe account and grab your Secret key from dashboard.stripe.com/apikeys.',
-      'Paste it in Admin → Settings → Payment keys (Stripe secret key). It’s stored encrypted in your database.',
-      `Add a webhook endpoint in Stripe pointing at ${origin}/api/webhook/stripe (events: checkout.session.completed, checkout.session.async_payment_succeeded, and charge.refunded — the last one syncs refunds you make in the Stripe Dashboard back to your orders).`,
-      'Paste the signing secret it gives you into Payment keys (Stripe webhook signing secret). The card button goes live automatically.',
-    ],
-  },
-  lightning: {
-    title: 'Set up Lightning payments',
-    intro: 'Take instant Bitcoin Lightning payments from any wallet.',
-    steps: [
-      'Stand up an LNbits instance (or a phoenixd node).',
-      'In Admin → Settings → Payments, set the default rail to Lightning and pick the node (LNbits or phoenixd).',
-      'Enter the node URL in Payment config, and the key (LNbits invoice/read key, or phoenixd password) in Payment keys. The Lightning button goes live automatically.',
-    ],
-  },
-  opennode: {
-    title: 'Set up Bitcoin payments (OpenNode)',
-    intro: 'Hosted on-chain + Lightning checkout via OpenNode.',
-    steps: [
-      'Create an OpenNode account and an API key.',
-      'Paste it in Admin → Settings → Payment keys (OpenNode API key).',
-      `Point its webhook at ${origin}/api/webhook/opennode, and set the default rail to OpenNode in Settings → Payments.`,
+      'Tạo tài khoản Stripe và lấy Secret key ở dashboard.stripe.com/apikeys.',
+      'Dán khoá vào Admin → Cài đặt → Thanh toán (Stripe secret key). Khoá được mã hoá trong cơ sở dữ liệu.',
+      `Trong Stripe, thêm webhook trỏ tới ${origin}/api/webhook/stripe (sự kiện: checkout.session.completed, checkout.session.async_payment_succeeded và charge.refunded — sự kiện cuối giúp khoản hoàn tiền làm trên Stripe tự cập nhật vào đơn).`,
+      'Dán mã ký webhook (whsec_…) vào cùng chỗ. Nút thanh toán thẻ sẽ tự bật.',
     ],
   },
 };
@@ -49,7 +31,7 @@ const guide = GUIDES[method] ?? null;
 <Layout title="Thiết lập thanh toán" description="Cách bật phương thức thanh toán.">
   <div class="mx-auto max-w-xl py-8">
     <a href="/cart" class="text-xs uppercase tracking-widest text-faint hover:text-brand">
-      &larr; Back to cart
+      &larr; Quay lại giỏ hàng
     </a>
 
     {
@@ -72,16 +54,16 @@ const guide = GUIDES[method] ?? null;
         <>
           <h1 class="mt-4 font-serif text-3xl tracking-tight">Thiết lập thanh toán</h1>
           <p class="mt-3 text-muted">
-            This payment method isn't configured yet. Add a real rail (card or Lightning)
-            in Admin → Settings → Payments, or keep using the Demo checkout to try the store.
+            Cách thanh toán này chưa được thiết lập. Chủ cửa hàng bật thanh toán thẻ ở
+            Admin → Cài đặt → Thanh toán, hoặc tiếp tục dùng thanh toán thử nghiệm.
           </p>
         </>
       )
     }
 
     <div class="mt-8 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-      In the meantime, <strong class="font-semibold">Thanh toán thử nghiệm</strong> works right now — it
-      places a real, demo-tagged order so you can see the full flow without charging anyone.
+      Trong lúc chờ, <strong class="font-semibold">Thanh toán thử nghiệm</strong> vẫn dùng được — nó tạo
+      một đơn có nhãn demo để xem trọn quy trình mà không thu tiền ai.
     </div>
   </div>
 </Layout>

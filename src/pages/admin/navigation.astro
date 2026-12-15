@@ -79,9 +79,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   {
     key: 'header',
     title: 'Đầu trang',
-    note: `Up to ${MENU_CAPS.header} items — the header also holds your logo, search, and cart.`,
+    note: `Tối đa ${MENU_CAPS.header} mục — đầu trang còn có logo, ô tìm kiếm và giỏ hàng.`,
   },
-  { key: 'footer', title: 'Chân trang', note: `Up to ${MENU_CAPS.footer} items.` },
+  { key: 'footer', title: 'Chân trang', note: `Tối đa ${MENU_CAPS.footer} mục.` },
 ];
 ---
 
@@ -89,8 +89,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   <div class="mb-8">
     <h1 class="font-serif text-3xl tracking-tight">Menu điều hướng</h1>
     <p class="mt-2 text-sm text-gray-500">
-      Choose what appears in your header and footer. Changes appear on the storefront within a
-      minute.
+      Chọn những mục hiện ở đầu và cuối trang web. Thay đổi hiện trên web trong vòng 1 phút.
     </p>
   </div>
 
@@ -187,7 +186,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             >
               {choices[t].options.length === 0 && (
                 <option value="">
-                  {pickerQuery ? 'No matches' : 'None available'}
+                  {pickerQuery ? 'Không có kết quả' : 'Chưa có mục nào'}
                 </option>
               )}
               {choices[t].options.map((o) => (
@@ -208,7 +207,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
           maxlength={MAX_MENU_LABEL}
           data-label-input
           placeholder={
-            initialDefaultLabel ? `Defaults to “${initialDefaultLabel}”` : 'Defaults to its name'
+            initialDefaultLabel ? `Mặc định là “${initialDefaultLabel}”` : 'Mặc định là tên của nó'
           }
           class="mt-1 block rounded-md border border-line px-3 py-2 text-sm normal-case tracking-normal"
         />
@@ -231,10 +230,10 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         value="add"
         data-add-button
         disabled={nothingToAdd}
-        title={nothingToAdd ? 'Nothing matches — clear or widen your search' : undefined}
+        title={nothingToAdd ? 'Không có kết quả — xoá hoặc mở rộng từ khoá' : undefined}
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand"
       >
-        Add
+        Thêm
         </button>
       </div>
     </form>
@@ -243,9 +242,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       truncated.length > 0 && (
         <p class="mt-3 text-xs text-gray-500">
           {truncated
-            .map((t) => `${TARGET_TYPE_LABELS[t].toLowerCase()}s: showing ${PICKER_LIMIT} of ${choices[t].options.length + choices[t].remaining}`)
+            .map((t) => `${TARGET_TYPE_LABELS[t]}: đang hiện ${PICKER_LIMIT} / ${choices[t].options.length + choices[t].remaining}`)
             .join(' · ')}
-          . Type to filter; press Search all to look beyond that.
+          . Gõ để lọc; bấm Tìm tất cả để tìm thêm.
         </p>
       )
     }
@@ -265,8 +264,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
           {bothRootLinks(loc.key) && (
             <p class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Home and Catalog both point at <code>/</code> right now. They will differ once you
-              set a custom home page in Settings.
+              Mục "Trang chủ" và "Danh mục sản phẩm" đang cùng trỏ tới <code>/</code>. Chúng sẽ khác nhau khi bạn chọn trang chủ riêng trong Cài đặt.
             </p>
           )}
 
@@ -351,9 +349,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                               Lưu
                             </button>
                           </div>
-                          <p class="mt-1 text-[10px] text-gray-500">
-                            Changes only what this menu shows
-                            {item.targetName ? ` — leave blank to use “${item.targetName}”` : ''}.
+                          <p class="mt-1 text-xs text-gray-500">
+                            Chỉ đổi chữ hiện trên menu này
+                            {item.targetName ? ` — để trống thì dùng “${item.targetName}”` : ''}.
                           </p>
                         </form>
                       </details>
@@ -394,13 +392,13 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                       <form
                         method="POST"
                         action="/api/admin/navigation"
-                        onsubmit={`return confirm('Remove ${(item.text || 'this item').replace(/'/g, "\\'")} from the ${loc.title.toLowerCase()} menu?')`}
+                        onsubmit={`return confirm('Bỏ "${(item.text || 'mục này').replace(/'/g, "\\'")}" khỏi ${loc.title.toLowerCase()}?')`}
                       >
                         <input type="hidden" name="_action" value="remove" />
                         <input type="hidden" name="id" value={item.publicId} />
                         <button
                           type="submit"
-                          aria-label={`Remove ${item.text || 'item'}`}
+                          aria-label={`Xoá ${item.text || 'mục này'}`}
                           class="px-1 text-gray-400 hover:text-red-600"
                         >
                           ×
@@ -476,14 +474,14 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             ? ''
             : (picker.select.selectedOptions[0]?.textContent ?? ''))
         : (singletonLabels[typeSel.value] ?? '');
-      labelInput.placeholder = name ? `Defaults to \u201C${name}\u201D` : 'Defaults to its name';
+      labelInput.placeholder = name ? `Mặc định là \u201C${name}\u201D` : 'Mặc định là tên của nó';
     };
 
     const setAddEnabled = (enabled: boolean) => {
       if (!addButton) return;
       addButton.disabled = !enabled;
       if (enabled) addButton.removeAttribute('title');
-      else addButton.title = 'Nothing matches — clear or widen your search';
+      else addButton.title = 'Không có kết quả — xoá hoặc mở rộng từ khoá';
     };
 
     const apply = () => {
@@ -497,7 +495,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       }
       const q = search.value.trim().toLowerCase();
       const matches = q ? picker.all.filter((o) => o.text.toLowerCase().includes(q)) : picker.all;
-      const empty = picker.truncated ? 'No matches here — try Search all' : 'No matches';
+      const empty = picker.truncated ? 'Không có ở đây — thử tìm trong tất cả' : 'Không có kết quả';
       picker.select.replaceChildren(
         ...(matches.length === 0
           ? [new Option(empty, '')]

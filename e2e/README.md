@@ -64,3 +64,23 @@ từ nhánh mặc định); nó chỉ bấm chạy workflow trên `demo-vnd-cera
 cd e2e && QA_BASE_URL=https://minshop.<subdomain>.workers.dev QA_ADMIN_USER=... QA_ADMIN_PASSWORD=... \
   npx playwright test -c playwright.daily.config.ts && node daily/report.mjs
 ```
+
+## Bộ đánh giá tự chấm (`ux-audit/`) — áp dụng cho mọi PR
+
+Máy tự chấm 0–100 cho 7 bộ: 1 tiện dụng điện thoại · 2 thẩm mỹ · 3 giao diện máy tính · 4 chức năng &
+tiện dụng (làm việc thật: thêm SP, sửa giá, nhập kho, thêm/xoá danh mục, tìm đơn, mở đơn, sao chép mẫu,
+báo lỗi) · 5 hiệu quả sửa code (so với nhánh gốc) · 6 bảo mật · 7 bug. Mỗi PR chạy và báo điểm từng bộ.
+
+```sh
+node e2e/ux-audit/code.mjs --out /tmp/danh-gia                     # ở gốc repo: bộ 5 + phần tĩnh bộ 6, 7
+cd e2e && UX_AUDIT_PASSWORD=... node ux-audit/audit.mjs --base http://localhost:8787 --out /tmp/danh-gia \
+  [--write] [--compare /tmp/danh-gia-cu/danh-gia.json]               # bộ 1–4, 6, 7 → report.md
+```
+
+Trên GitHub: Actions → **Bộ đánh giá tự chấm (7 bộ)** → Run workflow (chấm web thật); PR sửa `e2e/ux-audit/`
+tự chạy trên bản xem trước. Điểm ở trang tóm tắt lần chạy. Quy tắc: chạy trên bản xem trước TRƯỚC khi xin gộp.
+
+Mặc định chỉ đọc. `--write` mới chạy các việc có ghi (chỉ dữ liệu mang dấu QA, dọn ngay sau) và thử đăng
+nhập sai 25 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
+Chạy máy cục bộ: thêm `WORKERS_CACHE_DISABLED=1` và `NT_INVENTORY_ENABLED=1` vào `dist/server/.dev.vars`
+cho giống web thật.
