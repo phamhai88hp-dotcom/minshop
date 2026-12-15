@@ -126,6 +126,13 @@ jobs:
         run: |
           title="🔴 Kiểm tra web hằng ngày: có lỗi cần xem"
           fp=$(cat daily-out/fingerprint.txt 2>/dev/null || true)
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != true ]; then
+            # Nothing to report and nothing to close: a clean run stays green.
+            [ -z "$fp" ] && { echo "Không có lỗi: im lặng."; exit 0; }
+            echo "::error::Repo đang tắt Issues nên bot không gửi được thông báo. Bật ở Settings → General → Features → Issues."
+            exit 1
+          fi
+          fp=$(cat daily-out/fingerprint.txt 2>/dev/null || true)
           open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq "[.[] | select(.title == \"$title\" and .user.login == \"github-actions[bot]\")][0].number // empty")
           if [ -z "$fp" ]; then
             if [ -n "$open" ]; then

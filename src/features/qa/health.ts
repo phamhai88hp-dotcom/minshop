@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { coreEnvironment, mediaReadiness } from '../integrations/nt-media';
 import { db as supabase } from '../integrations/nt-media-core.mjs';
 import { isQaProduct } from './core';
+import { parseVideoMarker, videoNeedsWork, VIDEO_MAX_ATTEMPTS } from '../integrations/nt-processor-core';
 
 /**
  * The daily web check (e2e/daily) asks this once a morning: what on the live
@@ -126,6 +127,19 @@ async function mediaFindings(findings: Finding[]) {
       continue;
     }
     if (a.state !== 'verified' || age <= STUCK_MINUTES) continue;
+    if (kind === 'video') {
+      // Videos become web photos through the frame worker (nt-video-frames.ts),
+      // which keeps its progress in nt_ai_runtime, not in nt_jobs.
+      const row = await env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind('video_frames:' + a.id).first<{ value: string }>();
+      const m = parseVideoMarker(row?.value);
+      if (m?.state === 'done') continue;
+      if (m?.state === 'failed' && !videoNeedsWork(m)) {
+        findings.push({ area: 'media', level: 'problem', message: `Lấy ảnh từ video thất bại sau ${m.attempts}/${VIDEO_MAX_ATTEMPTS} lần${m.code ? ` (${m.code})` : ''}: ${skuOf(a)}` });
+      } else if (minutesSince(m ? new Date(m.at).toISOString() : a.created_at) > STUCK_MINUTES) {
+        findings.push({ area: 'media', level: 'problem', message: `Video trên Drive chưa ra ảnh web sau hơn ${STUCK_MINUTES} phút: ${skuOf(a)}` });
+      }
+      continue;
+    }
     const mine = jobs.filter((j) => j.asset_id === a.id);
     const derived = derivatives.filter((d) => d.asset_id === a.id);
     const stuck = mine.filter((j) => (j.state === 'queued' || j.state === 'running') && minutesSince(j.created_at) > STUCK_MINUTES);

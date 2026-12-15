@@ -219,6 +219,8 @@ export interface ProductDetailModel {
   /** More than one image means the gallery renderer; one or none is the single
    *  hero. The distinction is the template's to make. */
   images: StorefrontGalleryImage[];
+  /** Short muted clip shown in the gallery like a moving photo, or null. */
+  video?: { src: string; poster: string | null } | null;
   /** Hero for the single-image case, already resolved. */
   heroImage: StorefrontImage;
   related: ProductCardModel[];

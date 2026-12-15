@@ -63,9 +63,15 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
       })
       .toBe('xong');
     const aiError = await fill.locator('.text-red-700').allInnerTexts();
-    expect(aiError, 'AI điền form báo lỗi: ' + aiError.join(' ')).toEqual([]);
-    await expect(fill).toContainText('AI đã điền');
-    await expect(form.locator('[name="height_mm"]'), 'AI không điền chiều cao (30 phân = 300 mm)').toHaveValue('300');
+    // Every free AI out of quota is a provider limit, not a broken website:
+    // note it on the report and go on (Hải still fills the form by hand).
+    const quotaOut = aiError.some((t) => t.includes('AI tạm hết lượt miễn phí'));
+    if (quotaOut) info.annotations.push({ type: 'AI điền form', description: 'Cảnh báo: mọi AI miễn phí đang hết lượt, bỏ qua bước này' });
+    else {
+      expect(aiError, 'AI điền form báo lỗi: ' + aiError.join(' ')).toEqual([]);
+      await expect(fill).toContainText('AI đã điền');
+      await expect(form.locator('[name="height_mm"]'), 'AI không điền chiều cao (30 phân = 300 mm)').toHaveValue('300');
+    }
   }
 
   // 2. The fields a person always fills, with the QA marks.
@@ -169,4 +175,48 @@ test('Lưu cấu hình (Nạp ảnh gốc → Thiết lập kết nối): báo l
     throw new Error('Lưu cấu hình không thành công: ' + (await page.locator('#nt-log').innerText()));
   });
   await expect(page.locator('#nt-log')).toHaveText('');
+});
+
+test('Nhập đơn ngoài: AI đọc tin nhắn và đọc file CSV, không lưu đơn nào', async ({}, info) => {
+  // Reads only: nothing is saved, so no order, stock or Sheet row is created on the live shop.
+  // The message is made up (no real customer). Failure screenshots of this page are skipped (orders path).
+  await page.goto('/admin/orders/nhap-ngoai');
+  await expect(page.getByRole('heading', { name: 'Nhập đơn ngoài' })).toBeVisible();
+  await page.locator('#nt-text').fill('Chị Thử Nghiệm 0900 000 001, số 1 đường Kiểm Tra, Huế. Lấy 2 bình gốm giá 150k, ship 25k, chưa thanh toán.');
+  await page.getByRole('button', { name: 'AI đọc tin nhắn' }).click();
+  const status = page.locator('#nt-status');
+  await expect.poll(async () => ((await status.innerText()).includes('đang đọc') ? 'chờ' : 'xong'), { timeout: 90_000 }).toBe('xong');
+  const msg = await status.innerText();
+  if (/chưa đọc được|chưa được bật/.test(msg)) {
+    info.annotations.push({ type: 'AI đọc đơn', description: msg });
+  } else {
+    const card = page.locator('.nt-order').first();
+    await expect(card.locator('[data-k=phone]')).toHaveValue('0900000001');
+    await expect(card.locator('[data-k=price]').first()).toHaveValue('150000');
+    await expect(card.locator('[data-k=shipping]')).toHaveValue('25000');
+    info.annotations.push({ type: 'AI đọc đơn', description: `Tên: ${await card.locator('[data-k=name]').inputValue()} · Địa chỉ: ${await card.locator('[data-k=address]').inputValue()}` });
+  }
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'File Excel / CSV' }).click();
+  await page.locator('#nt-sheet').setInputFiles({
+    name: 'don-thu.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('Mã đơn,Kênh,Tên khách,SĐT,Địa chỉ,Mã SP,Số lượng,Giá\nT1,Zalo,Khách Thử,0900000002,Huế,,1,100000\nT2,Facebook,Khách Thử Hai,0900000003,Huế,,2,50000\n'),
+  });
+  await expect(status).toHaveText('Đọc được 2 đơn.');
+  await expect(page.locator('.nt-order')).toHaveCount(2);
+  await expect(page.locator('.nt-order').nth(1).locator('[data-k=channel]')).toHaveValue('facebook');
+});
+
+test('Bán hàng: link đặt hàng, yêu cầu đặt hàng, mẫu trả lời (chỉ xem, không gửi)', async () => {
+  // Read-only: the public form is opened but never sent, so no request is stored on the live shop.
+  await page.goto('/dat-hang');
+  await expect(page.getByRole('heading', { name: 'Đặt hàng' })).toBeVisible();
+  await expect(page.locator('select[name=province] option')).toHaveCount(35); // "— Chọn —" + 34 tỉnh/thành
+  await expect(page.getByRole('button', { name: 'Gửi yêu cầu đặt hàng' })).toBeVisible();
+  await page.goto('/admin/orders/yeu-cau');
+  await expect(page.getByRole('heading', { name: 'Yêu cầu đặt hàng', level: 1 })).toBeVisible();
+  await page.goto('/admin/orders/mau-tra-loi');
+  await expect(page.getByRole('heading', { name: 'Mẫu trả lời khách' })).toBeVisible();
+  await page.locator('.rt-grp[data-grp="Chốt đơn"]').click();
+  await expect(page.locator('#rt-list textarea').first()).toHaveValue(/\/dat-hang/);
 });

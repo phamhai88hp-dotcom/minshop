@@ -17,6 +17,8 @@ import StoreImage from './StoreImage.astro';
  */
 interface Props {
   images: StorefrontGalleryImage[];
+  /** Short muted clip, shown as the last frame and played only while visible. */
+  video?: { src: string; poster: string | null } | null;
   hero: StorefrontImage;
   soldOut: boolean;
   soldOutLabel?: string;
@@ -25,12 +27,13 @@ interface Props {
 
 const {
   images,
+  video = null,
   hero,
   soldOut,
   soldOutLabel = 'Hết hàng',
   class: className = '',
 } = Astro.props;
-const hasGallery = images.length > 1;
+const hasGallery = images.length + (video ? 1 : 0) > 1;
 ---
 
 {
@@ -56,6 +59,20 @@ const hasGallery = images.length > 1;
             class={`aspect-square w-full shrink-0 snap-center bg-surface object-contain p-2`}
           />
         ))}
+        {video && (
+          <video
+            id="pi-video"
+            data-product-video
+            src={video.src}
+            poster={video.poster ?? undefined}
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="Video sản phẩm"
+            class="aspect-square w-full shrink-0 snap-center bg-surface object-contain p-2"
+          />
+        )}
         {soldOut && (
           <span class="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
             {soldOutLabel}
@@ -85,6 +102,17 @@ const hasGallery = images.length > 1;
             />
           </a>
         ))}
+        {video && (
+          <a
+            href="#pi-video"
+            data-gallery-thumb
+            aria-label="Xem video sản phẩm"
+            class="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-surface transition hover:border-brand aria-[current=true]:border-brand aria-[current=true]:ring-1 aria-[current=true]:ring-brand"
+          >
+            {video.poster && <img src={video.poster} alt="" width="64" height="64" loading="lazy" decoding="async" class="h-16 w-16 bg-surface object-contain" />}
+            <span aria-hidden="true" class="absolute inset-0 m-auto flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-xs text-white">▶</span>
+          </a>
+        )}
       </div>
     </div>
   ) : (
@@ -135,5 +163,16 @@ const hasGallery = images.length > 1;
     }
     track.addEventListener('scroll', sync, { passive: true });
     sync();
+  }
+  // The clip downloads and plays only while it is on screen (it sits in a
+  // side-scrolling track), and pauses when scrolled away.
+  for (const video of document.querySelectorAll<HTMLVideoElement>('video[data-product-video]')) {
+    if (!('IntersectionObserver' in window)) { video.preload = 'metadata'; video.controls = true; continue; }
+    new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio > 0.5) void video.play().catch(() => { video.controls = true; });
+        else video.pause();
+      }
+    }, { threshold: [0, 0.5, 1] }).observe(video);
   }
 </script>

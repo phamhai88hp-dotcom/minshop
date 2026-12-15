@@ -6,7 +6,12 @@ import { getSetting } from './features/settings/db';
 import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
 import { processNextVideo } from './features/integrations/nt-video-frames';
+import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
+import { processNextClip } from './features/integrations/nt-video-clip';
+import { syncOrdersSheet } from './features/integrations/nt-orders-sheet';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
+import { purgeOldRequests } from './features/orders/requests';
+import { syncEvidenceToDrive } from './features/orders/external';
 
 /**
  * Worker entrypoint.
@@ -61,6 +66,13 @@ async function runScheduledSweeps(): Promise<void> {
     console.error('Scheduled backup mirror failed:', err);
   }
 
+  // Evidence of orders entered from Facebook/Zalo/the shop → Drive Don_hang/Bang_chung.
+  try {
+    await syncEvidenceToDrive(3);
+  } catch (err) {
+    console.error('Scheduled order evidence copy failed:', err instanceof Error ? err.message.slice(0, 60) : 'error');
+  }
+
   // Nguyet Thu media automation: a few originals and drafts per tick, so one
   // slow Drive download or AI call never holds the cron for long. Each step is
   // lease- or claim-guarded and does nothing until Drive, Supabase, Gemini and
@@ -78,6 +90,32 @@ async function runScheduledSweeps(): Promise<void> {
     await processNextVideo();
   } catch (err) {
     console.error('Scheduled video frames failed:', err);
+  }
+  // Short muted MP4 clip per product video (web + Drive). The free plan allows 50
+  // outgoing requests per run, so the Drive library waits when a clip was made.
+  let clipWork = false;
+  try {
+    clipWork = await processNextClip();
+  } catch (err) {
+    console.error('Scheduled video clip failed:', err);
+  }
+  // Drive kept one folder per product: move old originals, save web/fb/tiktok copies.
+  try {
+    if (!clipWork) await organizeDriveLibrary();
+  } catch (err) {
+    console.error('Scheduled Drive library failed:', err);
+  }
+  // Order requests that never became orders: delete after 30 days (personal data).
+  try {
+    await purgeOldRequests();
+  } catch (err) {
+    console.error('Scheduled order request purge failed:', err instanceof Error ? err.message.slice(0, 60) : 'error');
+  }
+  // Hourly read-only copy of this/last month's orders to Drive (Don_hang/).
+  try {
+    await syncOrdersSheet();
+  } catch (err) {
+    console.error('Scheduled orders sheet failed:', err);
   }
   try {
     for (let i = 0; i < 2; i++) {
