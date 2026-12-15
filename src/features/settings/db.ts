@@ -44,6 +44,7 @@ export type SettingKey =
   | 'announcement_href' // optional link for the announcement bar
   | 'contact_zalo' // shop Zalo phone for the floating contact buttons; absent = button hidden
   | 'contact_facebook' // Fanpage URL for the floating contact buttons; absent = button hidden
+  | 'nt_chat_on' // '1' once the web chat's Telegram is linked (features/chat); absent = no chat button
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
   | 'email_from_name' // sender display name; absent = store name
@@ -98,6 +99,8 @@ export interface StoreSettings {
   /** Floating contact buttons (storefront). Each button shows only when set. */
   contactZalo: string | null;
   contactFacebook: string | null;
+  /** Web chat button shown (Telegram linked). */
+  chatEnabled: boolean;
   emailFrom: string | null;
   emailFromName: string | null;
   emailNotifyTo: string | null;
@@ -196,6 +199,7 @@ export function parseStoreSettings(
     announcementHref: map.get('announcement_href') ?? null,
     contactZalo: map.get('contact_zalo') ?? null,
     contactFacebook: map.get('contact_facebook') ?? null,
+    chatEnabled: map.get('nt_chat_on') === '1',
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,
     emailNotifyTo: map.get('email_notify_to') ?? null,

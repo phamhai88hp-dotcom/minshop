@@ -10,6 +10,7 @@ import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
 import { processNextClip } from './features/integrations/nt-video-clip';
 import { syncOrdersSheet } from './features/integrations/nt-orders-sheet';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
+import { purgeOldChats } from './features/chat/chat';
 import { purgeOldRequests } from './features/orders/requests';
 import { syncEvidenceToDrive } from './features/orders/external';
 
@@ -110,6 +111,12 @@ async function runScheduledSweeps(): Promise<void> {
     await purgeOldRequests();
   } catch (err) {
     console.error('Scheduled order request purge failed:', err instanceof Error ? err.message.slice(0, 60) : 'error');
+  }
+  // Web chats idle for 30 days: delete (personal data).
+  try {
+    await purgeOldChats();
+  } catch (err) {
+    console.error('Scheduled chat purge failed:', err instanceof Error ? err.message.slice(0, 60) : 'error');
   }
   // Hourly read-only copy of this/last month's orders to Drive (Don_hang/).
   try {

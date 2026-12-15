@@ -21,6 +21,7 @@ type Section =
   | 'orders'
   | 'requests'
   | 'replies'
+  | 'chat'
   | 'customers'
   | 'categories'
   | 'media'
@@ -83,6 +84,7 @@ const allGroups: { title: string; items: NavItem[] }[] = [
     items: [
       { key: 'orders', label: 'Đơn hàng', href: '/admin/orders', icon: 'receipt', need: 'orders' },
       { key: 'requests', label: 'Yêu cầu đặt hàng', href: '/admin/orders/yeu-cau', icon: 'inbox', need: 'orders' },
+      { key: 'chat', label: 'Chat với khách', href: '/admin/orders/chat', icon: 'chat', need: 'orders' },
       { key: 'replies', label: 'Mẫu trả lời', href: '/admin/orders/mau-tra-loi', icon: 'chat', need: 'orders' },
       { key: 'customers', label: 'Khách hàng', href: '/admin/customers', icon: 'users', need: 'orders' },
       { key: 'shipping', label: 'Vận chuyển', href: '/admin/shipping', icon: 'truck', need: 'settings' },
