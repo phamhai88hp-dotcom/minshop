@@ -81,7 +81,7 @@ const DEVICES = [
 
 // Words that only show up in English UI text. Proper names and technical
 // terms people use as-is in Vietnamese (Stripe, Drive, SKU, Email…) are fine.
-const ENGLISH = /\b(the|and|your|this|that|with|from|will|when|not|are|has|have|you|all|any|save|delete|edit|view|search|apply|cancel|back|next|remove|add|new|upload|update|settings?|orders?|products?|customers?|status|total|actions?|enabled?|disabled?|yes|no|none|optional|required|loading|failed|error|success|continue|confirm|close|open|show|hide|keep|leave|blank|clear|select|choose|pick|default|reset|refresh|items?|price|stock|name|title|description)\b/i;
+const ENGLISH = /\b(the|and|your|this|that|with|from|will|when|not|are|has|have|you|all|any|save|delete|edit|view|search|apply|cancel|back|next|remove|add|new|upload|update|settings?|orders?|products?|customers?|status|total|actions?|enabled?|disabled?|yes|no|none|optional|required|loading|failed|error|success|continue|confirm|close|open|show|hide|keep|leave|blank|clear|select|choose|pick|default|reset|refresh|items?|price|stock|name|title|description|find|export|import|filter|sort|any|payments?|methods?|fulfillment|when|done|ok)\b/i;
 const ENGLISH_OK = /\b(Stripe|Shippo|Resend|Turnstile|Cloudflare|Google|Drive|Gemini|Groq|Supabase|Facebook|TikTok|Shopee|Zalo|Excel|CSV|PDF|SKU|URL|API|AI|Email|email|demo|R2|D1|HEIC|RAW|MOV|MP4|WebP|JPG|PNG|VNĐ|COD)\b/g;
 
 function measure() {
@@ -141,12 +141,18 @@ function measure() {
     const text = n.textContent.trim().replace(/\s+/g, ' ');
     if (!text || !n.parentElement || !visible(n.parentElement)) continue;
     if (n.parentElement.closest('script, style, code, pre, noscript')) continue;
+    if (n.parentElement.closest('option')) { /* options are listed below */ continue; }
     if (parseFloat(getComputedStyle(n.parentElement).fontSize) < 12) tinyText.add(text.slice(0, 40));
     const stripped = text.replace(window.__ENGLISH_OK, '');
     if (window.__ENGLISH.test(stripped) && !/[àáảãạăâđèéẻẽẹêìíỉĩịòóỏõọôơùúủũụưỳýỷỹỵ]/i.test(stripped)) english.add(text.slice(0, 60));
   }
-  for (const el of document.querySelectorAll('input[placeholder], textarea[placeholder], [title], [aria-label]')) {
-    for (const attr of ['placeholder', 'title', 'aria-label']) {
+  for (const o of document.querySelectorAll('main select option')) {
+    const v = o.textContent.trim();
+    const stripped = v.replace(window.__ENGLISH_OK, '');
+    if (window.__ENGLISH.test(stripped) && !/[àáảãạăâđèéẻẽẹêìíỉĩịòóỏõọôơùúủũụưỳýỷỹỵ]/i.test(stripped)) english.add(`lựa chọn: ${v.slice(0, 50)}`);
+  }
+  for (const el of document.querySelectorAll('input[placeholder], textarea[placeholder], [title], [aria-label], [data-label]')) {
+    for (const attr of ['placeholder', 'title', 'aria-label', 'data-label']) {
       const v = el.getAttribute(attr);
       if (!v) continue;
       const stripped = v.replace(window.__ENGLISH_OK, '');

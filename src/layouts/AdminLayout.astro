@@ -321,17 +321,14 @@ const ICONS: Record<string, string> = {
           )
         }
         {
+          /* Only on the dashboard and Settings: repeated on every page it pushed
+             each phone screen's content down with no new information. */
+          (active === 'dashboard' || active === 'settings') &&
           Astro.locals.settings && paymentsInDemoMode(Astro.locals.settings) && (
-            <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              <span class="sm:hidden">
-                <strong class="font-semibold">Chưa có thanh toán thật</strong> — chỉ tạo được đơn thử (nhãn demo).
-              </span>
-              <span class="hidden sm:inline">
-              <strong class="font-semibold">Chưa cấu hình phương thức thanh toán thật.</strong> Chỉ{' '}
-              <strong>Thanh toán thử nghiệm</strong> có thể tạo đơn hàng ngay lúc này — đơn được ghi nhận với nhãn{' '}
-              <code class="rounded bg-amber-100 px-1 text-xs">demo</code>. Khách sẽ thấy hướng dẫn thiết lập thanh toán thẻ cho đến khi bạn cấu hình. Chế độ thử nghiệm vẫn hoạt động song song với thanh toán thật.
-              </span>
-            </div>
+            <p class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              <strong class="font-semibold">Web chưa nhận thanh toán online.</strong> Đơn chốt qua Facebook, Zalo
+              hay tại cửa hàng thì nhập ở <a href="/admin/orders/nhap-ngoai" class="underline">Nhập đơn ngoài</a>.
+            </p>
           )
         }
         {

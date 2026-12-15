@@ -226,7 +226,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
           type="submit"
           class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
         >
-          Find
+          Tìm
         </button>
       </form>
       {/* Exports exactly what's on screen. Handing back the whole table right
@@ -235,7 +235,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
         href={queryHref('/admin/orders/export.csv', filterQuery)}
         class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
       >
-        {filtered ? 'Export these' : 'Export CSV'}
+        {filtered ? 'Xuất các đơn này (CSV)' : 'Xuất CSV'}
       </a>
     </div>
   </div>
@@ -258,14 +258,14 @@ const openRequests = await countOpenRequests().catch(() => 0);
       {
         name: 'status',
         label: 'Thanh toán',
-        anyLabel: 'All payments',
+        anyLabel: 'Mọi trạng thái',
         value: filters.status,
         options: ORDER_STATUS_OPTIONS,
       },
       {
         name: 'fulfillment',
         label: 'Xử lý đơn',
-        anyLabel: 'Any fulfillment',
+        anyLabel: 'Mọi trạng thái xử lý',
         value: filters.fulfillment,
         options: [
           { value: 'unfulfilled', label: 'Chưa xử lý' },
@@ -275,7 +275,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
       {
         name: 'method',
         label: 'Phương thức',
-        anyLabel: 'All methods',
+        anyLabel: 'Mọi phương thức',
         value: filters.method,
         options: ORDER_METHOD_OPTIONS,
       },
