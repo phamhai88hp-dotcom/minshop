@@ -6,7 +6,9 @@ import { CHANNEL_LABELS, type Channel } from '../../../features/orders/external-
 
 const allowed = [3, 6, 12, 24];
 const months = allowed.includes(Number(Astro.url.searchParams.get('thang'))) ? Number(Astro.url.searchParams.get('thang')) : 12;
-const { analysis: a, lines, codes } = await buildAnalysis(months);
+const sample = Astro.url.searchParams.get('mau') === '1';
+const { analysis: a, lines, codes } = await buildAnalysis(months, sample);
+const c = a.cancelled;
 const payload = aiPayload(a, (k) => codes.get(k) ?? 'KH-????');
 const vnd = (n: number) => n.toLocaleString('vi-VN') + ' đ';
 const pct = (x: number) => Math.round(x * 100) + '%';
@@ -19,21 +21,32 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
   <a href="/admin/customers" class="text-sm text-muted hover:text-ink">← Khách hàng</a>
   <h1 class="mt-2 font-serif text-3xl tracking-tight">Phân tích khách hàng</h1>
   <p class="mt-2 max-w-2xl text-sm text-muted">
-    Tính từ mọi đơn (web và đơn ngoài), trừ đơn đã huỷ. Bấm "AI nhận xét" để AI đọc số liệu: AI chỉ nhận mã khách (KH-…), tỉnh/thành và các con số,
+    Tính từ mọi đơn (web và đơn ngoài). Doanh thu không tính đơn huỷ; đơn huỷ được phân tích riêng ở cuối trang. Bấm "AI nhận xét" để AI đọc số liệu: AI chỉ nhận mã khách (KH-…), tỉnh/thành và các con số,
     không nhận tên, SĐT, email hay địa chỉ. Bảng dưới đây hiện đầy đủ cho Admin.
   </p>
 
+  {sample && (
+    <p id="nt-sample-banner" class="mt-4 rounded border border-amber-400 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+      DỮ LIỆU MẪU: khoảng 60 đơn giả tạo ra lúc xem để thử trang. Không có trong đơn hàng, kho hay doanh thu thật.
+      <a class="ml-1 underline" href={`/admin/customers/phan-tich?thang=${months}`}>Về số liệu thật</a>
+    </p>
+  )}
   <form method="GET" class="mt-4 flex flex-wrap items-end gap-2">
+    {sample && <input type="hidden" name="mau" value="1" />}
     <label class="text-sm">Khoảng thời gian
       <select name="thang" class="mt-1 block rounded border border-line p-2" onchange="this.form.submit()">
         {allowed.map((m) => <option value={m} selected={m === months}>{m} tháng gần nhất</option>)}
       </select>
     </label>
     <noscript><button class="rounded border border-line px-3 py-2">Xem</button></noscript>
+    {!sample && <a id="nt-sample-link" href={`/admin/customers/phan-tich?thang=${months}&mau=1`} class="rounded border border-line px-3 py-2 text-sm">Xem mẫu</a>}
   </form>
 
   {a.orders === 0 ? (
-    <p class="my-8 rounded border border-line p-4">Chưa có đơn nào trong {months} tháng gần nhất.</p>
+    <p class="my-8 rounded border border-line p-4">
+      Chưa có đơn nào trong {months} tháng gần nhất{c.orders > 0 && <span> (chỉ có {c.orders} đơn huỷ)</span>}.
+      Bấm <a class="underline" href={`/admin/customers/phan-tich?thang=${months}&mau=1`}>Xem mẫu</a> để xem trang trông thế nào khi đã có đơn.
+    </p>
   ) : (
     <>
       <section class="my-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -47,7 +60,7 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
 
       <section id="nt-ai" class="my-6 rounded border border-line p-4">
         <div class="flex flex-wrap items-center gap-3">
-          <button type="button" id="nt-ai-run" data-months={months} class="rounded bg-brand px-5 py-3 text-white">AI nhận xét</button>
+          <button type="button" id="nt-ai-run" data-months={months} data-sample={sample ? '1' : ''} class="rounded bg-brand px-5 py-3 text-white">AI nhận xét</button>
           <span id="nt-ai-status" class="text-sm text-muted" role="status" aria-live="polite"></span>
         </div>
         <div id="nt-ai-out" class="mt-4 grid gap-3 text-sm"></div>
@@ -103,6 +116,25 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
         </section>
       </div>
 
+      <section id="nt-cancelled" class="my-8">
+        <h2 class="mb-2 text-xl font-medium">Đơn huỷ</h2>
+        {c.orders === 0 ? <p class="text-sm text-muted">Không có đơn huỷ trong {months} tháng gần nhất.</p> : (
+          <>
+            <p class="text-sm">{c.orders} đơn huỷ ({pct(c.rate)} số đơn đã đặt), trị giá {vnd(c.value)}. Doanh thu ở trên đã trừ các đơn này.{c.repeatCancellers > 0 && <span> {c.repeatCancellers} khách huỷ từ 2 lần trở lên.</span>}</p>
+            <div class="mt-3 grid gap-6 lg:grid-cols-2">
+              <table class="w-full text-left text-sm">
+                <thead><tr class="border-b border-line text-xs text-muted"><th class="py-2 font-normal">Kênh</th><th class="py-2 text-right font-normal">Đơn huỷ</th><th class="py-2 text-right font-normal">Tỉ lệ huỷ</th><th class="py-2 text-right font-normal">Trị giá</th></tr></thead>
+                <tbody>{c.byChannel.map((x) => <tr class="border-b border-line"><td class="py-2">{channelName(x.channel)}</td><td class="py-2 text-right tabular-nums">{x.orders}</td><td class="py-2 text-right tabular-nums">{pct(x.rate)}</td><td class="py-2 text-right tabular-nums">{vnd(x.value)}</td></tr>)}</tbody>
+              </table>
+              <table class="w-full text-left text-sm">
+                <thead><tr class="border-b border-line text-xs text-muted"><th class="py-2 font-normal">Món trong đơn huỷ</th><th class="py-2 text-right font-normal">Đơn</th><th class="py-2 text-right font-normal">Số cái</th></tr></thead>
+                <tbody>{c.topItems.map((i) => <tr class="border-b border-line"><td class="py-2">{i.sku && <span class="tabular-nums">{i.sku} · </span>}{i.item}</td><td class="py-2 text-right tabular-nums">{i.orders}</td><td class="py-2 text-right tabular-nums">{i.qty}</td></tr>)}</tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+
       <section class="my-8">
         <h2 class="mb-2 text-xl font-medium">Khách mua nhiều nhất</h2>
         <div class="overflow-x-auto">
@@ -138,7 +170,7 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
       status.textContent = 'AI đang đọc số liệu… (khoảng 10–30 giây)';
       out.textContent = '';
       try {
-        const r = await fetch('/api/admin/orders/analysis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ months: Number(btn.dataset.months) }) });
+        const r = await fetch('/api/admin/orders/analysis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ months: Number(btn.dataset.months), sample: btn.dataset.sample === '1' }) });
         const d = (await r.json().catch(() => ({}))) as { error?: string; provider?: string; insight?: { summary: string; findings: Array<{ title: string; detail: string }>; actions: string[] } };
         if (!r.ok || !d.insight) throw new Error(d.error || 'Không phân tích được, thử lại.');
         const p = (cls: string, text: string) => { const e = document.createElement('p'); e.className = cls; e.textContent = text; return e; };
