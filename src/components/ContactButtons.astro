@@ -1,0 +1,74 @@
+---
+// Floating square contact buttons, bottom-right, stay put while the page scrolls.
+// Each button shows only when its link is set in Admin › Cài đặt.
+import { facebookLink, hideContactOn, zaloLink } from '../features/storefront/contact';
+
+const zalo = zaloLink(Astro.locals.settings?.contactZalo);
+const facebook = facebookLink(Astro.locals.settings?.contactFacebook);
+const show = (zalo || facebook) && !hideContactOn(Astro.url.pathname);
+---
+
+{
+  show && (
+    <nav class="nt-contact" aria-label="Liên hệ với shop">
+      {zalo && (
+        <a class="nt-contact-zalo" href={zalo} target="_blank" rel="noopener" aria-label="Nhắn Zalo cho shop">
+          Zalo
+        </a>
+      )}
+      {facebook && (
+        <a class="nt-contact-fb" href={facebook} target="_blank" rel="noopener" aria-label="Facebook của shop">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z" />
+          </svg>
+        </a>
+      )}
+    </nav>
+  )
+}
+
+<style>
+  .nt-contact {
+    position: fixed;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .nt-contact a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  }
+  .nt-contact a:focus-visible {
+    outline: 3px solid #5c2e18;
+    outline-offset: 2px;
+  }
+  .nt-contact svg {
+    width: 28px;
+    height: 28px;
+    fill: currentColor;
+  }
+  .nt-contact-zalo {
+    background: #0068ff;
+  }
+  .nt-contact-fb {
+    background: #1877f2;
+  }
+  @media print {
+    .nt-contact {
+      display: none;
+    }
+  }
+</style>

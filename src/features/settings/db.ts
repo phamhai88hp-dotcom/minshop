@@ -42,6 +42,8 @@ export type SettingKey =
   | 'home_page' // what / renders: 'page:<id>' | 'product:<id>'; absent = the catalog list
   | 'announcement' // storefront announcement bar text; absent/empty = bar hidden
   | 'announcement_href' // optional link for the announcement bar
+  | 'contact_zalo' // shop Zalo phone for the floating contact buttons; absent = button hidden
+  | 'contact_facebook' // Fanpage URL for the floating contact buttons; absent = button hidden
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
   | 'email_from_name' // sender display name; absent = store name
@@ -93,6 +95,9 @@ export interface StoreSettings {
   announcement: string | null;
   /** Optional destination making the whole announcement bar clickable. */
   announcementHref: string | null;
+  /** Floating contact buttons (storefront). Each button shows only when set. */
+  contactZalo: string | null;
+  contactFacebook: string | null;
   emailFrom: string | null;
   emailFromName: string | null;
   emailNotifyTo: string | null;
@@ -189,6 +194,8 @@ export function parseStoreSettings(
     homePage: map.get('home_page') ?? null,
     announcement: map.get('announcement') ?? null,
     announcementHref: map.get('announcement_href') ?? null,
+    contactZalo: map.get('contact_zalo') ?? null,
+    contactFacebook: map.get('contact_facebook') ?? null,
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,
     emailNotifyTo: map.get('email_notify_to') ?? null,
