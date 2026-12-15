@@ -124,7 +124,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         form above — it posts its own attach request, and a nested form would be
         invalid HTML. */}
     <div class="mb-6">
-      <MediaPicker id="product-gallery" label="Choose from Media" />
+      <MediaPicker id="product-gallery" label="Chụp / chọn ảnh" />
       <form
         method="POST"
         action={`/api/admin/products/${product.public_id}/images`}
