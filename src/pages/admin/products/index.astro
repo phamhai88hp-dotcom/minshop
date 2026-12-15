@@ -56,12 +56,17 @@ const sortHref = (col: string) =>
     dir: sort === col && dir === 'asc' ? 'desc' : 'asc',
   });
 const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
+// A prepared "Nhập hàng loạt" list waiting (see features/products/bulkImport.ts).
+const bulkWaiting = await env.DB.prepare("SELECT 1 FROM nt_ai_runtime WHERE key LIKE 'bulk_import:%' LIMIT 1").first().catch(() => null);
 ---
 
 <AdminLayout title="Sản phẩm" active="products">
   <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
     <h1 class="nt-h1">Sản phẩm</h1>
-    <a href="/admin/products/new" class="rounded-md bg-brand px-4 py-2 text-white hover:bg-brand-hover">+ Thêm SP mới</a>
+    <div class="flex flex-wrap gap-2">
+      {bulkWaiting && <a href="/admin/products/import" class="rounded-md border border-line px-4 py-2 hover:bg-surface">Nhập hàng loạt</a>}
+      <a href="/admin/products/new" class="rounded-md bg-brand px-4 py-2 text-white hover:bg-brand-hover">+ Thêm SP mới</a>
+    </div>
   </div>
   {Astro.url.searchParams.get('created') && (
     <p role="status" class="mb-6 rounded-md border border-line p-3 text-sm">Đã lưu sản phẩm. Ảnh web và mô tả do AI viết lại sẽ tự lên web sau khoảng 5–10 phút, bạn không cần làm gì thêm. Bài hoặc ảnh có điểm đáng ngờ sẽ chờ bạn xem ở <a class="underline" href="/admin/content-drafts">Mô tả &amp; bài đăng</a> và <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>.</p>
