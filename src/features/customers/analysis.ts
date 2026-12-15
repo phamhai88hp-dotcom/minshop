@@ -7,7 +7,6 @@ import { getConfig } from '../../config';
 import { toMajorUnits } from '../../money';
 import { loadMediaConfig } from '../integrations/nt-media';
 import { AiUnavailable, generateJson, type AiKeys } from '../integrations/nt-ai-provider';
-import { sampleLines } from './analysis-sample';
 import {
   INSIGHT_SCHEMA, INSIGHT_SYSTEM, aiPayload, analyse, customerKey, findPii, parseInsight,
   type Analysis, type AnalysisLine, type Insight,
@@ -64,25 +63,7 @@ export function contactFor(key: string, lines: AnalysisLine[]): Omit<CustomerVie
   return { name: '', phone: '', email: '' };
 }
 
-/** Months back from today (Vietnam date) as 'YYYY-MM-DD HH:MM' lower bound. */
-function since(months: number, now = Date.now()): string {
-  const d = new Date(now + 7 * 3_600_000);
-  d.setUTCMonth(d.getUTCMonth() - months);
-  return d.toISOString().slice(0, 10) + ' 00:00';
-}
-
-/**
- * Real orders, or (sample = true) made-up ones built in memory: the sample
- * writes nothing to D1, not even customer codes (they are numbered on the fly).
- */
-export async function buildAnalysis(months = 12, sample = false): Promise<{ analysis: Analysis; lines: AnalysisLine[]; codes: Map<string, string> }> {
-  if (sample) {
-    const from = since(months);
-    const lines = sampleLines().filter((l) => l.created_vn >= from);
-    const analysis = analyse(lines);
-    const codes = new Map(analysis.topCustomers.map((c, i) => [c.key, 'KH-M' + String(i + 1).padStart(3, '0')]));
-    return { analysis, lines, codes };
-  }
+export async function buildAnalysis(months = 12): Promise<{ analysis: Analysis; lines: AnalysisLine[]; codes: Map<string, string> }> {
   const lines = await loadLines(months);
   const analysis = analyse(lines);
   const codes = await customerCodes(analysis.topCustomers.map((c) => c.key));
@@ -90,22 +71,22 @@ export async function buildAnalysis(months = 12, sample = false): Promise<{ anal
 }
 
 /** The exact JSON the AI would receive (also shown on the page so the owner can see it). */
-export async function anonymisedPayload(months = 12, sample = false) {
-  const { analysis, lines, codes } = await buildAnalysis(months, sample);
+export async function anonymisedPayload(months = 12) {
+  const { analysis, lines, codes } = await buildAnalysis(months);
   const payload = aiPayload(analysis, (k) => codes.get(k) ?? 'KH-????');
   const leak = findPii(payload, lines);
   if (leak) throw new AnalysisError(500, 'Dừng lại: dữ liệu gửi AI còn thông tin khách (' + leak + '). Không gửi.');
   return { payload, analysis };
 }
 
-export async function aiInsight(months = 12, sample = false): Promise<{ provider: string; insight: Insight; payload: unknown }> {
-  const { payload, analysis } = await anonymisedPayload(months, sample);
+export async function aiInsight(months = 12): Promise<{ provider: string; insight: Insight; payload: unknown }> {
+  const { payload, analysis } = await anonymisedPayload(months);
   if (analysis.orders === 0) throw new AnalysisError(400, 'Chưa có đơn nào trong khoảng thời gian này để phân tích.');
   const { config } = await loadMediaConfig().catch(() => ({ config: {} as AiKeys }));
   try {
     const out = await generateJson({
       system: INSIGHT_SYSTEM,
-      prompt: (sample ? 'Đây là DỮ LIỆU MẪU để thử tính năng, không phải số thật của cửa hàng.\n' : '') + 'Số liệu bán hàng (đã ẩn danh khách hàng):\n' + JSON.stringify(payload),
+      prompt: 'Số liệu bán hàng (đã ẩn danh khách hàng):\n' + JSON.stringify(payload),
       schema: INSIGHT_SCHEMA as unknown as Record<string, unknown>,
       accept: (d) => parseInsight(d) !== null,
     }, { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey });

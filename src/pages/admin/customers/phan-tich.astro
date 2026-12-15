@@ -6,8 +6,7 @@ import { CHANNEL_LABELS, type Channel } from '../../../features/orders/external-
 
 const allowed = [3, 6, 12, 24];
 const months = allowed.includes(Number(Astro.url.searchParams.get('thang'))) ? Number(Astro.url.searchParams.get('thang')) : 12;
-const sample = Astro.url.searchParams.get('mau') === '1';
-const { analysis: a, lines, codes } = await buildAnalysis(months, sample);
+const { analysis: a, lines, codes } = await buildAnalysis(months);
 const c = a.cancelled;
 const payload = aiPayload(a, (k) => codes.get(k) ?? 'KH-????');
 const vnd = (n: number) => n.toLocaleString('vi-VN') + ' đ';
@@ -17,7 +16,7 @@ const maxMonth = Math.max(1, ...a.byMonth.map((m) => m.revenue));
 const people = a.topCustomers.map((c) => ({ ...c, code: codes.get(c.key) ?? '', ...contactFor(c.key, lines) }));
 const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sku} · ${i.item}` : i.item]));
 ---
-<AdminLayout title="Phân tích khách hàng" active="customers">
+<AdminLayout title="Phân tích khách hàng" active="analysis">
   <a href="/admin/customers" class="text-sm text-muted hover:text-ink">← Khách hàng</a>
   <h1 class="mt-2 font-serif text-3xl tracking-tight">Phân tích khách hàng</h1>
   <p class="mt-2 max-w-2xl text-sm text-muted">
@@ -25,27 +24,19 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
     không nhận tên, SĐT, email hay địa chỉ. Bảng dưới đây hiện đầy đủ cho Admin.
   </p>
 
-  {sample && (
-    <p id="nt-sample-banner" class="mt-4 rounded border border-amber-400 bg-amber-50 p-3 text-sm font-medium text-amber-900">
-      DỮ LIỆU MẪU: khoảng 60 đơn giả tạo ra lúc xem để thử trang. Không có trong đơn hàng, kho hay doanh thu thật.
-      <a class="ml-1 underline" href={`/admin/customers/phan-tich?thang=${months}`}>Về số liệu thật</a>
-    </p>
-  )}
   <form method="GET" class="mt-4 flex flex-wrap items-end gap-2">
-    {sample && <input type="hidden" name="mau" value="1" />}
     <label class="text-sm">Khoảng thời gian
       <select name="thang" class="mt-1 block rounded border border-line p-2" onchange="this.form.submit()">
         {allowed.map((m) => <option value={m} selected={m === months}>{m} tháng gần nhất</option>)}
       </select>
     </label>
     <noscript><button class="rounded border border-line px-3 py-2">Xem</button></noscript>
-    {!sample && <a id="nt-sample-link" href={`/admin/customers/phan-tich?thang=${months}&mau=1`} class="rounded border border-line px-3 py-2 text-sm">Xem mẫu</a>}
   </form>
 
   {a.orders === 0 ? (
     <p class="my-8 rounded border border-line p-4">
       Chưa có đơn nào trong {months} tháng gần nhất{c.orders > 0 && <span> (chỉ có {c.orders} đơn huỷ)</span>}.
-      Bấm <a class="underline" href={`/admin/customers/phan-tich?thang=${months}&mau=1`}>Xem mẫu</a> để xem trang trông thế nào khi đã có đơn.
+      Đơn web và đơn nhập ở <a class="underline" href="/admin/orders/nhap-ngoai">Đơn ngoài web</a> sẽ tự hiện ở đây.
     </p>
   ) : (
     <>
@@ -60,7 +51,7 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
 
       <section id="nt-ai" class="my-6 rounded border border-line p-4">
         <div class="flex flex-wrap items-center gap-3">
-          <button type="button" id="nt-ai-run" data-months={months} data-sample={sample ? '1' : ''} class="rounded bg-brand px-5 py-3 text-white">AI nhận xét</button>
+          <button type="button" id="nt-ai-run" data-months={months} class="rounded bg-brand px-5 py-3 text-white">AI nhận xét</button>
           <span id="nt-ai-status" class="text-sm text-muted" role="status" aria-live="polite"></span>
         </div>
         <div id="nt-ai-out" class="mt-4 grid gap-3 text-sm"></div>
@@ -170,7 +161,7 @@ const itemName = new Map(a.topItems.map((i) => [i.sku || i.item, i.sku ? `${i.sk
       status.textContent = 'AI đang đọc số liệu… (khoảng 10–30 giây)';
       out.textContent = '';
       try {
-        const r = await fetch('/api/admin/orders/analysis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ months: Number(btn.dataset.months), sample: btn.dataset.sample === '1' }) });
+        const r = await fetch('/api/admin/orders/analysis', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ months: Number(btn.dataset.months) }) });
         const d = (await r.json().catch(() => ({}))) as { error?: string; provider?: string; insight?: { summary: string; findings: Array<{ title: string; detail: string }>; actions: string[] } };
         if (!r.ok || !d.insight) throw new Error(d.error || 'Không phân tích được, thử lại.');
         const p = (cls: string, text: string) => { const e = document.createElement('p'); e.className = cls; e.textContent = text; return e; };
