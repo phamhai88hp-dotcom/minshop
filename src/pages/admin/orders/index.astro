@@ -1,5 +1,6 @@
 ---
 import { env } from 'cloudflare:workers';
+import { countOpenRequests } from '../../../features/orders/requests';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { formatPrice, formatDate, getConfig } from '../../../config';
 import {
@@ -104,6 +105,7 @@ const conflictOrders = new Map(
   ),
 );
 const listError = Astro.url.searchParams.get('error');
+const openRequests = await countOpenRequests().catch(() => 0);
 ---
 
 <AdminLayout title="Đơn hàng" active="orders">
@@ -206,6 +208,8 @@ const listError = Astro.url.searchParams.get('error');
     <h1 class="font-serif text-3xl tracking-tight">Đơn hàng</h1>
     <div class="flex flex-wrap items-center gap-3">
       <a href="/admin/orders/nhap-ngoai" id="nt-external-link" class="rounded bg-brand px-4 py-2 text-sm text-white">+ Nhập đơn ngoài</a>
+      <a href="/admin/orders/yeu-cau" class="rounded border border-line px-4 py-2 text-sm">Yêu cầu đặt hàng{openRequests > 0 && <b class="ml-1 rounded-full bg-brand px-2 text-white">{openRequests}</b>}</a>
+      <a href="/admin/orders/mau-tra-loi" class="rounded border border-line px-4 py-2 text-sm">Mẫu trả lời</a>
       {/* Lookup accepts the customer reference in any form it was communicated:
           the bare 10-char token, the full ord_ ID, or a legacy calculated
           number preserved in order_reference_aliases. */}
