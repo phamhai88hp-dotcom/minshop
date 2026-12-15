@@ -206,3 +206,17 @@ test('Nhập đơn ngoài: AI đọc tin nhắn và đọc file CSV, không lưu
   await expect(page.locator('.nt-order')).toHaveCount(2);
   await expect(page.locator('.nt-order').nth(1).locator('[data-k=channel]')).toHaveValue('facebook');
 });
+
+test('Bán hàng: link đặt hàng, yêu cầu đặt hàng, mẫu trả lời (chỉ xem, không gửi)', async () => {
+  // Read-only: the public form is opened but never sent, so no request is stored on the live shop.
+  await page.goto('/dat-hang');
+  await expect(page.getByRole('heading', { name: 'Đặt hàng' })).toBeVisible();
+  await expect(page.locator('select[name=province] option')).toHaveCount(35); // "— Chọn —" + 34 tỉnh/thành
+  await expect(page.getByRole('button', { name: 'Gửi yêu cầu đặt hàng' })).toBeVisible();
+  await page.goto('/admin/orders/yeu-cau');
+  await expect(page.getByRole('heading', { name: 'Yêu cầu đặt hàng', level: 1 })).toBeVisible();
+  await page.goto('/admin/orders/mau-tra-loi');
+  await expect(page.getByRole('heading', { name: 'Mẫu trả lời khách' })).toBeVisible();
+  await page.locator('.rt-grp[data-grp="Chốt đơn"]').click();
+  await expect(page.locator('#rt-list textarea').first()).toHaveValue(/\/dat-hang/);
+});

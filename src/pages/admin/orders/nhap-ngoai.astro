@@ -2,10 +2,15 @@
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { loadCatalog } from '../../../features/orders/external';
 import { CHANNEL_LABELS, vnToday } from '../../../features/orders/external-core';
+import { getRequest, requestToDraft } from '../../../features/orders/requests';
 
 // Catalog facts for matching codes and warning about stock in the browser.
 const catalog = await loadCatalog();
 const today = vnToday();
+// ?yc=12: opened from Yêu cầu đặt hàng → Tạo đơn.
+const yc = Number(Astro.url.searchParams.get('yc'));
+const request = Number.isSafeInteger(yc) && yc > 0 ? await getRequest(yc) : null;
+const prefill = request && request.state === 'new' ? requestToDraft(request) : null;
 ---
 <AdminLayout title="Nhập đơn ngoài" active="orders">
   <a href="/admin/orders" class="text-sm text-muted hover:text-ink">← Đơn hàng</a>
@@ -78,6 +83,8 @@ const today = vnToday();
     {catalog.map((c) => <option value={c.sku}>{c.name}</option>)}
   </datalist>
   <script id="nt-catalog" type="application/json" set:html={JSON.stringify(catalog).replace(/</g, '\\u003c')} />
+  {prefill && <script id="nt-prefill" type="application/json" data-request={request!.id} set:html={JSON.stringify(prefill).replace(/</g, '\\u003c')} />}
+  {request && !prefill && <p class="text-sm text-red-700">Yêu cầu YC-{request.id} đã được xử lý trước đó.</p>}
   <template id="nt-today">{today}</template>
 </AdminLayout>
 

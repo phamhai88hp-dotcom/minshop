@@ -26,6 +26,9 @@ interface Props {
 
 const { model } = Astro.props;
 const showAny = model.showAddToCart || model.showBuyNow;
+// Nguyệt Thư: a plain link to the order request form (/dat-hang), shown for
+// anything in stock. The shop calls back to confirm; no payment happens here.
+const slug = typeof Astro.params.slug === 'string' ? Astro.params.slug : '';
 ---
 
 {
@@ -156,4 +159,16 @@ const showAny = model.showAddToCart || model.showBuyNow;
         )}
       </div>
     ))
+}
+
+{
+  !model.soldOut && slug && (
+    <a
+      href={`/dat-hang?sp=${encodeURIComponent(slug)}`}
+      data-order-request
+      class="mt-6 inline-block rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-wider text-on-brand transition hover:bg-brand-hover"
+    >
+      Đặt hàng
+    </a>
+  )
 }

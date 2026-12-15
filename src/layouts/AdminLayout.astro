@@ -19,6 +19,8 @@ type Section =
   | 'intake'
   | 'content'
   | 'orders'
+  | 'requests'
+  | 'replies'
   | 'customers'
   | 'categories'
   | 'media'
@@ -69,6 +71,8 @@ const allNav: { key: Section; label: string; href: string; need?: Permission | '
   { key: 'intake', label: 'Nạp ảnh gốc', href: '/admin/media-intake', need: 'media' },
   { key: 'content', label: 'Mô tả & bài đăng', href: '/admin/content-drafts', need: 'products' },
   { key: 'orders', label: 'Đơn hàng', href: '/admin/orders', need: 'orders' },
+  { key: 'requests', label: 'Yêu cầu đặt hàng', href: '/admin/orders/yeu-cau', need: 'orders' },
+  { key: 'replies', label: 'Mẫu trả lời', href: '/admin/orders/mau-tra-loi', need: 'orders' },
   { key: 'customers', label: 'Khách hàng', href: '/admin/customers', need: 'orders' },
   { key: 'categories', label: 'Danh mục', href: '/admin/categories', need: 'products' },
   { key: 'pages', label: 'Trang nội dung', href: '/admin/pages', need: 'content' },
