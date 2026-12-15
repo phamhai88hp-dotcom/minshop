@@ -22,7 +22,7 @@ export async function loadLines(months = 12): Promise<AnalysisLine[]> {
   const { results } = await env.DB.prepare(
     `SELECT o.id AS order_id, strftime('%Y-%m-%d %H:%M', o.created_at, '+7 hours') AS created_vn, o.status,
             COALESCE(json_extract(o.ship_address, '$.channel'), 'web') AS channel,
-            o.amount_total_cents - o.refunded_cents AS total_minor, o.shipping_cents AS shipping_minor,
+            o.amount_total_cents - o.refunded_cents AS total_minor, o.amount_total_cents AS gross_minor, o.shipping_cents AS shipping_minor,
             o.email, o.ship_address, s.sku, oi.name AS item, oi.quantity AS qty, oi.price_cents AS price_minor
        FROM orders o JOIN order_items oi ON oi.order_id = o.id
        LEFT JOIN products p ON p.id = oi.product_id
@@ -30,9 +30,9 @@ export async function loadLines(months = 12): Promise<AnalysisLine[]> {
        LEFT JOIN nt_skus s ON s.item_id = COALESCE(v.public_id, p.public_id)
       WHERE o.created_at >= datetime('now', ?) AND (o.payment_method IS NULL OR o.payment_method <> 'demo')
       ORDER BY o.id, oi.id LIMIT 20000`,
-  ).bind(`-${Math.max(1, Math.min(36, months))} months`).all<Omit<AnalysisLine, 'total' | 'shipping' | 'price'> & { total_minor: number; shipping_minor: number; price_minor: number }>();
+  ).bind(`-${Math.max(1, Math.min(36, months))} months`).all<Omit<AnalysisLine, 'total' | 'gross' | 'shipping' | 'price'> & { total_minor: number; gross_minor: number; shipping_minor: number; price_minor: number }>();
   const m = (v: number) => Math.round(toMajorUnits(v ?? 0, currency));
-  return (results ?? []).map(({ total_minor, shipping_minor, price_minor, ...r }) => ({ ...r, total: m(total_minor), shipping: m(shipping_minor), price: m(price_minor) }));
+  return (results ?? []).map(({ total_minor, gross_minor, shipping_minor, price_minor, ...r }) => ({ ...r, total: m(total_minor), gross: m(gross_minor), shipping: m(shipping_minor), price: m(price_minor) }));
 }
 
 /** KH-0001 style codes, created on first sight and stable afterwards. */

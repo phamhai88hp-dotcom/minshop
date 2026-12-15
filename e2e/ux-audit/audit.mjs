@@ -66,7 +66,7 @@ const PAGES = [
   ['/admin/content-drafts', 'Mô tả & bài đăng'],
   ['/admin/orders', 'Đơn hàng'],
   ['@/admin/orders a[href^="/admin/orders/ord_"]', 'Chi tiết đơn'],
-  ['/admin/orders/nhap-ngoai', 'Nhập đơn ngoài'],
+  ['/admin/orders/nhap-ngoai', 'Đơn ngoài web'],
   ['/admin/orders/yeu-cau', 'Yêu cầu đặt hàng'],
   ['/admin/orders/mau-tra-loi', 'Mẫu trả lời'],
   ['/admin/customers', 'Khách hàng'],
