@@ -12,9 +12,9 @@ const yc = Number(Astro.url.searchParams.get('yc'));
 const request = Number.isSafeInteger(yc) && yc > 0 ? await getRequest(yc) : null;
 const prefill = request && request.state === 'new' ? requestToDraft(request) : null;
 ---
-<AdminLayout title="Nhập đơn ngoài" active="orders">
+<AdminLayout title="Đơn ngoài web" active="external">
   <a href="/admin/orders" class="text-sm text-muted hover:text-ink">← Đơn hàng</a>
-  <h1 class="mt-2 font-serif text-3xl tracking-tight">Nhập đơn ngoài</h1>
+  <h1 class="mt-2 font-serif text-3xl tracking-tight">Đơn ngoài web</h1>
   <p class="mt-2 max-w-2xl text-sm text-muted">
     Đơn chốt qua Facebook, Zalo, TikTok hay tại cửa hàng. Dán tin nhắn, chọn ảnh chụp đơn hoặc file Excel: AI điền sẵn, anh/chị xem lại rồi bấm Lưu.
     Chỗ nào AI không chắc sẽ để trống. Bản gốc được lưu kèm đơn làm bằng chứng. Lưu xong, kho tự trừ và đơn có trong Sheet đơn hàng của tháng.
