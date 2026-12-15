@@ -77,7 +77,10 @@ cd e2e && UX_AUDIT_PASSWORD=... node ux-audit/audit.mjs --base http://localhost:
   [--write] [--compare /tmp/danh-gia-cu/danh-gia.json]               # bộ 1–4, 6, 7 → report.md
 ```
 
+Trên GitHub: Actions → **Bộ đánh giá tự chấm (7 bộ)** → Run workflow (chấm web thật); PR sửa `e2e/ux-audit/`
+tự chạy trên bản xem trước. Điểm ở trang tóm tắt lần chạy. Quy tắc: chạy trên bản xem trước TRƯỚC khi xin gộp.
+
 Mặc định chỉ đọc. `--write` mới chạy các việc có ghi (chỉ dữ liệu mang dấu QA, dọn ngay sau) và thử đăng
-nhập sai 12 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
+nhập sai 25 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
 Chạy máy cục bộ: thêm `WORKERS_CACHE_DISABLED=1` và `NT_INVENTORY_ENABLED=1` vào `dist/server/.dev.vars`
 cho giống web thật.

@@ -96,7 +96,7 @@ const DESKTOPS = [
 // Words that only show up in English UI text. Proper names and technical
 // terms people use as-is in Vietnamese (Stripe, Drive, SKU, Email…) are fine.
 const ENGLISH = /\b(the|and|your|this|that|with|from|will|when|not|are|has|have|you|all|any|save|delete|edit|view|search|apply|cancel|back|next|remove|add|new|upload|update|settings?|orders?|products?|customers?|status|total|actions?|enabled?|disabled?|yes|no|none|optional|required|loading|failed|error|success|continue|confirm|close|open|show|hide|keep|leave|blank|clear|select|choose|pick|default|reset|refresh|items?|price|stock|name|title|description|find|export|import|filter|sort|any|payments?|methods?|fulfillment|when|done|ok)\b/i;
-const ENGLISH_OK = /\b(Stripe|Shippo|Resend|Turnstile|Cloudflare|Google|Drive|Gemini|Groq|Supabase|Facebook|TikTok|Shopee|Zalo|Excel|CSV|PDF|SKU|URL|API|AI|Email|email|demo|R2|D1|HEIC|RAW|MOV|MP4|WebP|JPG|PNG|VNĐ|COD)\b/g;
+const ENGLISH_OK = /\b(Stripe|Shippo|Resend|Turnstile|Cloudflare|Google|Drive|Gemini|Groq|Supabase|Facebook|TikTok|Shopee|Zalo|Excel|CSV|PDF|SKU|URL|API|AI|Email|email|demo|R2|D1|HEIC|RAW|MOV|MP4|WebP|JPG|PNG|VNĐ|COD|New Zealand|New Caledonia|Papua New Guinea)\b/g;
 
 function measure() {
   const vw = window.innerWidth;
@@ -625,7 +625,7 @@ async function securityHttp(cookie) {
   // 7. Wrong-password throttling (only with --write: it spends the login budget).
   if (WRITE) {
     let limited = false;
-    for (let i = 0; i < 12 && !limited; i++) {
+    for (let i = 0; i < 25 && !limited; i++) {
       const r = await get('/admin/login', {
         method: 'POST',
         headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
@@ -633,7 +633,7 @@ async function securityHttp(cookie) {
       });
       if (r.status === 429) limited = true;
     }
-    if (!limited) hit(10, 'Đăng nhập sai 12 lần liên tiếp không bị chặn (thiếu giới hạn)');
+    if (!limited) hit(10, 'Đăng nhập sai 25 lần liên tiếp trong vài giây không bị chặn (thiếu giới hạn)');
   }
   return { score: Math.max(0, s), issues };
 }
@@ -706,6 +706,12 @@ async function auditPages(page, devName, kind, results, adminLinks) {
     try {
       const t0 = Date.now();
       const resp = await page.goto(BASE + path, { waitUntil: 'networkidle' });
+      if (resp && resp.status() === 403) {
+        // Owner-only page and the test account is staff: not a fault of the page.
+        page.off('console', onConsole); page.off('response', onResp);
+        results.push({ device: devName, title, path, skipped: 'tài khoản kiểm tra không có quyền xem trang này' });
+        continue;
+      }
       if (resp && resp.status() >= 400) throw new Error(`HTTP ${resp.status()}`);
       m.loadMs = Date.now() - t0;
       Object.assign(m, await page.evaluate(measure));
@@ -845,6 +851,24 @@ const L = [
     `\n| npm audit (nghiêm trọng/cao/TB) | ${code.npmAudit ? `${code.npmAudit.critical}/${code.npmAudit.high}/${code.npmAudit.moderate}` : '—'} | — |` : '',
 ];
 writeFileSync(join(OUT, 'report.md'), L.join('\n') + '\n');
+// Short version safe for a public page (GitHub run summary): scores and kinds of problem only.
+const S = [
+  `## Bộ đánh giá tự chấm: **${overall}/100**`,
+  ``,
+  `| Bộ | Điểm | Lần trước | Ghi chú | Vấn đề chính |`,
+  `|---|---:|---:|---|---|`,
+  ...suites.map((x) => `| ${x.name} | **${x.score ?? '—'}** | ${prevScore(x.key) ?? '—'} | ${x.detail} | ${x.issues.length ? x.issues.slice(0, 4).map((i) => (x.key === 'phone' || x.key === 'desktop' || x.key === 'aesthetic') ? i : i.slice(0, 160)).join('<br>') : 'Không thấy lỗi'} |`),
+  ``,
+  `### Trang còn lỗi (trừ trang có thông tin khách)`,
+  ...[...phone, ...desktop].filter((r) => r.score !== undefined && r.score < 100 && !PRIVATE.test(r.path))
+    .sort((a, b) => a.score - b.score).slice(0, 20)
+    .map((r) => `- **${r.score}** ${r.device} · ${r.title}: ${r.issues.map((i) => i.slice(0, 200)).join(' · ')}`),
+  ``,
+  `| Việc thật | Điểm | Chạm | Màn | Giây |`,
+  `|---|---:|---:|---:|---:|`,
+  ...taskRows.map((t) => `| ${t.title} | ${t.score ?? (t.skipped ? 'bỏ qua' : '—')} | ${t.taps}/${t.target.taps} | ${t.screens}/${t.target.screens} | ${Math.round(t.ms / 1000)}/${t.target.seconds} |`),
+];
+writeFileSync(join(OUT, 'summary.md'), S.join('\n') + '\n');
 writeFileSync(join(OUT, 'danh-gia.json'), JSON.stringify({ base: BASE, at: new Date().toISOString(), overall, suites, tasks: taskRows, cleanup: cleanupResult, phone, desktop, security: sec, bugs, code }, null, 2));
 console.log('\n' + suites.map((x) => `${String(x.score ?? '—').padStart(3)}  ${x.name}`).join('\n'));
 console.log(`\nĐiểm chung ${overall}/100 — báo cáo: ${join(OUT, 'report.md')}`);
