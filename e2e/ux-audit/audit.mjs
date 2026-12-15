@@ -644,6 +644,20 @@ async function securityHttp(cookie) {
       body: 'name=',
     });
     if (csrf.status !== 403) hit(20, `Gửi form từ trang lạ vẫn được nhận (HTTP ${csrf.status}), thiếu chống CSRF`);
+    // A copied cookie must stop working after "Đăng xuất" (server-side revoke).
+    const extra = await get('/admin/login', {
+      method: 'POST',
+      headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ username: USER, password: PASSWORD }).toString(),
+    });
+    const pair = (extra.headers.getSetCookie?.() ?? []).find((c) => c.startsWith('admin_session='))?.split(';')[0];
+    if (pair) {
+      await get('/admin/logout', { headers: { cookie: pair } });
+      const reuse = await get('/admin/products', { headers: { cookie: pair } });
+      if (reuse.status === 200) hit(15, 'Cookie đăng nhập vẫn dùng được sau khi bấm Đăng xuất (lấy trộm cookie là vào được)');
+    } else {
+      issues.push('Chưa kiểm đăng xuất (không mở được phiên thứ hai)');
+    }
   } else {
     issues.push('Chưa kiểm cookie và CSRF (không đăng nhập được)');
   }

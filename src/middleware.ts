@@ -5,6 +5,7 @@ import { verifyAccessJwt } from './features/auth/access';
 import { accessGateDecision } from './features/auth/accessGate';
 import { staffSessionUid, verifySession, verifyStaffSession } from './features/auth/session';
 import { getActiveStaffAuth, toAdminUser } from './features/auth/staff';
+import { isRevoked } from './features/auth/sessionGuard';
 import {
   allowed,
   can,
@@ -182,8 +183,9 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     // Sign/verify with AUTH_SECRET (high-entropy key); the credential is the bound tag.
     const signingKey = env.AUTH_SECRET || cred.tagSource;
     const now = Date.now() / 1000;
-    // Owner (setup-wizard password): v1 token, every permission.
-    if (await verifySession(session, signingKey, cred.tagSource, now)) {
+    // Owner (setup-wizard password): v1 token, every permission. A token ended
+    // by "Đăng xuất" is refused even though its signature is still valid.
+    if ((await verifySession(session, signingKey, cred.tagSource, now)) && !(await isRevoked(env.DB, session))) {
       return authorize(context, next, ownerUser());
     }
     // Staff account: v2 token bound to that row's password hash; the row must
@@ -196,7 +198,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       } catch {
         row = null; // admin_users not migrated yet → no staff logins
       }
-      if (row && (await verifyStaffSession(session, signingKey, uid, row.password_hash, now))) {
+      if (row && (await verifyStaffSession(session, signingKey, uid, row.password_hash, now)) && !(await isRevoked(env.DB, session))) {
         return authorize(context, next, toAdminUser(row));
       }
     }
@@ -297,9 +299,10 @@ async function authorize(
       form = null;
     }
   }
-  // The cost inputs are not rendered for staff without the area, so a submitted
-  // value can only be a hand-crafted request: refuse it rather than drop it.
-  if (costGuard && form && COST_FIELDS.some((f) => String(form.get(f) ?? '') !== '')) {
+  // The cost inputs are not rendered for staff without the area, so the field
+  // being present at all (even empty, which would CLEAR the stored cost) can only
+  // be a hand-crafted request: refuse it rather than drop it.
+  if (costGuard && form && COST_FIELDS.some((f) => form.has(f))) {
     return forbidden(path, 'Tài khoản của bạn không có quyền sửa giá vốn hoặc nguồn nhập.');
   }
   if (!audit) return next();

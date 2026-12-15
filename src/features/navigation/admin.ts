@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import { containsPattern } from '../products/likePattern.ts';
 import type { MenuItem, MenuLocation, MenuTargetType } from './db.ts';
 
 /**
@@ -60,7 +61,7 @@ export async function targetChoices(
   // LIKE with a short, merchant-supplied pattern only. D1 rejects long patterns
   // outright ("LIKE or GLOB pattern too complex"), so the search term is bounded.
   const filter = q ? `AND ${source.name} LIKE ?1` : '';
-  const pattern = `%${q.slice(0, 60)}%`;
+  const pattern = containsPattern(q, false);
 
   const listSql = `SELECT id, public_id, ${source.name} AS name FROM ${source.table}
                     WHERE ${source.where} ${filter}
