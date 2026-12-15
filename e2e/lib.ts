@@ -50,9 +50,36 @@ export async function qaItems(api: APIRequestContext): Promise<QaItem[]> {
   return (await res.json()).items;
 }
 
-export async function cleanup(api: APIRequestContext) {
-  const res = await api.post('/api/admin/qa/cleanup', { data: {} });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok()) throw new Error('Dọn dữ liệu kiểm tra thất bại (HTTP ' + res.status() + '): ' + (body.error ?? ''));
-  return body as { products: number; media: number; driveFiles: number; supabase: string; warnings: string[] };
+export interface CleanupReport { products: number; media: number; driveFiles: number; driveRemaining: number; supabase: string; more: boolean; warnings: string[]; calls: number }
+
+/**
+ * The server cleans a bounded slice per call (Cloudflare caps outgoing requests
+ * per call), so call it again while it says there is more, within a time limit.
+ * Never throws: leftover test data is hidden and the next run continues it.
+ */
+export async function cleanup(api: APIRequestContext, maxMs = 120_000): Promise<CleanupReport> {
+  const total: CleanupReport = { products: 0, media: 0, driveFiles: 0, driveRemaining: 0, supabase: 'nothing', more: false, warnings: [], calls: 0 };
+  const until = Date.now() + maxMs;
+  let failures = 0;
+  while (Date.now() < until && total.calls < 20) {
+    total.calls++;
+    try {
+      const res = await api.post('/api/admin/qa/cleanup', { data: {}, timeout: 45_000 });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok()) throw new Error('HTTP ' + res.status() + ' ' + (body.error ?? ''));
+      total.products += body.products ?? 0;
+      total.media += body.media ?? 0;
+      total.driveFiles += body.driveFiles ?? 0;
+      total.driveRemaining = body.driveRemaining ?? 0;
+      total.supabase = body.supabase ?? total.supabase;
+      total.more = Boolean(body.more);
+      for (const w of body.warnings ?? []) if (!total.warnings.includes(w)) total.warnings.push(w);
+      if (!total.more) break;
+    } catch (err) {
+      total.more = true;
+      total.warnings.push('Lượt dọn ' + total.calls + ' lỗi: ' + (err as Error).message);
+      if (++failures >= 3) break;
+    }
+  }
+  return total;
 }

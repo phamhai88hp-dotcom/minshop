@@ -54,10 +54,39 @@ export async function startUpload(e,m,catalog,origin){if(!catalog||!REF.test(cat
 }
 // QA cleanup only: delete one Drive original that the end-to-end check uploaded.
 // Refuses any file whose Drive metadata does not carry a QA-E2E- SKU in our folder.
-export async function deleteQaOriginal(e,fileId){if(typeof fileId!=="string"||!/^[A-Za-z0-9_-]{10,200}$/.test(fileId))throw fail(400,"Invalid Drive file");const t=await token(e);const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,parents,appProperties");if(r.status===404)return "missing";if(!r.ok)throw fail(502,"Drive lookup unavailable");const f=await r.json();const sku=String(f.appProperties?.sku||"");if(!sku.startsWith("QA-E2E-")||!await inOurFolder(e,t,f.parents,sku))throw fail(409,"Not a QA file");const d=await drive(e,t,"drive/v3/files/"+encodeURIComponent(fileId),{method:"DELETE"});if(d.status===404)return "missing";if(!d.ok)throw fail(502,"Drive delete failed");
- // Also remove the QA product folder once it is empty (only folders tagged with a QA-E2E- SKU).
- for(const id of f.parents||[]){if(id===e.googleFolderId||!/^[A-Za-z0-9_-]{10,200}$/.test(id))continue;const r2=await drive(e,t,"drive/v3/files/"+encodeURIComponent(id)+"?fields=id,mimeType,appProperties");if(!r2.ok)continue;const pf=await r2.json();if(pf.mimeType!==FOLDER_MIME||!String(pf.appProperties?.nt_sku||"").startsWith("QA-E2E-"))continue;const kids=await listFiles(e,t,"trashed = false and '"+quote(id)+"' in parents","id");if(!kids.length)await drive(e,t,"drive/v3/files/"+encodeURIComponent(id),{method:"DELETE"});}
- return "deleted";}
+// ---- QA cleanup (post-deploy end-to-end check) ----
+// Finds the Drive files and product folders the check made by their app tags
+// (sku / nt_sku starting QA-E2E-), deletes at most `budget` Drive requests'
+// worth of them, and says how many are left. Cloudflare caps outgoing requests
+// per Worker call, so the caller repeats until nothing is left. A file is only
+// deleted when its QA tag matches AND it sits in the Drive root or in a folder
+// tagged with the same QA SKU; anything else is reported, never touched.
+const QA_SKU=/^QA-E2E-[A-Za-z0-9_-]{1,40}$/;
+export async function sweepQaDrive(e,skus,budget=30){
+ const list=[...new Set((skus||[]).filter(s=>typeof s==="string"&&QA_SKU.test(s)))];
+ const out={deleted:0,folders:0,remaining:0,skipped:0,warnings:[]};
+ if(!list.length)return out;
+ let used=0;const t=await token(e);used++;
+ const found=[];
+ for(let i=0;i<list.length;i+=8){const part=list.slice(i,i+8);
+  const q="trashed = false and ("+part.flatMap(s=>["appProperties has { key='sku' and value='"+quote(s)+"' }","appProperties has { key='nt_sku' and value='"+quote(s)+"' }"]).join(" or ")+")";
+  found.push(...await listFiles(e,t,q,"id,mimeType,parents,appProperties"));used++;}
+ const folders=new Map();for(const f of found)if(f.mimeType===FOLDER_MIME&&QA_SKU.test(String(f.appProperties?.nt_sku||"")))folders.set(f.id,f.appProperties.nt_sku);
+ const files=[];
+ for(const f of found){if(f.mimeType===FOLDER_MIME)continue;const sku=String(f.appProperties?.sku||"");
+  const ok=QA_SKU.test(sku)&&Array.isArray(f.parents)&&f.parents.length>0&&f.parents.every(p=>p===e.googleFolderId||folders.get(p)===sku);
+  if(ok)files.push(f);else out.skipped++;}
+ if(out.skipped)out.warnings.push("Drive: "+out.skipped+" tệp mang dấu QA nằm ngoài thư mục QA, không xoá.");
+ for(const f of files){if(used>=budget){out.remaining++;continue;}
+  const d=await drive(e,t,"drive/v3/files/"+encodeURIComponent(f.id),{method:"DELETE"});used++;
+  if(d.ok||d.status===404)out.deleted++;else{out.remaining++;out.warnings.push("Drive: xoá tệp lỗi HTTP "+d.status);}}
+ // Folders: only once their files are gone, and only when Drive shows them empty.
+ for(const id of folders.keys()){if(out.remaining||used+2>budget){out.remaining++;continue;}
+  const kids=await listFiles(e,t,"trashed = false and '"+quote(id)+"' in parents","id");used++;
+  if(kids.length){out.warnings.push("Drive: thư mục QA còn tệp khác, giữ lại.");continue;}
+  const d=await drive(e,t,"drive/v3/files/"+encodeURIComponent(id),{method:"DELETE"});used++;
+  if(d.ok||d.status===404)out.folders++;else{out.remaining++;out.warnings.push("Drive: xoá thư mục lỗi HTTP "+d.status);}}
+ return out;}
 export async function finishUpload(e,id){const a=await assetById(e,id);const [p]=await db(e,"nt_products","?id=eq."+a.product_id+"&select=id,sku");if(!p)throw fail(409,"Product link missing");const v=await verify(e,await token(e),a,p);if(!v)throw fail(409,"Original not uploaded yet");return v;}
 export async function status(e,item){if(!REF.test(item||""))throw fail(400,"Invalid catalog identity");return rpc(e,"nt_ingest_status",{p_catalog_ref:item});}
 export async function getDerivative(e,id){if(!UUID.test(id||""))throw fail(400,"Invalid derivative");const [d]=await db(e,"nt_web_derivatives","?id=eq."+id);if(!d)throw fail(404,"Preview not found");return d;}
