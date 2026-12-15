@@ -97,9 +97,9 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
     <form method="POST" class="mt-8 space-y-6">
       {/* ── Store basics ─────────────────────────────────────────────────────── */}
       <section class="rounded-lg border border-line bg-white p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Thông tin cơ bản</h2>
+        <h2 class="text-sm font-semibold text-gray-500">Thông tin cơ bản</h2>
         <div class="mt-4 flex flex-wrap items-end gap-3">
-          <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          <label class="nt-caption">
             Tên cửa hàng
             <input
               type="text"
@@ -108,7 +108,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
               class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal focus:border-brand focus:outline-none"
             />
           </label>
-          <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          <label class="nt-caption">
             Múi giờ cửa hàng
             <input
               type="text"
@@ -137,13 +137,13 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
 
       {/* ── Admin password ───────────────────────────────────────────────────── */}
       <section class="rounded-lg border border-line bg-white p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Mật khẩu quản trị</h2>
+        <h2 class="text-sm font-semibold text-gray-500">Mật khẩu quản trị</h2>
         <p class="mt-1 text-sm text-gray-500">
           Mật khẩu cho <code class="rounded bg-gray-100 px-1">/admin/login</code> — được băm bằng PBKDF2, không lưu văn bản thuần.{' '}
           {hasPassword ? 'Đã có mật khẩu; để trống nếu muốn giữ nguyên.' : 'Bắt buộc để hoàn tất.'}
           {' '}Cloudflare Access được khuyến nghị khi vận hành chính thức; đây là cách đăng nhập đơn giản cho bản thử nghiệm.
         </p>
-        <label class="mt-4 flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+        <label class="mt-4 flex flex-col gap-1 text-xs text-gray-400">
           {hasPassword ? 'Mật khẩu mới (không bắt buộc)' : 'Mật khẩu mới'}
           <input
             type="password"
@@ -159,7 +159,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
 
       {/* ── Payments (configured later in Settings — not needed to get running) ─ */}
       <section class="rounded-lg border border-line bg-white p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Thanh toán</h2>
+        <h2 class="text-sm font-semibold text-gray-500">Thanh toán</h2>
         <p class="mt-2 text-sm text-gray-500">
           <strong>Thanh toán thử nghiệm</strong> có thể sử dụng ngay. Bạn có thể thiết lập thanh toán thật bằng thẻ (Stripe) sau tại <strong>Cài đặt → Thanh toán</strong>.
         </p>

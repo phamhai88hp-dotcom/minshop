@@ -20,10 +20,10 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
 
 <AdminLayout title="Trang nội dung" active="pages">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">{articlesOnly ? "Bài viết về gốm" : "Trang nội dung"}</h1>
+    <h1 class="nt-h1">{articlesOnly ? "Bài viết về gốm" : "Trang nội dung"}</h1>
     <a
       href={articlesOnly ? "/admin/pages/new?type=article" : "/admin/pages/new"}
-      class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
+      class="nt-btn"
     >
       {articlesOnly ? "Thêm bài viết" : "Thêm trang"}
     </a>
@@ -49,7 +49,7 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
       <div class="sm:overflow-x-auto">
         <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
           <thead>
-            <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+            <tr class="border-b border-line text-xs text-gray-400">
               <th class="py-3 pr-4 font-normal">Tiêu đề</th>
               <th class="py-3 pr-4 font-normal">URL</th>
               <th class="py-3 pr-4 font-normal">Trạng thái</th>
@@ -83,14 +83,14 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                         href={`/pages/${page.slug}`}
                         target="_blank"
                         rel="noopener"
-                        class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
+                        class="text-xs text-gray-500 hover:text-brand"
                       >
                         Xem
                       </a>
                     )}
                     <a
                       href={`/admin/pages/${page.public_id}/edit`}
-                      class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
+                      class="text-xs text-gray-500 hover:text-brand"
                     >
                       Sửa
                     </a>
@@ -106,7 +106,7 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                       <input type="hidden" name="_action" value="delete" />
                       <button
                         type="submit"
-                        class="text-xs uppercase tracking-widest text-red-600 hover:text-red-700"
+                        class="text-xs text-red-600 hover:text-red-700"
                       >
                         Xóa
                       </button>

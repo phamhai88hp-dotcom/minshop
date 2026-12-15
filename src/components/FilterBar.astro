@@ -45,7 +45,7 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
   {
     search && (
       <label class="flex flex-col gap-1">
-        <span class="text-xs uppercase tracking-widest text-faint">Tìm kiếm</span>
+        <span class="text-xs text-faint">Tìm kiếm</span>
         <input
           type="search"
           name={search.name}
@@ -60,7 +60,7 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
   {
     selects.map((s) => (
       <label class="flex flex-col gap-1">
-        <span class="text-xs uppercase tracking-widest text-faint">{s.label}</span>
+        <span class="text-xs text-faint">{s.label}</span>
         <select
           name={s.name}
           class="rounded-md border border-line px-2 py-1.5 text-sm"
@@ -79,7 +79,7 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
 
   <button
     type="submit"
-    class="rounded-md border border-line px-4 py-1.5 text-xs font-medium uppercase tracking-wider text-muted hover:border-brand hover:text-brand"
+    class="rounded-md border border-line px-4 py-1.5 text-xs font-medium text-muted hover:border-brand hover:text-brand"
   >
     Lọc
   </button>
@@ -88,7 +88,7 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
     active && (
       <a
         href={action}
-        class="py-1.5 text-xs uppercase tracking-widest text-faint hover:text-brand"
+        class="py-1.5 text-xs text-faint hover:text-brand"
       >
         Clear
       </a>
