@@ -17,6 +17,8 @@ const ready = await mediaReadiness().catch(() => ({ drive: false, supabase: fals
 const mayUpload = !Astro.locals.adminUser || can(Astro.locals.adminUser, 'media');
 const driveReady = mayUpload && ready.drive && ready.supabase;
 const currency = getConfig().currency;
+const broken = lists.flatMap((l) => ('error' in l ? [l] : []));
+const ready_lists = lists.flatMap((l) => ('items' in l ? [l] : []));
 const vnd = (n: number | null) => (n === null ? '—' : n.toLocaleString('vi-VN') + 'đ');
 const cm = (mm: number | null) => (mm === null ? null : String(mm / 10).replace('.', ',') + 'cm');
 const size = (h: number | null, m: number | null, b: number | null) =>
@@ -31,10 +33,9 @@ const size = (h: number | null, m: number | null, b: number | null) =>
   ) : !driveReady ? (
     <p class="rounded-md border border-line bg-clay-soft p-4 text-sm">Chưa nhập được: cần kết nối Google Drive ở mục <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>.</p>
   ) : (
-    lists.map((list) =>
-      'error' in list ? (
-        <p class="mb-4 rounded-md border border-line p-4 text-sm text-red-700">Danh sách “{list.id}”: {list.error}</p>
-      ) : (
+    <>
+    {broken.map((b) => <p class="mb-4 rounded-md border border-line p-4 text-sm text-red-700">Danh sách “{b.id}”: {b.error}</p>)}
+    {ready_lists.map((list) => (
         <section class="mb-8" data-bulk-list>
           <p class="mb-1 font-medium">{list.title}</p>
           <p class="mb-4 text-sm text-muted">
@@ -67,8 +68,8 @@ const size = (h: number | null, m: number | null, b: number | null) =>
           <button type="button" data-bulk-start disabled class="mt-4 rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover disabled:opacity-50">2. Nhập</button>
           <p class="mt-2 text-sm font-medium" data-bulk-summary role="status" aria-live="polite"></p>
         </section>
-      ),
-    )
+    ))}
+    </>
   )}
   {driveReady && <script is:inline type="module" src="/nt-media/bulk-import.mjs"></script>}
 </AdminLayout>
