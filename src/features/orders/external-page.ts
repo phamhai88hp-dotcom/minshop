@@ -23,6 +23,9 @@ let evidenceFile: File | null = null;
 let evidenceText = '';
 let aiProvider: string | null = null;
 let fromPhoto = false;
+// Opened from "Yêu cầu đặt hàng" → Tạo đơn: the request becomes the first draft.
+const prefill = document.getElementById('nt-prefill');
+let requestId: number | null = prefill ? Number(prefill.dataset.request) || null : null;
 
 // ---------------------------------------------------------------- tabs
 for (const b of document.querySelectorAll<HTMLButtonElement>('.nt-tab')) {
@@ -290,7 +293,7 @@ $('nt-save').addEventListener('click', async (ev) => {
   if (!cards.length) return;
   const orders = cards.map(collect);
   const fd = new FormData();
-  fd.set('payload', JSON.stringify({ orders, kind, ai_provider: aiProvider }));
+  fd.set('payload', JSON.stringify({ orders, kind, ai_provider: aiProvider, request_id: requestId }));
   if (evidenceFile) fd.set('file', evidenceFile);
   else if (evidenceText) fd.set('text', evidenceText);
   btn.disabled = true; $('nt-save-msg').textContent = 'Đang lưu…';
@@ -326,7 +329,7 @@ $('nt-save').addEventListener('click', async (ev) => {
     $('nt-save-msg').textContent = left ? `Đã lưu ${ok} đơn. Còn ${left} đơn cần sửa (xem dòng đỏ).` : `Đã lưu ${ok} đơn.`;
     // Saved cards leave the batch so a second press never saves them twice.
     for (const c of saved) { c.classList.remove('nt-order'); c.classList.add('nt-done'); }
-    if (!left) { kind = 'manual'; evidenceFile = null; evidenceText = ''; }
+    if (!left) { kind = 'manual'; evidenceFile = null; evidenceText = ''; requestId = null; }
     updateSaveLabelAfterSave(left);
   } catch (e) {
     $('nt-save-msg').textContent = (e as Error).message;
@@ -336,4 +339,9 @@ $('nt-save').addEventListener('click', async (ev) => {
 function updateSaveLabelAfterSave(left: number) {
   $('nt-save').textContent = left > 1 ? `Lưu ${left} đơn còn lại` : 'Lưu đơn';
   $('nt-save').hidden = left === 0;
+}
+
+if (prefill) {
+  show([JSON.parse(prefill.textContent || '{}')]);
+  status('Đã điền từ yêu cầu đặt hàng. Thêm phí ship, kiểm tra rồi bấm Lưu.');
 }

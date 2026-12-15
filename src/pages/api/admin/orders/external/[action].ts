@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
 import {
-  ExternalOrderError, MAX_EVIDENCE_BYTES, extractFromImage, extractFromText, readEvidence, saveExternalOrders, updateExternalOrder,
+  EXTERNAL_ACTIONS, ExternalOrderError, MAX_EVIDENCE_BYTES, extractFromImage, extractFromText, readEvidence, saveExternalOrders, updateExternalOrder,
   type Evidence,
 } from '../../../../../features/orders/external';
 import { validateSave, type SaveOrder } from '../../../../../features/orders/external-core';
+import { setRequestState } from '../../../../../features/orders/requests';
 import { parseOrderOrLegacyPublicId } from '../../../../../features/ids/publicId';
 export const prerender = false;
 
@@ -43,7 +44,7 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
         const len = Number(request.headers.get('content-length') ?? 0);
         if (len > MAX_EVIDENCE_BYTES + 512 * 1024) return json({ error: 'File bằng chứng quá lớn (tối đa 10 MB).' }, 413);
         const f = await request.formData();
-        let payload: { orders?: unknown; kind?: unknown; ai_provider?: unknown };
+        let payload: { orders?: unknown; kind?: unknown; ai_provider?: unknown; request_id?: unknown };
         try { payload = JSON.parse(String(f.get('payload') ?? '')); } catch { return json({ error: 'Dữ liệu đơn không hợp lệ.' }, 400); }
         const raw = Array.isArray(payload.orders) ? payload.orders : [];
         if (!raw.length || raw.length > 200) return json({ error: 'Không có đơn nào để lưu (tối đa 200 đơn một lần).' }, 400);
@@ -66,13 +67,20 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
         const provider = typeof payload.ai_provider === 'string' ? payload.ai_provider.slice(0, 80) : null;
         const orders = checked.map((c) => (c as { ok: SaveOrder }).ok);
         const results = await saveExternalOrders(orders, evidence, user?.username || user?.name || '', provider);
+        // Made from a shopper's request (Yêu cầu đặt hàng → Tạo đơn): close it, linked to the order.
+        const requestId = Number(payload.request_id);
+        const made = results.find((r) => r.ok && r.url);
+        if (made && Number.isSafeInteger(requestId) && requestId > 0) {
+          await setRequestState(requestId, 'done', made.url!.split('/').pop() ?? null).catch(() => {});
+        }
         return json({ results }, results.every((r) => r.ok) ? 200 : 207);
       }
       case 'update': {
         const m = (await request.json().catch(() => null)) as { public_id?: unknown; action?: unknown } | null;
         const id = parseOrderOrLegacyPublicId(String(m?.public_id ?? ''), 'order');
-        if (!id || (m?.action !== 'paid' && m?.action !== 'cancel')) return json({ error: 'Yêu cầu không hợp lệ.' }, 400);
-        await updateExternalOrder(id, m.action);
+        const action = EXTERNAL_ACTIONS.find((a) => a === m?.action);
+        if (!id || !action) return json({ error: 'Yêu cầu không hợp lệ.' }, 400);
+        await updateExternalOrder(id, action);
         return json({ ok: true });
       }
       default:

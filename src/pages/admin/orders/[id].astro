@@ -52,6 +52,7 @@ const paymentLabel = order.payment_method
   : '—';
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 // Orders entered from Facebook/Zalo/the shop: where from, the evidence, phone.
+const OUTCOME_LABELS: Record<string, string> = { done: 'Hoàn thành', canceled: 'Khách huỷ (đã trả hàng về kho)', returned: 'Khách trả hàng (đã trả hàng về kho)', broken: 'Hỏng/vỡ khi giao (không trả về kho)' };
 const external = order.payment_method === 'external' ? await externalSource(order.id) : null;
 const externalContact = external && order.ship_address ? (JSON.parse(order.ship_address) as { phone?: string | null }) : null;
 const SOURCE_LABELS: Record<string, string> = { text: 'tin nhắn', image: 'ảnh chụp', sheet: 'file Excel/CSV', manual: 'nhập tay' };
@@ -189,10 +190,14 @@ const willEmailCustomer =
           </p>
         ) : <p class="mt-1 text-muted">Không có bằng chứng kèm theo (nhập tay).</p>}
         <div class="mt-3 flex flex-wrap gap-2">
-          {order.status === 'pending' && <button type="button" data-nt-action="paid" class="rounded bg-brand px-4 py-2 text-white">Đã thu tiền</button>}
-          {order.status !== 'canceled' && <button type="button" data-nt-action="cancel" class="rounded border border-red-300 px-4 py-2 text-red-700">Huỷ đơn (trả hàng về kho)</button>}
-          {order.status === 'canceled' && <span class="text-red-700">Đơn đã huỷ.</span>}
+          {order.status === 'pending' && <button type="button" data-nt-action="paid" class="rounded bg-brand px-4 py-2 text-white">Đã nhận tiền</button>}
+          {order.status !== 'canceled' && !external.outcome && <button type="button" data-nt-action="done" class="rounded border border-green-600 px-4 py-2 text-green-800">Hoàn thành</button>}
+          {order.status !== 'canceled' && !external.outcome && <button type="button" data-nt-action="cancel" class="rounded border border-red-300 px-4 py-2 text-red-700">Khách huỷ</button>}
+          {order.status !== 'canceled' && <button type="button" data-nt-action="returned" class="rounded border border-red-300 px-4 py-2 text-red-700">Khách trả hàng</button>}
+          {order.status !== 'canceled' && <button type="button" data-nt-action="broken" class="rounded border border-red-300 px-4 py-2 text-red-700">Hỏng/vỡ khi giao</button>}
         </div>
+        {external.outcome && <p class="mt-2 font-medium">Kết quả: {OUTCOME_LABELS[external.outcome] ?? external.outcome}</p>}
+        {!external.outcome && order.status === 'canceled' && <p class="mt-2 text-red-700">Đơn đã huỷ.</p>}
         <p id="nt-external-msg" class="mt-2" role="status" aria-live="polite"></p>
       </section>
     )
@@ -730,13 +735,19 @@ const willEmailCustomer =
 </AdminLayout>
 
 <script>
-  // Đơn ngoài web: "Đã thu tiền" and "Huỷ đơn" (puts stock back through the ledger).
+  // Đơn ngoài web: payment received, finished, cancelled, returned, broken (features/orders/external.ts).
   const box = document.getElementById('nt-external');
   if (box) {
     for (const b of box.querySelectorAll<HTMLButtonElement>('[data-nt-action]')) {
       b.addEventListener('click', async () => {
         const action = b.dataset.ntAction;
-        if (action === 'cancel' && !window.confirm('Huỷ đơn này? Hàng sẽ được trả về kho và đơn không tính vào doanh thu.')) return;
+        const ask = {
+          cancel: 'Khách huỷ đơn này? Hàng được trả về kho, đơn không tính vào doanh thu.',
+          returned: 'Khách trả hàng? Hàng được trả về kho, đơn không tính vào doanh thu.',
+          broken: 'Hàng hỏng/vỡ khi giao? Đơn không tính vào doanh thu, hàng KHÔNG trả về kho.',
+          done: 'Đánh dấu đơn đã hoàn thành?',
+        }[action ?? ''];
+        if (ask && !window.confirm(ask)) return;
         b.disabled = true;
         const msg = document.getElementById('nt-external-msg')!;
         const r = await fetch('/api/admin/orders/external/update', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ public_id: box.dataset.publicId, action }) });

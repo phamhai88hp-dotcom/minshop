@@ -10,6 +10,7 @@ import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
 import { processNextClip } from './features/integrations/nt-video-clip';
 import { syncOrdersSheet } from './features/integrations/nt-orders-sheet';
 import { mirrorLatestBackupToDrive } from './features/integrations/nt-backup-drive';
+import { purgeOldRequests } from './features/orders/requests';
 import { syncEvidenceToDrive } from './features/orders/external';
 
 /**
@@ -103,6 +104,12 @@ async function runScheduledSweeps(): Promise<void> {
     if (!clipWork) await organizeDriveLibrary();
   } catch (err) {
     console.error('Scheduled Drive library failed:', err);
+  }
+  // Order requests that never became orders: delete after 30 days (personal data).
+  try {
+    await purgeOldRequests();
+  } catch (err) {
+    console.error('Scheduled order request purge failed:', err instanceof Error ? err.message.slice(0, 60) : 'error');
   }
   // Hourly read-only copy of this/last month's orders to Drive (Don_hang/).
   try {

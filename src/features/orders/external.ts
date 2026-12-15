@@ -229,46 +229,70 @@ async function saveOne(o: SaveOrder, catalog: CatalogEntry[], currency: string, 
   return { ok: true, ref: token, url: `/admin/orders/${publicId}` };
 }
 
-/** Owner marks a cash-on-delivery order as collected, or cancels an order entered by mistake. */
-export async function updateExternalOrder(publicId: string, action: 'paid' | 'cancel'): Promise<void> {
+export type ExternalAction = 'paid' | 'done' | 'cancel' | 'returned' | 'broken';
+export const EXTERNAL_ACTIONS: readonly ExternalAction[] = ['paid', 'done', 'cancel', 'returned', 'broken'];
+
+/**
+ * What the owner records on an order entered outside the web:
+ *  - paid:     cash on delivery collected (payment is matched by hand)
+ *  - done:     delivered, finished
+ *  - cancel:   customer cancelled before delivery → stock back, out of revenue
+ *  - returned: customer sent it back → stock back, out of revenue
+ *  - broken:   broke in transit → out of revenue, stock NOT back (it is gone);
+ *              counted later for the breakage report.
+ */
+export async function updateExternalOrder(publicId: string, action: ExternalAction): Promise<void> {
   const o = await env.DB.prepare(
     `SELECT o.id, o.status, o.public_id, o.amount_total_cents FROM orders o JOIN nt_external_orders x ON x.order_id = o.id WHERE o.public_id = ?`,
   ).bind(publicId).first<{ id: number; status: string; public_id: string; amount_total_cents: number }>();
   if (!o) throw new ExternalOrderError(404, 'Không tìm thấy đơn ngoài này.');
   if (o.status === 'canceled') throw new ExternalOrderError(409, 'Đơn đã huỷ.');
+  const outcome = env.DB.prepare("UPDATE nt_external_orders SET outcome = ?, outcome_at = datetime('now') WHERE order_id = ?");
   if (action === 'paid') {
     await env.DB.prepare("UPDATE orders SET status = 'paid' WHERE id = ? AND status = 'pending'").bind(o.id).run();
     return;
   }
-  // Cancel: put the stock back through the ledger and take the order out of revenue.
+  if (action === 'done') {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE orders SET fulfillment_status = 'fulfilled', fulfilled_at = COALESCE(fulfilled_at, datetime('now')) WHERE id = ?").bind(o.id),
+      outcome.bind('done', o.id),
+    ]);
+    return;
+  }
   const token = publicIdToken(o.public_id, 'order') ?? o.public_id;
-  const { results } = await env.DB.prepare(
-    `SELECT c.item_id, c.qty, c.channel, c.reference, u.available, s.product_id
-       FROM nt_stock_commands c JOIN nt_stock_units u ON u.item_id = c.item_id JOIN nt_skus s ON s.item_id = c.item_id
-      WHERE c.operation = 'external' AND c.reference LIKE ? AND NOT EXISTS (
-        SELECT 1 FROM nt_stock_commands k WHERE k.operation = 'cancel' AND k.channel = c.channel AND k.reference = c.reference)`,
-  ).bind(token + '-%').all<{ item_id: string; qty: number; channel: string; reference: string; available: number; product_id: string }>();
-  const avail = new Map<string, number>();
+  const label = action === 'returned' ? 'Khách trả hàng' : action === 'broken' ? 'Hỏng/vỡ khi giao' : 'Huỷ đơn ngoài';
   const stmts: D1PreparedStatement[] = [];
-  for (const c of results ?? []) {
-    const before = avail.get(c.item_id) ?? c.available;
-    avail.set(c.item_id, before + c.qty);
-    stmts.push(env.DB.prepare(
-      `INSERT INTO nt_stock_commands(command_id,item_id,operation,qty,channel,reference,note,before_qty,after_qty) VALUES(?,?,'cancel',?,?,?,?,?,?)`,
-    ).bind(crypto.randomUUID(), c.item_id, c.qty, c.channel, c.reference, `Huỷ đơn ngoài #${token}`, before, before + c.qty));
+  let tags: string[] = [];
+  if (action !== 'broken') {
+    // Put the stock back through the ledger, once per line.
+    const { results } = await env.DB.prepare(
+      `SELECT c.item_id, c.qty, c.channel, c.reference, u.available, s.product_id
+         FROM nt_stock_commands c JOIN nt_stock_units u ON u.item_id = c.item_id JOIN nt_skus s ON s.item_id = c.item_id
+        WHERE c.operation = 'external' AND c.reference LIKE ? AND NOT EXISTS (
+          SELECT 1 FROM nt_stock_commands k WHERE k.operation = 'cancel' AND k.channel = c.channel AND k.reference = c.reference)`,
+    ).bind(token + '-%').all<{ item_id: string; qty: number; channel: string; reference: string; available: number; product_id: string }>();
+    const avail = new Map<string, number>();
+    for (const c of results ?? []) {
+      const before = avail.get(c.item_id) ?? c.available;
+      avail.set(c.item_id, before + c.qty);
+      stmts.push(env.DB.prepare(
+        `INSERT INTO nt_stock_commands(command_id,item_id,operation,qty,channel,reference,note,before_qty,after_qty) VALUES(?,?,'cancel',?,?,?,?,?,?)`,
+      ).bind(crypto.randomUUID(), c.item_id, c.qty, c.channel, c.reference, `${label} #${token}`, before, before + c.qty));
+    }
+    tags = [...new Set((results ?? []).map((c) => c.product_id))];
   }
   stmts.push(env.DB.prepare(
     "UPDATE orders SET status = 'canceled', external_refunded_cents = amount_total_cents - provider_refunded_cents WHERE id = ? AND status <> 'canceled'",
   ).bind(o.id));
+  stmts.push(outcome.bind(action === 'cancel' ? 'canceled' : action, o.id));
   await env.DB.batch(stmts);
-  const tags = [...new Set((results ?? []).map((c) => c.product_id))];
   if (tags.length) await purgeCacheTags([CACHE_TAG.catalog, ...tags.map((p) => CACHE_TAG.product(p))]).catch(() => {});
 }
 
-export interface ExternalSource { channel: string; source_kind: string; evidence_key: string | null; evidence_name: string | null; drive_file_id: string | null; ai_provider: string | null; note: string; created_by: string }
+export interface ExternalSource { outcome: string | null; channel: string; source_kind: string; evidence_key: string | null; evidence_name: string | null; drive_file_id: string | null; ai_provider: string | null; note: string; created_by: string }
 
 export function externalSource(orderId: number): Promise<ExternalSource | null> {
-  return env.DB.prepare('SELECT channel, source_kind, evidence_key, evidence_name, drive_file_id, ai_provider, note, created_by FROM nt_external_orders WHERE order_id = ?')
+  return env.DB.prepare('SELECT outcome, channel, source_kind, evidence_key, evidence_name, drive_file_id, ai_provider, note, created_by FROM nt_external_orders WHERE order_id = ?')
     .bind(orderId).first<ExternalSource>();
 }
 

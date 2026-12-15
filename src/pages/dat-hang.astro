@@ -1,0 +1,144 @@
+---
+// Public order request form. A shopper fills in who and where; the shop calls
+// back to confirm, then makes the real order in Admin. Nothing here touches
+// stock or orders, and prices come only from the catalog (request-core.ts).
+// Works without JavaScript; Turnstile only when bot protection is on.
+import { env } from 'cloudflare:workers';
+import Layout from '../layouts/Layout.astro';
+import Turnstile from '../features/auth/Turnstile.astro';
+import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../features/auth/turnstile';
+import { getSecret } from '../features/secrets/store';
+import { CHANNEL_LABELS } from '../features/orders/external-core';
+import { MAX_LINES, MAX_QTY, PAYMENTS, PROVINCES, validateRequest, vnd } from '../features/orders/request-core';
+import { RequestLimitError, createRequest, shopItems } from '../features/orders/requests';
+
+export const prerender = false;
+Astro.response.headers.set('cache-control', 'private, no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+
+const items = await shopItems();
+const wanted = Astro.url.searchParams.getAll('sp').slice(0, MAX_LINES);
+let values: Record<string, string> = {};
+let picked: Array<{ item: string; qty: string }> = wanted
+  .map((slug) => items.find((i) => i.slug === slug))
+  .filter((i): i is (typeof items)[number] => !!i)
+  .map((i) => ({ item: i.item_id, qty: '1' }));
+const notFound = wanted.length > 0 && picked.length === 0;
+let error = '';
+let errorField = '';
+let done = false;
+
+if (Astro.request.method === 'POST') {
+  const len = Number(Astro.request.headers.get('content-length') ?? 0);
+  const form = len > 20_000 ? null : await Astro.request.formData().catch(() => null);
+  if (!form) {
+    error = 'Không gửi được, vui lòng thử lại.';
+  } else if (String(form.get('website') ?? '') !== '') {
+    // Honeypot: a hidden box people never see. Pretend success, store nothing.
+    done = true;
+  } else {
+    values = Object.fromEntries(['name', 'phone', 'province', 'ward', 'street', 'payment', 'channel', 'note'].map((k) => [k, String(form.get(k) ?? '').slice(0, 600)]));
+    picked = form.getAll('item').slice(0, MAX_LINES).map((v, i) => ({ item: String(v), qty: String(form.getAll('qty')[i] ?? '1').slice(0, 3) }));
+    const enabled = Astro.locals.settings?.turnstileEnabled === true;
+    const tsOk = await verifyConfiguredTurnstile(enabled, form.get(TURNSTILE_FIELD)?.toString(), enabled ? await getSecret(env.DB, 'turnstile_secret_key') : null, Astro.request.headers.get('CF-Connecting-IP'));
+    const checked = validateRequest((k) => form.get(k), (k) => form.getAll(k), items);
+    if (!tsOk) error = 'Xác minh chống spam chưa xong, vui lòng thử lại.';
+    else if ('error' in checked) { error = checked.error; errorField = checked.field; }
+    else {
+      try {
+        await createRequest(checked.ok);
+        done = true;
+      } catch (err) {
+        if (err instanceof RequestLimitError) error = 'Shop đã nhận yêu cầu của số điện thoại này. Vui lòng chờ shop gọi lại, hoặc nhắn tin cho shop.';
+        else { console.error(JSON.stringify({ event: 'nt_order_request_failed' })); error = 'Không gửi được, vui lòng thử lại sau ít phút.'; }
+      }
+    }
+  }
+  if (error) Astro.response.status = 400;
+}
+while (picked.length < 3) picked.push({ item: '', qty: '1' });
+const fieldClass = (f: string) => `mt-1 block w-full rounded-md border px-3 py-2.5 text-base ${errorField === f ? 'border-red-600' : 'border-line'}`;
+---
+<Layout title="Đặt hàng" description="Gửi thông tin nhận hàng, shop sẽ gọi xác nhận.">
+  <div class="mx-auto max-w-xl px-4 py-10">
+    {done ? (
+      <section role="status">
+        <h1 class="font-serif text-3xl tracking-tight">Đã nhận yêu cầu đặt hàng</h1>
+        <p class="mt-4">Cảm ơn anh/chị. Shop sẽ gọi điện xác nhận đơn và phí ship trước khi gửi hàng.</p>
+        <p class="mt-2 text-muted">Hàng gốm được đóng gói chống vỡ nhiều lớp.</p>
+        <a href="/" class="mt-8 inline-block rounded-md border border-line px-6 py-3">Tiếp tục xem sản phẩm</a>
+      </section>
+    ) : (
+      <form method="POST" action="/dat-hang" class="grid gap-5" novalidate>
+        <div>
+          <h1 class="font-serif text-3xl tracking-tight">Đặt hàng</h1>
+          <p class="mt-2 text-sm text-muted">Điền thông tin nhận hàng. Shop sẽ gọi xác nhận đơn và báo phí ship trước khi gửi, anh/chị chưa phải trả tiền ngay.</p>
+          {notFound && <p class="mt-2 text-sm text-red-700">Sản phẩm trong link đã hết hàng hoặc không còn bán. Anh/chị chọn sản phẩm khác bên dưới.</p>}
+        </div>
+        {error && <p class="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
+
+        <fieldset class="grid gap-3">
+          <legend class="mb-1 text-xs uppercase tracking-widest text-muted">Sản phẩm</legend>
+          {picked.map((p, i) => (
+            <div class="flex gap-2">
+              <label class="flex-1 text-sm"><span class="sr-only">Sản phẩm {i + 1}</span>
+                <select name="item" class={fieldClass('item')}>
+                  <option value="">{i === 0 ? '— Chọn sản phẩm —' : '— Thêm sản phẩm khác (nếu có) —'}</option>
+                  {items.map((it) => <option value={it.item_id} selected={it.item_id === p.item}>{it.name} · {vnd(it.price)}</option>)}
+                </select>
+              </label>
+              <label class="w-20 text-sm"><span class="sr-only">Số lượng</span>
+                <input name="qty" type="number" inputmode="numeric" min="1" max={MAX_QTY} value={p.qty} class={fieldClass('qty')} />
+              </label>
+            </div>
+          ))}
+        </fieldset>
+
+        <label class="text-sm">Họ tên người nhận
+          <input name="name" required maxlength="80" autocomplete="name" value={values.name} class={fieldClass('name')} />
+        </label>
+        <label class="text-sm">Số điện thoại
+          <input name="phone" required type="tel" inputmode="tel" maxlength="20" autocomplete="tel" value={values.phone} class={fieldClass('phone')} />
+        </label>
+        <label class="text-sm">Tỉnh/Thành phố
+          <select name="province" required class={fieldClass('province')}>
+            <option value="">— Chọn —</option>
+            {PROVINCES.map((p) => <option selected={values.province === p}>{p}</option>)}
+          </select>
+        </label>
+        <label class="text-sm">Phường/Xã
+          <input name="ward" required maxlength="80" value={values.ward} class={fieldClass('ward')} />
+        </label>
+        <label class="text-sm">Số nhà, tên đường
+          <input name="street" required maxlength="160" autocomplete="street-address" value={values.street} class={fieldClass('street')} />
+        </label>
+
+        <fieldset class="text-sm">
+          <legend class="mb-2">Thanh toán</legend>
+          {Object.entries(PAYMENTS).map(([k, label]) => (
+            <label class="mb-2 flex items-center gap-3 rounded-md border border-line px-4 py-3">
+              <input type="radio" name="payment" value={k} checked={(values.payment || 'cod') === k} class="accent-brand" /> {label}
+            </label>
+          ))}
+        </fieldset>
+
+        <label class="text-sm">Anh/chị biết shop qua
+          <select name="channel" class={fieldClass('channel')}>
+            {Object.entries(CHANNEL_LABELS).map(([k, label]) => <option value={k} selected={values.channel === k}>{label}</option>)}
+          </select>
+        </label>
+        <label class="text-sm">Ghi chú (giờ nhận hàng, gói quà, lời nhắn thiệp…)
+          <textarea name="note" rows="3" maxlength="500" class={fieldClass('note')}>{values.note}</textarea>
+        </label>
+
+        {/* Honeypot: hidden from people and screen readers; bots fill it. */}
+        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+          <label>Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+        </div>
+        <Turnstile />
+        <button type="submit" class="rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-wider text-on-brand hover:bg-brand-hover">Gửi yêu cầu đặt hàng</button>
+        <p class="text-xs text-muted">Thông tin chỉ dùng để giao hàng cho anh/chị.</p>
+      </form>
+    )}
+  </div>
+</Layout>
