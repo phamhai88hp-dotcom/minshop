@@ -81,6 +81,6 @@ Trên GitHub: Actions → **Bộ đánh giá tự chấm (7 bộ)** → Run work
 tự chạy trên bản xem trước. Điểm ở trang tóm tắt lần chạy. Quy tắc: chạy trên bản xem trước TRƯỚC khi xin gộp.
 
 Mặc định chỉ đọc. `--write` mới chạy các việc có ghi (chỉ dữ liệu mang dấu QA, dọn ngay sau) và thử đăng
-nhập sai 12 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
+nhập sai 25 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
 Chạy máy cục bộ: thêm `WORKERS_CACHE_DISABLED=1` và `NT_INVENTORY_ENABLED=1` vào `dist/server/.dev.vars`
 cho giống web thật.

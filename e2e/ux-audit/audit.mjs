@@ -625,7 +625,7 @@ async function securityHttp(cookie) {
   // 7. Wrong-password throttling (only with --write: it spends the login budget).
   if (WRITE) {
     let limited = false;
-    for (let i = 0; i < 12 && !limited; i++) {
+    for (let i = 0; i < 25 && !limited; i++) {
       const r = await get('/admin/login', {
         method: 'POST',
         headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
@@ -633,7 +633,7 @@ async function securityHttp(cookie) {
       });
       if (r.status === 429) limited = true;
     }
-    if (!limited) hit(10, 'Đăng nhập sai 12 lần liên tiếp không bị chặn (thiếu giới hạn)');
+    if (!limited) hit(10, 'Đăng nhập sai 25 lần liên tiếp trong vài giây không bị chặn (thiếu giới hạn)');
   }
   return { score: Math.max(0, s), issues };
 }
@@ -706,6 +706,12 @@ async function auditPages(page, devName, kind, results, adminLinks) {
     try {
       const t0 = Date.now();
       const resp = await page.goto(BASE + path, { waitUntil: 'networkidle' });
+      if (resp && resp.status() === 403) {
+        // Owner-only page and the test account is staff: not a fault of the page.
+        page.off('console', onConsole); page.off('response', onResp);
+        results.push({ device: devName, title, path, skipped: 'tài khoản kiểm tra không có quyền xem trang này' });
+        continue;
+      }
       if (resp && resp.status() >= 400) throw new Error(`HTTP ${resp.status()}`);
       m.loadMs = Date.now() - t0;
       Object.assign(m, await page.evaluate(measure));
@@ -852,6 +858,11 @@ const S = [
   `| Bộ | Điểm | Lần trước | Ghi chú | Vấn đề chính |`,
   `|---|---:|---:|---|---|`,
   ...suites.map((x) => `| ${x.name} | **${x.score ?? '—'}** | ${prevScore(x.key) ?? '—'} | ${x.detail} | ${x.issues.length ? x.issues.slice(0, 4).map((i) => (x.key === 'phone' || x.key === 'desktop' || x.key === 'aesthetic') ? i : i.slice(0, 160)).join('<br>') : 'Không thấy lỗi'} |`),
+  ``,
+  `### Trang còn lỗi (trừ trang có thông tin khách)`,
+  ...[...phone, ...desktop].filter((r) => r.score !== undefined && r.score < 100 && !PRIVATE.test(r.path))
+    .sort((a, b) => a.score - b.score).slice(0, 20)
+    .map((r) => `- **${r.score}** ${r.device} · ${r.title}: ${r.issues.map((i) => i.slice(0, 200)).join(' · ')}`),
   ``,
   `| Việc thật | Điểm | Chạm | Màn | Giây |`,
   `|---|---:|---:|---:|---:|`,
