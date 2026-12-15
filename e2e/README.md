@@ -84,3 +84,20 @@ Mặc định chỉ đọc. `--write` mới chạy các việc có ghi (chỉ d�
 nhập sai 25 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
 Chạy máy cục bộ: thêm `WORKERS_CACHE_DISABLED=1` và `NT_INVENTORY_ENABLED=1` vào `dist/server/.dev.vars`
 cho giống web thật.
+
+## Bộ 6b – Tấn công giả lập (`security/`) — mọi PR, hoàn toàn cách ly
+
+Ba vòng nghiệm thu bảo mật (15/12/2026) thành bài kiểm tự động. Web chạy ngay trong máy CI
+(`wrangler dev` + D1 cục bộ mới tinh, 1 chủ + 9 nhân viên thử), không cần secrets, không chạm web thật.
+
+- Vòng 1: ma trận quyền mọi trang/API Admin × GET/POST × 11 vai (khách, 9 nhân viên, chủ); SQLi; XSS mở
+  bằng trình duyệt thật; CSRF. (Secrets + thư viện: phần tĩnh bộ 6 trong `ux-audit/code.mjs`.)
+- Vòng 2: chiếm phiên (sửa/giả cookie, cookie sau đăng xuất), leo quyền qua "Quản lý nhân viên",
+  xoá giá vốn, API nội bộ, spam chat/đặt hàng/tìm kiếm, AI, dò mật khẩu 1 IP và nhiều IP.
+- Vòng 3: cả bộ chạy lại ở mỗi PR nên lỗi đã sửa không quay lại; bán hàng/kho/AI do bộ test + bộ 4;
+  sao lưu + khôi phục thử D1 chạy trước MỖI lần deploy (`cloudflare-deploy.yml`, lệch 1 bảng là dừng).
+
+```sh
+npm run build && bash e2e/security/run.sh /tmp/bao-mat   # → /tmp/bao-mat/bao-mat.md, thoát 1 nếu có lỗi
+```
+Workflow: `.github/workflows/bao-mat.yml`. Chỉ chạy được với `localhost` (tự chặn nếu trỏ web thật).

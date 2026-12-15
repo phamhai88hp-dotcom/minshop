@@ -1,0 +1,41 @@
+# Bộ 6b – tấn công giả lập (3 vòng bảo mật Hải yêu cầu 15/12/2026), chạy trên
+# MỌI PR vào demo-vnd-ceramics. Hoàn toàn cách ly: web chạy trong máy CI bằng
+# `wrangler dev` với D1 cục bộ tạo mới; không cần secrets, không chạm web thật.
+# Kiểm: ma trận quyền mọi trang/API × 11 vai, chiếm phiên, leo quyền, giá vốn,
+# CSRF, SQLi, XSS (trình duyệt thật), spam/quá tải, AI, dò mật khẩu 1 IP + nhiều IP.
+name: Bảo mật – tấn công giả lập (bộ 6b)
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [demo-vnd-ceramics]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+permissions:
+  contents: read
+jobs:
+  attack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+      - name: Install browser
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Attacks on the isolated local store
+        run: bash e2e/security/run.sh /tmp/bao-mat
+      - name: Scores
+        if: always()
+        run: |
+          if [ -f /tmp/bao-mat/bao-mat.md ]; then cat /tmp/bao-mat/bao-mat.md >> "$GITHUB_STEP_SUMMARY"
+          else echo "### ❌ Bộ tấn công giả lập không chạy hết, xem nhật ký." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi

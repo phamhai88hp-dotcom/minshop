@@ -64,17 +64,17 @@ export async function loginLocked(db: D1Database, key: string, nowSeconds: numbe
 
 /** One wrong password. The 10th inside 15 minutes locks the name for 15 minutes. */
 export async function recordLoginFailure(db: D1Database, key: string, nowSeconds: number): Promise<void> {
-  const now = Math.floor(nowSeconds);
-  const fresh = `window_start <= ?2 - ${LOGIN_WINDOW_SECONDS}`;
-  const fails = `CASE WHEN ${fresh} THEN 1 ELSE fails + 1 END`;
+  // ?2 = now, ?3 = window, ?4 = max fails, ?5 = lock length (all bound, no string SQL).
+  // Unqualified columns in DO UPDATE are the row's OLD values.
   try {
     await db.prepare(
       `INSERT INTO admin_login_guard(username, fails, window_start, locked_until) VALUES(?1, 1, ?2, 0)
        ON CONFLICT(username) DO UPDATE SET
-         fails = ${fails},
-         window_start = CASE WHEN ${fresh} THEN ?2 ELSE window_start END,
-         locked_until = CASE WHEN ${fails} >= ${LOGIN_MAX_FAILS} THEN ?2 + ${LOGIN_LOCK_SECONDS} ELSE locked_until END`,
-    ).bind(key, now).run();
+         fails = CASE WHEN window_start <= ?2 - ?3 THEN 1 ELSE fails + 1 END,
+         window_start = CASE WHEN window_start <= ?2 - ?3 THEN ?2 ELSE window_start END,
+         locked_until = CASE WHEN (CASE WHEN window_start <= ?2 - ?3 THEN 1 ELSE fails + 1 END) >= ?4
+                             THEN ?2 + ?5 ELSE locked_until END`,
+    ).bind(key, Math.floor(nowSeconds), LOGIN_WINDOW_SECONDS, LOGIN_MAX_FAILS, LOGIN_LOCK_SECONDS).run();
   } catch {
     // Table not migrated yet: the per-IP edge limiter still applies.
   }
