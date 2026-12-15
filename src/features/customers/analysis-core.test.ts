@@ -68,3 +68,21 @@ describe('parseInsight', () => {
     expect(parseInsight({ summary: '', findings: [] })).toBeNull();
   });
 });
+
+describe('cancelled orders', () => {
+  it('are left out of revenue but summarised on their own', () => {
+    const ls = [
+      ...lines,
+      line({ order_id: 7, status: 'canceled', channel: 'zalo', total: 0, gross: 500000, ship_address: addr('Anh Tuấn', '0987654321', 'Đà Nẵng', 'zalo'), sku: 'MD-2', item: 'Lọ rạn', qty: 2, price: 250000 }),
+    ];
+    const a = analyse(ls);
+    expect(a.orders).toBe(5);
+    expect(a.cancelled.orders).toBe(2);
+    expect(a.cancelled.value).toBe(500000); // order 6 has no gross, counts its 0 total
+    expect(a.cancelled.rate).toBeCloseTo(2 / 7);
+    expect(a.cancelled.byChannel.find((c) => c.channel === 'zalo')).toMatchObject({ orders: 1, value: 500000, rate: 0.5 });
+    expect(a.cancelled.topItems.find((i) => i.sku === 'MD-2')).toMatchObject({ orders: 1, qty: 2 });
+    expect(a.cancelled.repeatCancellers).toBe(0);
+    expect(findPii(aiPayload(a, () => 'KH-1'), ls)).toBeNull();
+  });
+});

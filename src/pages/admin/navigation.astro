@@ -349,9 +349,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                               Lưu
                             </button>
                           </div>
-                          <p class="mt-1 text-[10px] text-gray-500">
-                            Changes only what this menu shows
-                            {item.targetName ? ` — leave blank to use “${item.targetName}”` : ''}.
+                          <p class="mt-1 text-xs text-gray-500">
+                            Chỉ đổi chữ hiện trên menu này
+                            {item.targetName ? ` — để trống thì dùng “${item.targetName}”` : ''}.
                           </p>
                         </form>
                       </details>
@@ -398,7 +398,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         <input type="hidden" name="id" value={item.publicId} />
                         <button
                           type="submit"
-                          aria-label={`Remove ${item.text || 'item'}`}
+                          aria-label={`Xoá ${item.text || 'mục này'}`}
                           class="px-1 text-gray-400 hover:text-red-600"
                         >
                           ×

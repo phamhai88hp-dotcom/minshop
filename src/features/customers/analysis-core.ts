@@ -12,6 +12,7 @@ export interface AnalysisLine {
   status: string;
   channel: string; // 'web' for website orders
   total: number; // đồng, after refunds
+  gross?: number; // đồng, before refunds (what a cancelled order was worth)
   shipping: number;
   email: string | null;
   ship_address: string | null;
@@ -76,13 +77,34 @@ export interface Analysis {
   pairs: Array<{ a: string; b: string; orders: number }>;
   topCustomers: Array<{ key: string; orders: number; revenue: number; first: string; last: string; channels: string[]; province: string }>;
   avgDaysBetweenOrders: number | null;
+  cancelled: {
+    orders: number;
+    value: number; // đồng the cancelled orders were worth
+    rate: number; // 0..1 of all orders placed
+    byChannel: Array<{ channel: string; orders: number; value: number; rate: number }>;
+    topItems: Array<{ sku: string; item: string; qty: number; orders: number }>;
+    repeatCancellers: number; // customers with 2+ cancelled orders
+  };
 }
+
+const CANCELLED = new Set(['canceled', 'cancelled', 'failed', 'refunded']);
 
 export function analyse(lines: AnalysisLine[]): Analysis {
   const orders = new Map<number, { line: AnalysisLine; key: string | null; skus: Set<string> }>();
   const items = new Map<string, { sku: string; item: string; qty: number; revenue: number }>();
+  const cancelled = new Map<number, { line: AnalysisLine; key: string | null; items: Map<string, { sku: string; item: string; qty: number }> }>();
+  const placedByChannel = new Map<string, number>();
+  const seen = new Set<number>();
   for (const l of lines) {
-    if (l.status === 'canceled' || l.status === 'cancelled' || l.status === 'failed' || l.status === 'refunded') continue;
+    if (!seen.has(l.order_id)) { seen.add(l.order_id); placedByChannel.set(l.channel || 'web', (placedByChannel.get(l.channel || 'web') ?? 0) + 1); }
+    if (CANCELLED.has(l.status)) {
+      let c = cancelled.get(l.order_id);
+      if (!c) { c = { line: l, key: customerKey(l.email, l.ship_address), items: new Map() }; cancelled.set(l.order_id, c); }
+      const id = l.sku || l.item;
+      const it = c.items.get(id) ?? { sku: l.sku ?? '', item: l.item, qty: 0 };
+      it.qty += l.qty; c.items.set(id, it);
+      continue;
+    }
     let o = orders.get(l.order_id);
     if (!o) { o = { line: l, key: customerKey(l.email, l.ship_address), skus: new Set() }; orders.set(l.order_id, o); }
     const id = l.sku || l.item;
@@ -140,6 +162,33 @@ export function analyse(lines: AnalysisLine[]): Analysis {
       };
     }).sort((a, b) => b.revenue - a.revenue || b.orders - a.orders).slice(0, 30),
     avgDaysBetweenOrders: gaps.length ? Math.round(gaps.reduce((s, g) => s + g, 0) / gaps.length) : null,
+    cancelled: cancelledSummary([...cancelled.values()], seen.size, placedByChannel),
+  };
+}
+
+function cancelledSummary(
+  cs: Array<{ line: AnalysisLine; key: string | null; items: Map<string, { sku: string; item: string; qty: number }> }>,
+  placed: number, placedByChannel: Map<string, number>,
+): Analysis['cancelled'] {
+  const worth = (c: (typeof cs)[number]) => c.line.gross ?? c.line.total;
+  const ch = new Map<string, { orders: number; value: number }>();
+  const items = new Map<string, { sku: string; item: string; qty: number; orders: number }>();
+  const byKey = new Map<string, number>();
+  for (const c of cs) {
+    const k = c.line.channel || 'web';
+    const e = ch.get(k) ?? { orders: 0, value: 0 }; e.orders++; e.value += worth(c); ch.set(k, e);
+    for (const [id, it] of c.items) {
+      const x = items.get(id) ?? { ...it, qty: 0, orders: 0 }; x.qty += it.qty; x.orders++; items.set(id, x);
+    }
+    if (c.key) byKey.set(c.key, (byKey.get(c.key) ?? 0) + 1);
+  }
+  return {
+    orders: cs.length,
+    value: cs.reduce((s, c) => s + worth(c), 0),
+    rate: placed ? cs.length / placed : 0,
+    byChannel: [...ch.entries()].map(([channel, e]) => ({ channel, ...e, rate: e.orders / (placedByChannel.get(channel) || 1) })).sort((a, b) => b.orders - a.orders),
+    topItems: [...items.values()].sort((a, b) => b.orders - a.orders || b.qty - a.qty).slice(0, 10),
+    repeatCancellers: [...byKey.values()].filter((n) => n >= 2).length,
   };
 }
 
@@ -151,6 +200,7 @@ export function aiPayload(a: Analysis, codeOf: (key: string) => string) {
     orders_without_customer_details: a.anonymousOrders, avg_days_between_repeat_orders: a.avgDaysBetweenOrders,
     by_month: a.byMonth, by_channel: a.byChannel, by_province: a.byProvince,
     top_items: a.topItems, bought_together: a.pairs,
+    cancelled: { orders: a.cancelled.orders, value_vnd: a.cancelled.value, rate: Math.round(a.cancelled.rate * 100) / 100, by_channel: a.cancelled.byChannel.map((c) => ({ ...c, rate: Math.round(c.rate * 100) / 100 })), items: a.cancelled.topItems, customers_with_2plus_cancelled: a.cancelled.repeatCancellers },
     top_customers: a.topCustomers.map((c) => ({ code: codeOf(c.key), orders: c.orders, revenue_vnd: c.revenue, first: c.first, last: c.last, channels: c.channels, province: c.province })),
   };
 }
@@ -191,7 +241,8 @@ export const INSIGHT_SYSTEM = [
   'Chỉ dùng số liệu được cung cấp. Không bịa số, không đoán thông tin không có. Số liệu ít thì nói rõ là chưa đủ để kết luận.',
   'Khách hàng chỉ có mã (KH-xxxx). Gọi khách bằng mã đó.',
   'Viết tiếng Việt, ngắn gọn, dễ hiểu, không văn hoa. Tiền viết dạng 1.250.000 đ.',
-  'summary: 2–3 câu tóm tắt. findings: 3–6 điều đáng chú ý (kênh, khách mua lại, mặt hàng, món hay mua cùng, tỉnh/thành, xu hướng theo tháng). actions: 2–5 việc cụ thể nên làm tiếp.',
+  'Doanh thu đã trừ đơn huỷ. Mục cancelled là đơn huỷ: tỉ lệ huỷ theo kênh, món hay bị huỷ.',
+  'summary: 2–3 câu tóm tắt. findings: 3–6 điều đáng chú ý (kênh, khách mua lại, mặt hàng, món hay mua cùng, tỉnh/thành, xu hướng theo tháng, đơn huỷ). actions: 2–5 việc cụ thể nên làm tiếp.',
   'Chỉ trả về JSON.',
 ].join('\n');
 

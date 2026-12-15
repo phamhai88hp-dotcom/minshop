@@ -177,18 +177,18 @@ test('Lưu cấu hình (Nạp ảnh gốc → Thiết lập kết nối): báo l
   await expect(page.locator('#nt-log')).toHaveText('');
 });
 
-test('Nhập đơn ngoài: AI đọc tin nhắn và đọc file CSV, không lưu đơn nào', async ({}, info) => {
+test('Đơn ngoài web: AI đọc tin nhắn và đọc file CSV, không lưu đơn nào', async ({}, info) => {
   // Reads only: nothing is saved, so no order, stock or Sheet row is created on the live shop.
   // The message is made up (no real customer). Failure screenshots of this page are skipped (orders path).
   await page.goto('/admin/orders/nhap-ngoai');
-  await expect(page.getByRole('heading', { name: 'Nhập đơn ngoài' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đơn ngoài web' })).toBeVisible();
   await page.locator('#nt-text').fill('Chị Thử Nghiệm 0900 000 001, số 1 đường Kiểm Tra, Huế. Lấy 2 bình gốm giá 150k, ship 25k, chưa thanh toán.');
   await page.getByRole('button', { name: 'AI đọc tin nhắn' }).click();
   const status = page.locator('#nt-status');
   await expect.poll(async () => ((await status.innerText()).includes('đang đọc') ? 'chờ' : 'xong'), { timeout: 90_000 }).toBe('xong');
   const msg = await status.innerText();
   // Printed so the deploy log shows whether the AI really read the message.
-  console.log('[Nhập đơn ngoài] ' + info.project.name + ': ' + msg);
+  console.log('[Đơn ngoài web] ' + info.project.name + ': ' + msg);
   if (/chưa đọc được|chưa được bật/.test(msg)) {
     info.annotations.push({ type: 'AI đọc đơn', description: msg });
   } else {
