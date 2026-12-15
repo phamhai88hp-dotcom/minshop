@@ -415,6 +415,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff', // don't MIME-sniff responses
   'x-frame-options': 'DENY', // block framing (clickjacking) — nothing here is meant to be embedded
   'strict-transport-security': 'max-age=31536000; includeSubDomains', // force HTTPS for a year
+  'referrer-policy': 'strict-origin-when-cross-origin', // links out never carry admin/order URLs
+  // No framing, no <base> hijack, no plugins. Scripts stay unrestricted (pages use inline scripts).
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
 };
 
 /** Add the security headers, rebuilding when the response's headers are immutable

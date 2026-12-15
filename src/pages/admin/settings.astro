@@ -629,17 +629,14 @@ const sections = [
       {
         homeChoiceMissing && (
           <p class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            The page or product this was set to is no longer published or active, so the home
-            page is showing the product list. Pick a new one to update the setting.
+            Trang hoặc sản phẩm đã chọn làm trang chủ không còn hiển thị, nên trang chủ đang hiện danh sách sản phẩm. Hãy chọn lại.
           </p>
         )
       }
       {
         catalogOrphaned && (
           <p class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            Your product list moved to <code>/products</code> when you set a custom home page,
-            and no menu links to it — shoppers currently have no way to reach your catalog. Add
-            a Catalog item in{' '}
+            Danh sách sản phẩm đã chuyển sang <code>/products</code> khi bạn chọn trang chủ riêng, mà chưa có menu nào dẫn tới — khách hiện không vào được danh mục. Thêm mục Danh mục sản phẩm trong{' '}
             <a href="/admin/navigation" class="underline hover:text-brand">
               Menu điều hướng
             </a>
@@ -857,8 +854,7 @@ const sections = [
             </span>
             {onDemandImagesReady && (
               <span class="mt-1 block text-xs text-amber-700">
-                Uses your Cloudflare Image Transformations quota. Each unique source-and-parameter
-                combination counts as a unique transformation.
+                Dùng hạn mức Cloudflare Image Transformations. Mỗi cặp ảnh gốc + kích thước khác nhau tính là một lần chuyển đổi.
               </span>
             )}
           </span>
@@ -894,9 +890,8 @@ const sections = [
     {
       !vault && (
         <p class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Keys are encrypted under a <code>SECRETS_KEK</code> Worker secret, which isn't set — so the
-          key fields are disabled and only Demo can take orders. Set it
-          (<code>openssl rand -base64 32 | wrangler secret put SECRETS_KEK</code>), then redeploy.
+          Khoá được mã hoá bằng bí mật Worker <code>SECRETS_KEK</code>, mà bí mật này chưa đặt — nên các ô nhập khoá bị khoá và chỉ chế độ Demo nhận đơn được. Hãy đặt nó
+          (<code>openssl rand -base64 32 | wrangler secret put SECRETS_KEK</code>), rồi triển khai lại.
         </p>
       )
     }
@@ -1241,7 +1236,7 @@ const sections = [
         <dd class="col-span-2">
           <p class="mb-1">{currency.toUpperCase()} — e.g. {formatPrice(2500)}</p>
           <p class="text-sm text-gray-500">
-            Override <code>currency</code> in <code>src/store.config.ts</code>. Dùng cho cách hiện giá, mặc định khi thêm sản phẩm và thanh toán.
+            Đổi <code>currency</code> trong <code>src/store.config.ts</code>. Dùng cho cách hiện giá, mặc định khi thêm sản phẩm và thanh toán.
           </p>
         </dd>
       </div>

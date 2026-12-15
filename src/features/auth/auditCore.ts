@@ -155,6 +155,27 @@ const FIELD_LABELS: Record<string, string> = {
   display_name: 'Tên hiển thị',
   password: 'Mật khẩu',
   perm: 'Quyền',
+  // Plain form field names (logged as typed in the form).
+  name: 'Tên',
+  description: 'Mô tả',
+  price: 'Giá',
+  stock: 'Tồn kho',
+  sku: 'Mã SKU',
+  sku_category: 'Danh mục chính',
+  category: 'Danh mục',
+  weight: 'Khối lượng',
+  active: 'Đang bán',
+  slug: 'Đường dẫn',
+  title: 'Tiêu đề',
+  body: 'Nội dung',
+  published: 'Đã đăng',
+  item: 'Sản phẩm',
+  operation: 'Loại phiếu',
+  qty: 'Số lượng',
+  note: 'Ghi chú',
+  reference: 'Mã chứng từ',
+  channel: 'Kênh',
+  status: 'Trạng thái',
 };
 
 export function fieldLabel(field: string): string {

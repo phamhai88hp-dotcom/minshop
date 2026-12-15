@@ -52,8 +52,8 @@ export function rateLimitedResponse(pathname: string): Response {
   const api = pathname.startsWith('/api/');
   return new Response(
     api
-      ? JSON.stringify({ error: 'Too many requests. Try again shortly.' })
-      : 'Too many requests. Try again shortly.',
+      ? JSON.stringify({ error: 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.' })
+      : 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
     {
       status: 429,
       headers: {

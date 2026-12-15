@@ -335,10 +335,10 @@ export function parseRuntimeShippingConfig(
   try {
     value = JSON.parse(raw);
   } catch {
-    return { status: 'invalid', raw, error: 'The stored shipping configuration is not valid JSON.' };
+    return { status: 'invalid', raw, error: 'Cấu hình vận chuyển đã lưu không phải JSON hợp lệ.' };
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return { status: 'invalid', raw, error: 'The stored shipping configuration is not an object.' };
+    return { status: 'invalid', raw, error: 'Cấu hình vận chuyển đã lưu sai định dạng.' };
   }
 
   const doc = value as Partial<RuntimeShippingConfig>;
@@ -346,11 +346,11 @@ export function parseRuntimeShippingConfig(
     return {
       status: 'invalid',
       raw,
-      error: `Unsupported shipping schema version ${String(doc.schema)}.`,
+      error: `Phiên bản cấu hình vận chuyển không hỗ trợ: ${String(doc.schema)}.`,
     };
   }
   if (!Number.isSafeInteger(doc.revision) || (doc.revision as number) < 0) {
-    return { status: 'invalid', raw, error: 'The shipping configuration has no valid revision.' };
+    return { status: 'invalid', raw, error: 'Cấu hình vận chuyển thiếu số phiên bản hợp lệ.' };
   }
 
   // Coercion is a SCHEMA 1 MIGRATION, not a parser. Applying it to a schema 2
@@ -361,13 +361,13 @@ export function parseRuntimeShippingConfig(
   const isLegacy = doc.schema < 2;
   if (!isLegacy) {
     if (typeof doc.enabled !== 'boolean') {
-      return { status: 'invalid', raw, error: 'The shipping configuration has no valid on/off value.' };
+      return { status: 'invalid', raw, error: 'Cấu hình vận chuyển thiếu giá trị bật/tắt hợp lệ.' };
     }
     if (!Number.isSafeInteger(doc.packageWeightGrams)) {
-      return { status: 'invalid', raw, error: 'The shipping configuration has an invalid packaging weight.' };
+      return { status: 'invalid', raw, error: 'Cấu hình vận chuyển có cân nặng đóng gói không hợp lệ.' };
     }
     if (!Array.isArray(doc.zones)) {
-      return { status: 'invalid', raw, error: 'The shipping configuration has no zone list.' };
+      return { status: 'invalid', raw, error: 'Cấu hình vận chuyển thiếu danh sách khu vực.' };
     }
     for (const zone of doc.zones) {
       if (
@@ -377,16 +377,16 @@ export function parseRuntimeShippingConfig(
         !Array.isArray(zone?.rates) ||
         (zone.freeOverCents !== null && typeof zone.freeOverCents !== 'number')
       ) {
-        return { status: 'invalid', raw, error: 'The shipping configuration has a malformed zone.' };
+        return { status: 'invalid', raw, error: 'Cấu hình vận chuyển có khu vực sai định dạng.' };
       }
       for (const rate of zone.rates) {
         if (typeof rate?.label !== 'string' || rate?.pricing == null) {
-          return { status: 'invalid', raw, error: 'The shipping configuration has a malformed rate.' };
+          return { status: 'invalid', raw, error: 'Cấu hình vận chuyển có mức cước sai định dạng.' };
         }
       }
     }
   } else if (typeof doc.enabled !== 'boolean') {
-    return { status: 'invalid', raw, error: 'The shipping configuration has no valid on/off value.' };
+    return { status: 'invalid', raw, error: 'Cấu hình vận chuyển thiếu giá trị bật/tắt hợp lệ.' };
   }
 
   const normalized: RuntimeShippingConfig = {

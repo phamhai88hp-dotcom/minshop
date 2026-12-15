@@ -249,19 +249,17 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
   )}
   {parsed.status === 'invalid' && (
     <div class="mb-6 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
-      <strong class="font-semibold">The saved shipping configuration could not be read:</strong>{' '}
+      <strong class="font-semibold">Không đọc được cấu hình vận chuyển đã lưu:</strong>{' '}
       {parsed.error}
       <p class="mt-2">
-        Checkout is blocked for physical orders until this is replaced. Review the values below
-        and use <strong>Thay thế cấu hình không hợp lệ</strong> to overwrite it.
+        Khách chưa đặt được hàng cần giao cho tới khi thay cấu hình này. Xem các giá trị bên dưới rồi bấm <strong>Thay thế cấu hình không hợp lệ</strong> để ghi đè.
       </p>
     </div>
   )}
   {prepopulated && (
     <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      This store still uses the shipping configuration from <code class="text-xs">store.config.ts</code>,
-      which allows things the editor does not. The problems are marked below — fix them, then save
-      to take ownership in Admin.
+      Cửa hàng vẫn dùng cấu hình vận chuyển trong <code class="text-xs">store.config.ts</code>,
+      có những giá trị trình sửa này không cho phép. Chỗ lỗi được đánh dấu bên dưới — sửa xong rồi bấm lưu để quản lý ngay trong Admin.
     </div>
   )}
   {isFirstSave && !prepopulated && (

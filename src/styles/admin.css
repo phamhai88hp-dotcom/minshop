@@ -68,6 +68,9 @@
    still wins. One look for every field and button instead of a dozen hand-made
    variants per page. */
 @layer base {
+  /* Long help text on a wide screen is hard to follow: keep lines near 80 characters. */
+  main p, main li, main dd { max-width: 80ch; }
+
   html {
     -webkit-tap-highlight-color: transparent;
   }

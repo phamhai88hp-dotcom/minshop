@@ -37,7 +37,7 @@ describe('parsePageForm', () => {
   });
 
   it('requires a title', () => {
-    expect(parsePageForm(form({ title: '   ' }))).toEqual({ error: 'Title is required.' });
+    expect(parsePageForm(form({ title: '   ' }))).toEqual({ error: 'Cần nhập tiêu đề.' });
   });
 
   it('rejects an over-long title', () => {

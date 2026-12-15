@@ -28,6 +28,12 @@ const originals = !mayUpload
   <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; Quay lại danh sách sản phẩm</a>
   <h1 class="mt-4 mb-2 text-2xl font-bold">Thêm sản phẩm mới</h1>
   <p class="mb-6 text-sm text-muted">Thêm ảnh và video trước, rồi chọn danh mục để tạo mã sản phẩm.</p>
+  {categoryOptions.length === 0 ? (
+    <p class="rounded-md border border-line bg-clay-soft p-4 text-sm">
+      Chưa có danh mục nào. Mã sản phẩm được tạo từ danh mục, nên hãy
+      <a href="/admin/categories/new" class="font-medium text-accent underline">tạo danh mục trước</a> rồi quay lại đây.
+    </p>
+  ) : (
   <ProductForm
     action="/api/admin/products"
     submitLabel="Thêm sản phẩm mới"
@@ -37,4 +43,5 @@ const originals = !mayUpload
     weightRequired={weightRequired}
     originals={originals}
   />
+  )}
 </AdminLayout>

@@ -425,7 +425,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // actually read — a missing/lying content-length header can't slip past.
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BYTES) {
-    return cjson({ error: 'Checkout body is too large.' }, 413);
+    return cjson({ error: 'Dữ liệu đặt hàng quá lớn.' }, 413);
   }
 
   let raw: string;
@@ -435,7 +435,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     return cjson({ error: 'Invalid request body.' }, 400);
   }
   if (new TextEncoder().encode(raw).length > MAX_JSON_BYTES) {
-    return cjson({ error: 'Checkout body is too large.' }, 413);
+    return cjson({ error: 'Dữ liệu đặt hàng quá lớn.' }, 413);
   }
 
   let body: unknown;
@@ -457,7 +457,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   const jsonSettings = await getStoreSettings(env.DB);
   const available = enabledMethods(jsonSettings);
   if (available.length === 0) {
-    return cjson({ error: 'This store is not accepting payments right now.' }, 503);
+    return cjson({ error: 'Cửa hàng hiện chưa nhận thanh toán.' }, 503);
   }
   const requested =
     typeof (body as { method?: unknown }).method === 'string'
@@ -626,7 +626,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       );
       return cjson(
         {
-          error: 'Shipping cannot be calculated: some items have no shipping weight recorded.',
+          error: 'Chưa tính được phí giao hàng: có sản phẩm chưa ghi cân nặng.',
           reason: 'missing_weight',
           items: quote.missingWeight.map((m) => ({
             product_id: productByRowId.get(m.productId)?.public_id ?? null,
@@ -640,7 +640,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     if (quote.omitted.some((o) => o.reason === 'overweight')) {
       return cjson(
         {
-          error: 'This order is too heavy for the available shipping services.',
+          error: 'Đơn quá nặng so với các dịch vụ giao hàng hiện có.',
           reason: 'overweight',
           shipment_weight_grams: quote.shipmentWeightGrams,
         },
@@ -763,7 +763,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   );
   if (!reserved) {
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
-    return cjson({ error: 'Some inventory just sold out. Refresh the catalog and retry.' }, 409);
+    return cjson({ error: 'Có sản phẩm vừa hết hàng. Tải lại trang và thử lại.' }, 409);
   }
 
   let result;
