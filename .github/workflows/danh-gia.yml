@@ -4,16 +4,18 @@ name: Bộ đánh giá tự chấm (7 bộ)
 # summary only (the repo is public: no screenshots, no full report uploaded).
 #
 # - Run by hand (Actions → Bộ đánh giá tự chấm → Run workflow): checks the live shop.
-# - A PR to demo-vnd-ceramics that touches the audit: checks a not-live preview of the PR.
+# - Every PR to demo-vnd-ceramics (except docs-only): checks a not-live preview of the PR.
 # Real tasks only touch QA-marked test data ([QA tự động], QA-E2E-*, not for sale)
 # and remove it at the end, like the deploy gate does.
 on:
   workflow_dispatch:
+  # Every PR to the live branch is scored on its preview before it is merged
+  # (Hải 2026-12-15). Docs-only changes are skipped.
   pull_request:
     branches: [demo-vnd-ceramics]
-    paths:
-      - '.github/workflows/danh-gia.yml'
-      - 'e2e/ux-audit/**'
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 permissions:
   contents: read
 concurrency:

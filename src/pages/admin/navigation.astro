@@ -300,7 +300,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         <span class="truncate text-sm font-medium">
                           {item.text || 'Untitled'}
                         </span>
-                        <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-gray-500">
+                        <span class="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
                           {TARGET_TYPE_LABELS[item.targetType]}
                         </span>
                       </div>
@@ -328,7 +328,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                           <input type="hidden" name="id" value={item.publicId} />
                           <label
                             for={`label-${item.publicId}`}
-                            class="block text-[10px] uppercase tracking-wider text-gray-500"
+                            class="block text-xs text-gray-500"
                           >
                             Tên liên kết
                           </label>

@@ -9,8 +9,8 @@ import {
   productCounts,
 } from '../../../features/categories/db';
 
-const rows = flattenTree(buildTree(await listCategories(env.DB)));
-const counts = await productCounts(env.DB);
+const [allCategories, counts] = await Promise.all([listCategories(env.DB), productCounts(env.DB)]);
+const rows = flattenTree(buildTree(allCategories));
 // Categories have no draft state, so deletion is the ONLY way one becomes
 // unavailable — which makes this the easiest broken link to create silently.
 const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.id));
