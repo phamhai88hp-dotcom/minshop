@@ -583,7 +583,7 @@ async function securityHttp(cookie) {
     const r = await get(p);
     if (r.status === 200) open.push(p);
   }
-  const apis = ['/api/admin/products', '/api/admin/qa/items', '/api/admin/qa/health', '/api/admin/orders/requests', '/api/admin/orders/templates', '/api/admin/media', '/api/admin/inventory', '/api/admin/nt-media/status', '/api/admin/nt-content/list', '/admin/orders/export.csv'];
+  const apis = ['/api/admin/products', '/api/admin/qa/items', '/api/admin/qa/health', '/api/admin/orders/requests', '/api/admin/orders/templates', '/api/admin/media', '/api/admin/inventory', '/api/admin/nt-media/status', '/api/admin/nt-content/list', '/admin/orders/export.csv', '/admin/orders/chat'];
   for (const p of apis) {
     const r = await get(p);
     if (r.status === 200) open.push(p);
@@ -620,6 +620,17 @@ async function securityHttp(cookie) {
     if (r.status >= 500) hit(5, `${p} trả lỗi ${r.status} thay vì 404/400`);
     if (/(\bat \S+\.(ts|js|mjs):\d+|node_modules\/|Error: .*\n\s+at )/.test(body)) hit(10, `${p} lộ chi tiết lỗi trong mã`);
   }
+
+  // 4b. Public web chat: other sites cannot post into it, and the Telegram
+  // webhook ignores calls without the bot's secret.
+  const chatX = await get('/api/chat', {
+    method: 'POST',
+    headers: { origin: 'https://trang-gia-mao.example', 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'start', name: 'QA' }),
+  });
+  if (chatX.status === 200) hit(15, 'Trang lạ gửi được vào khung chat của web (thiếu kiểm tra nguồn)');
+  const hook = await get('/api/chat/telegram', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+  if (hook.status === 200) hit(15, 'Webhook Telegram nhận cuộc gọi không có mã bí mật');
 
   // 5. Session cookie flags + 6. CSRF (needs a login).
   if (cookie) {

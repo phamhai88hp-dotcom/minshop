@@ -18,7 +18,8 @@ export function rateLimitBucket(
   if (method !== 'POST') return null;
   if (pathname === '/login' || pathname === '/admin/login' || pathname === '/account/login') return 'auth';
   // /dat-hang: the public order request form shares the checkout budget.
-  if (pathname === '/api/checkout' || pathname === '/checkout' || pathname === '/dat-hang' || pathname.startsWith('/pay/')) {
+  // /api/chat: the public web chat (start + send) shares it too.
+  if (pathname === '/api/checkout' || pathname === '/checkout' || pathname === '/dat-hang' || pathname === '/api/chat' || pathname.startsWith('/pay/')) {
     return 'checkout';
   }
   return null;

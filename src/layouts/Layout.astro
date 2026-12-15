@@ -1,5 +1,6 @@
 ---
 import AppHeadAdmin from '../components/AppHeadAdmin.astro';
+import ContactButtons from '../components/ContactButtons.astro';
 import { env } from 'cloudflare:workers';
 import { getConfig } from '../config';
 import { publicOrigin } from '../features/http/origin';
@@ -151,6 +152,8 @@ const shell = buildShellModel({
     </main>
 
     <StoreFooter model={shell} />
+
+    {app === 'shop' && <ContactButtons />}
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS
         opens it; the /cart page and plain form posts are the no-JS baseline. */}
