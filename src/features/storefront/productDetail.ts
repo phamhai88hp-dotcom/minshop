@@ -8,6 +8,7 @@ import { enabledMethods } from '../payments';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
 import { stockState } from '../products/stock';
+import { firstProductVideo } from '../products/videos';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
@@ -100,6 +101,7 @@ export async function loadProductDetail(
     listExtras(db, product.id),
     listProductImages(db, product.id),
   ]);
+  const clip = await firstProductVideo(db, product.id);
 
   const semantic = storedRelated ?? [];
   let related = semantic;
@@ -216,6 +218,7 @@ export async function loadProductDetail(
         href: `/categories/${category.slug}`,
       })),
       images,
+      video: clip ? { src: '/videos/' + clip, poster: images[0]?.hero.src ?? null } : null,
       heroImage: heroImage(product, options),
       related: related.map((candidate) =>
         buildProductCard(candidate, {

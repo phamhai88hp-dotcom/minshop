@@ -41,6 +41,7 @@ const { model, purchase } = Astro.props;
 <div class="mt-6 grid gap-10 md:grid-cols-2 md:gap-16">
   <ProductGallery
     images={model.images}
+    video={model.video}
     hero={model.heroImage}
     soldOut={model.soldOut}
     class="reveal"
