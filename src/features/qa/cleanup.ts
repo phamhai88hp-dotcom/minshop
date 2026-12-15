@@ -6,7 +6,7 @@ import { unindexProduct } from '../search';
 import { purgeCacheTags } from '../cache/purge';
 import { CACHE_TAG } from '../cache/tags';
 import { coreEnvironment } from '../integrations/nt-media';
-import { db as supabase, rpc, deleteQaOriginal } from '../integrations/nt-media-core.mjs';
+import { db as supabase, rpc, sweepQaDrive } from '../integrations/nt-media-core.mjs';
 import { QA_NAME_PREFIX, QA_SKU_PREFIX, isQaProduct, isQaSku } from './core';
 
 export interface QaItem {
@@ -35,66 +35,34 @@ export interface CleanupReport {
   products: number;
   media: number;
   driveFiles: number;
-  supabase: 'purged' | 'not-configured' | 'purge-function-missing' | 'nothing';
+  /** QA files/folders still on Drive: call again while this is above 0. */
+  driveRemaining: number;
+  supabase: 'purged' | 'pending' | 'not-configured' | 'nothing';
+  /** True while another call has work left (Drive files, then the Supabase rows). */
+  more: boolean;
   warnings: string[];
 }
 
+// Cloudflare allows 50 outgoing requests per Worker call on this plan; Drive
+// gets 30 of them, Supabase at most 4, which leaves room for the cache purge.
+const DRIVE_BUDGET = 30;
+
 /**
- * Remove everything the end-to-end check created: Drive originals and staging
- * previews first (their ids are only known from the Supabase rows), then the
- * Supabase rows, then the D1 product, its SKU/profile/notes/drafts, and the
- * library images that only it used. Never touches anything without the QA marks.
+ * Remove what the end-to-end check created, a bounded slice per call:
+ *   1. D1: the hidden QA products, their SKU/profile/notes/drafts and the library
+ *      images only they used (no outgoing requests, always finishes).
+ *   2. Drive: QA files and folders, found by their QA tags, up to DRIVE_BUDGET
+ *      requests; `more` tells the caller to call again.
+ *   3. Supabase: only after Drive is empty (the rows are how we know the SKUs),
+ *      the staging previews and rows go via nt_qa_purge().
+ * Never touches anything without the QA marks.
  */
 export async function cleanupQaData(): Promise<CleanupReport> {
-  const report: CleanupReport = { products: 0, media: 0, driveFiles: 0, supabase: 'nothing', warnings: [] };
-
-  // --- Google Drive + Supabase (only when the Drive intake is set up) ---
-  let e: Awaited<ReturnType<typeof coreEnvironment>> | null = null;
-  try {
-    e = await coreEnvironment();
-  } catch {
-    e = null;
-  }
-  if (!e?.projectRef || !e.supabaseKey) {
-    report.supabase = 'not-configured';
-  } else {
-    try {
-      const products = ((await supabase(e, 'nt_products', '?sku=like.' + encodeURIComponent(QA_SKU_PREFIX + '*') + '&select=id,sku')) ?? []) as Array<{ id: string; sku: string }>;
-      const ids = products.filter((p) => isQaSku(p.sku)).map((p) => p.id);
-      if (ids.length) {
-        const assets = ((await supabase(e, 'nt_assets', '?product_id=in.(' + ids.join(',') + ')&select=id,drive_file_id')) ?? []) as Array<{ id: string; drive_file_id: string | null }>;
-        if (assets.length) {
-          const derivs = ((await supabase(e, 'nt_web_derivatives', '?asset_id=in.(' + assets.map((a) => a.id).join(',') + ')&select=preview_key')) ?? []) as Array<{ preview_key: string }>;
-          for (const d of derivs) {
-            if (/^nt-staging\//.test(d.preview_key)) await env.FILES.delete(d.preview_key).catch(() => {});
-          }
-        }
-        if (e.googleRefreshToken) {
-          for (const a of assets) {
-            if (!a.drive_file_id) continue;
-            try {
-              if ((await deleteQaOriginal(e, a.drive_file_id)) === 'deleted') report.driveFiles++;
-            } catch (err) {
-              report.warnings.push('Drive: ' + (err as Error).message);
-            }
-          }
-        }
-        try {
-          await rpc(e, 'nt_qa_purge', {});
-          report.supabase = 'purged';
-        } catch {
-          // The service key cannot DELETE these tables directly; the purge function
-          // (supabase/qa/nt_qa_purge.sql) has to be installed once.
-          report.supabase = 'purge-function-missing';
-        }
-      }
-    } catch (err) {
-      report.warnings.push('Supabase: ' + (err as Error).message);
-    }
-  }
+  const report: CleanupReport = { products: 0, media: 0, driveFiles: 0, driveRemaining: 0, supabase: 'nothing', more: false, warnings: [] };
 
   // --- D1 ---
   const items = await listQaItems();
+  const tags: string[] = [CACHE_TAG.catalog];
   for (const item of items) {
     const { results: imgs } = await env.DB.prepare(
       'SELECT image_key FROM product_images WHERE product_id = ?1 UNION SELECT image_key FROM products WHERE id = ?1 AND image_key IS NOT NULL',
@@ -126,7 +94,59 @@ export async function cleanupQaData(): Promise<CleanupReport> {
     } catch {
       /* search index is optional */
     }
-    await purgeCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(item.public_id)]).catch(() => {});
+    tags.push(CACHE_TAG.product(item.public_id));
+  }
+  // One purge for all products (each purge is an outgoing request).
+  if (items.length) await purgeCacheTags(tags).catch(() => {});
+
+  // --- Google Drive, then Supabase (only when the Drive intake is set up) ---
+  let e: Awaited<ReturnType<typeof coreEnvironment>> | null = null;
+  try {
+    e = await coreEnvironment();
+  } catch {
+    e = null;
+  }
+  if (!e?.projectRef || !e.supabaseKey) {
+    report.supabase = 'not-configured';
+    return report;
+  }
+  try {
+    const products = ((await supabase(e, 'nt_products', '?sku=like.' + encodeURIComponent(QA_SKU_PREFIX + '*') + '&select=id,sku')) ?? []) as Array<{ id: string; sku: string }>;
+    const qa = products.filter((p) => isQaSku(p.sku));
+    if (!qa.length) return report;
+
+    if (e.googleRefreshToken) {
+      const sweep = await sweepQaDrive(e, qa.map((p) => p.sku), DRIVE_BUDGET);
+      report.driveFiles = sweep.deleted + sweep.folders;
+      report.driveRemaining = sweep.remaining;
+      report.warnings.push(...sweep.warnings);
+      if (sweep.remaining > 0) {
+        // Keep the Supabase rows until Drive is clear: they hold the QA SKUs.
+        report.supabase = 'pending';
+        report.more = true;
+        return report;
+      }
+    }
+
+    const ids = qa.map((p) => p.id);
+    const assets = ((await supabase(e, 'nt_assets', '?product_id=in.(' + ids.join(',') + ')&select=id')) ?? []) as Array<{ id: string }>;
+    if (assets.length) {
+      const derivs = ((await supabase(e, 'nt_web_derivatives', '?asset_id=in.(' + assets.map((a) => a.id).join(',') + ')&select=preview_key')) ?? []) as Array<{ preview_key: string }>;
+      for (const d of derivs) {
+        if (/^nt-staging\//.test(d.preview_key)) await env.FILES.delete(d.preview_key).catch(() => {});
+      }
+    }
+    try {
+      await rpc(e, 'nt_qa_purge', {});
+      report.supabase = 'purged';
+    } catch (err) {
+      // The service key cannot DELETE these tables directly; the purge function
+      // (supabase/qa/nt_qa_purge.sql) has to be installed once.
+      report.supabase = 'pending';
+      report.warnings.push('Supabase nt_qa_purge: ' + (err as Error).message);
+    }
+  } catch (err) {
+    report.warnings.push('Supabase/Drive: ' + (err as Error).message);
   }
   return report;
 }

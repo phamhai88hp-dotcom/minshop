@@ -548,7 +548,22 @@ async function runTasks(page) {
   });
 
   if (WRITE) {
-    const res = await page.evaluate(async () => (await fetch('/api/admin/qa/cleanup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).json()).catch((e) => ({ error: String(e) }));
+    // The server cleans a bounded slice per call; repeat while it says there is more.
+    const res = await page.evaluate(async () => {
+      const total = { products: 0, driveFiles: 0, driveRemaining: 0, supabase: '', calls: 0, warnings: [] };
+      const until = Date.now() + 120000;
+      while (Date.now() < until && total.calls < 20) {
+        total.calls++;
+        const r = await fetch('/api/admin/qa/cleanup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch((e) => ({ ok: false, status: 0, json: async () => ({ error: String(e) }) }));
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) { total.warnings.push('HTTP ' + r.status + ' ' + (b.error || '')); continue; }
+        total.products += b.products || 0; total.driveFiles += b.driveFiles || 0;
+        total.driveRemaining = b.driveRemaining || 0; total.supabase = b.supabase;
+        for (const w of b.warnings || []) if (!total.warnings.includes(w)) total.warnings.push(w);
+        if (!b.more) break;
+      }
+      return total;
+    }).catch((e) => ({ error: String(e) }));
     cleanupResult = res;
     console.log('Dọn dữ liệu kiểm tra:', JSON.stringify(res));
   }
