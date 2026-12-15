@@ -48,9 +48,9 @@ for(const section of document.querySelectorAll('[data-bulk-list]')){
     }
     done++;r.status.textContent='Xong (đang ẩn)';
    }catch(err){failed++;r.status.textContent='Lỗi: '+err.message;}
-   summary.textContent=`Đã xong ${done}, lỗi ${failed}, bỏ qua ${skipped} / ${rows.length}`;
+   summary.textContent=`Đang nhập: xong ${done}, lỗi ${failed}, bỏ qua ${skipped} / ${rows.length}`;
   }
-  summary.textContent=`Đã xong ${done}/${rows.length} sản phẩm`+(failed?`, ${failed} lỗi (bấm Nhập lại để thử tiếp)`:'')+(skipped?`, ${skipped} thiếu file`:'')+'. Ảnh web và mô tả sẽ tự lên sau vài phút.';
+  summary.textContent=`Đã xong ${done}/${rows.length} sản phẩm`+(failed?`, ${failed} lỗi (tải lại trang rồi bấm Nhập để thử tiếp)`:'')+(skipped?`, ${skipped} thiếu file`:'')+'. Ảnh web và mô tả sẽ tự lên sau vài phút.';
   busy=false;input.disabled=false;start.disabled=false;
  });
 }
