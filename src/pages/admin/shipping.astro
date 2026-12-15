@@ -226,13 +226,13 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
 <AdminLayout title="Vận chuyển" active="shipping">
   <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h1 class="font-serif text-3xl tracking-tight">Vận chuyển</h1>
+      <h1 class="nt-h1">Vận chuyển</h1>
       <p class="mt-2 text-sm text-gray-500">
         Vùng giao, biểu phí và mức miễn phí giao hàng. Số tiền tính bằng {currency.toUpperCase()}; khối lượng nhập theo <strong>{unit}</strong> và lưu theo gam — đổi đơn vị ở{' '}
         <a href="/admin/settings" class="underline hover:text-brand">Cài đặt</a>.
       </p>
     </div>
-    <a href="/cart" class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand">
+    <a href="/cart" class="text-xs text-gray-500 hover:text-brand">
       Xem giỏ hàng &rarr;
     </a>
   </div>
@@ -312,7 +312,7 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
               class="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
             />
           </label>
-          <div class="flex gap-2 text-xs uppercase tracking-widest">
+          <div class="flex gap-2 text-xs">
             <button name="_action" value={`move_zone:${zone.token}:up`} class="text-gray-500 hover:text-brand" disabled={zoneIndex === 0}>Lên</button>
             <button name="_action" value={`move_zone:${zone.token}:down`} class="text-gray-500 hover:text-brand" disabled={zoneIndex === model.zones.length - 1}>Xuống</button>
             <button name="_action" value={`remove_zone:${zone.token}`} class="text-red-600 hover:text-red-800">Xóa vùng</button>
@@ -398,7 +398,7 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
                 <button
                   name="_action"
                   value={`remove_rate:${zone.token}:${rate.token}`}
-                  class="ml-auto text-xs uppercase tracking-widest text-red-600 hover:text-red-800"
+                  class="ml-auto text-xs text-red-600 hover:text-red-800"
                 >
                   Xóa mức phí
                 </button>
@@ -453,7 +453,7 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
                       <button
                         name="_action"
                         value={`remove_band:${zone.token}:${rate.token}:${band.token}`}
-                        class="pb-1 text-xs uppercase tracking-widest text-red-600 hover:text-red-800"
+                        class="pb-1 text-xs text-red-600 hover:text-red-800"
                       >
                         Xóa
                       </button>
@@ -465,7 +465,7 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
                   <button
                     name="_action"
                     value={`add_band:${zone.token}:${rate.token}`}
-                    class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
+                    class="text-xs text-gray-500 hover:text-brand"
                   >
                     + Thêm mức
                   </button>
@@ -476,7 +476,7 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
           <button
             name="_action"
             value={`add_rate:${zone.token}`}
-            class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
+            class="text-xs text-gray-500 hover:text-brand"
           >
             + Thêm biểu phí
           </button>
@@ -495,7 +495,7 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
       <button
         name="_action"
         value="add_zone"
-        class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
+        class="text-xs text-gray-500 hover:text-brand"
       >
         + Thêm vùng
       </button>

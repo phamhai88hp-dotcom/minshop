@@ -87,7 +87,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
 <AdminLayout title="Menu điều hướng" active="navigation">
   <div class="mb-8">
-    <h1 class="font-serif text-3xl tracking-tight">Menu điều hướng</h1>
+    <h1 class="nt-h1">Menu điều hướng</h1>
     <p class="mt-2 text-sm text-gray-500">
       Chọn những mục hiện ở đầu và cuối trang web. Thay đổi hiện trên web trong vòng 1 phút.
     </p>
@@ -129,7 +129,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
           min-h holds the row's height when Home/Catalog hide both the picker and
           the search, which would otherwise nudge the second row up by 2px. */}
       <div class="flex min-h-[3.65rem] flex-wrap items-end gap-3">
-      <label class="text-xs uppercase tracking-wider text-gray-500">
+      <label class="text-xs text-gray-500">
         Type
         <select
           name="target_type"
@@ -145,7 +145,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         </select>
       </label>
 
-      <div data-target-search class="flex-col text-xs uppercase tracking-wider text-gray-500">
+      <div data-target-search class="flex-col text-xs text-gray-500">
         <label for="nav-target-search">Tìm kiếm</label>
         <div class="mt-1 flex gap-2">
           <input
@@ -161,7 +161,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             formmethod="get"
             formaction="/admin/navigation"
             hidden={!searchAllNeeded}
-            class="rounded-md border border-line px-3 py-2 text-xs uppercase tracking-wider hover:border-brand hover:text-brand"
+            class="rounded-md border border-line px-3 py-2 text-xs hover:border-brand hover:text-brand"
           >
             Tìm tất cả
           </button>
@@ -199,7 +199,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       </div>
 
       <div class="flex flex-wrap items-end gap-3">
-        <label class="text-xs uppercase tracking-wider text-gray-500">
+        <label class="text-xs text-gray-500">
         Nhãn (không bắt buộc)
         <input
           type="text"
@@ -213,7 +213,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         />
       </label>
 
-      <label class="text-xs uppercase tracking-wider text-gray-500">
+      <label class="text-xs text-gray-500">
         Thêm vào
         <select
           name="location"
@@ -231,7 +231,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         data-add-button
         disabled={nothingToAdd}
         title={nothingToAdd ? 'Không có kết quả — xoá hoặc mở rộng từ khoá' : undefined}
-        class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand"
+        class="rounded-md bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand"
       >
         Thêm
         </button>

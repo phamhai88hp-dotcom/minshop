@@ -239,3 +239,11 @@
     }
   }
 }
+
+/* Shared Admin pieces (one definition instead of the same long class list in every page). */
+@layer components {
+  .nt-field { @apply mt-1 block w-full rounded border border-line p-2; }
+  .nt-h1 { @apply font-serif text-3xl tracking-tight; }
+  .nt-btn { @apply rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover; }
+  .nt-caption { @apply flex flex-col gap-1 text-xs text-gray-500; }
+}

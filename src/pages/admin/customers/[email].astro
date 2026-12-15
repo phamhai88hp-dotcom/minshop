@@ -31,7 +31,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 <AdminLayout title={email} active="customers">
   <a
     href="/admin/customers"
-    class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+    class="text-xs text-gray-400 hover:text-brand"
   >
     &larr; Back to customers
   </a>
@@ -42,7 +42,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 
   <table class="admin-table w-full text-left text-sm">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs text-gray-400">
         <th class="py-3 pr-4 font-normal">Đơn hàng</th>
         <th class="py-3 pr-4 font-normal">Tổng cộng</th>
         <th class="py-3 pr-4 font-normal">Trạng thái</th>

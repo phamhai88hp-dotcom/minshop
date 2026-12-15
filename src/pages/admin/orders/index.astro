@@ -176,7 +176,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
                     <input type="hidden" name="event_id" value={e.provider_event_id} />
                     <button
                       type="submit"
-                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium uppercase tracking-wider hover:bg-amber-100"
+                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium hover:bg-amber-100"
                     >
                       Bỏ qua
                     </button>
@@ -190,7 +190,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
                     <input type="hidden" name="event_id" value={e.provider_event_id} />
                     <button
                       type="submit"
-                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium uppercase tracking-wider hover:bg-amber-100"
+                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium hover:bg-amber-100"
                     >
                       Thử lại
                     </button>
@@ -204,9 +204,9 @@ const openRequests = await countOpenRequests().catch(() => 0);
     )
   }
   <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="font-serif text-3xl tracking-tight">Đơn hàng</h1>
+    <h1 class="nt-h1">Đơn hàng</h1>
     <div class="flex flex-wrap items-center gap-3">
-      <a href="/admin/orders/nhap-ngoai" id="nt-external-link" class="rounded bg-brand px-4 py-2 text-sm text-white">+ Nhập đơn ngoài</a>
+      <a href="/admin/orders/nhap-ngoai" id="nt-external-link" class="nt-btn">+ Nhập đơn ngoài</a>
       <a href="/admin/orders/yeu-cau" class="rounded border border-line px-4 py-2 text-sm">Yêu cầu đặt hàng{openRequests > 0 && <b class="ml-1 rounded-full bg-brand px-2 text-white">{openRequests}</b>}</a>
       <a href="/admin/orders/mau-tra-loi" class="rounded border border-line px-4 py-2 text-sm">Mẫu trả lời</a>
       {/* Lookup accepts the customer reference in any form it was communicated:
@@ -223,7 +223,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
         />
         <button
           type="submit"
-          class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+          class="rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
         >
           Tìm
         </button>
@@ -232,7 +232,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
           after someone narrowed it is a quiet way to ship the wrong numbers. */}
       <a
         href={queryHref('/admin/orders/export.csv', filterQuery)}
-        class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+        class="rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
       >
         {filtered ? 'Xuất các đơn này (CSV)' : 'Xuất CSV'}
       </a>
@@ -284,7 +284,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs text-gray-400">
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('order')} class="hover:text-brand">Mã đơn{arrow('order')}</a>
         </th>
@@ -347,7 +347,7 @@ const openRequests = await countOpenRequests().catch(() => 0);
             </td>
             <td data-label="Tổng tiền" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
             <td data-label="Trạng thái" class="py-3 pr-4">
-              <span class="rounded-full bg-white px-2 py-0.5 text-xs uppercase tracking-wide text-gray-500 ring-1 ring-line">
+              <span class="rounded-full bg-white px-2 py-0.5 text-xs tracking-wide text-gray-500 ring-1 ring-line">
                 {o.status}
               </span>
             </td>

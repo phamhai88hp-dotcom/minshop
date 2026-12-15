@@ -31,14 +31,14 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
 
 <AdminLayout title="Khách hàng" active="customers">
   <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="font-serif text-3xl tracking-tight">Khách hàng</h1>
-    <a href="/admin/customers/phan-tich" id="nt-analysis-link" class="rounded bg-brand px-4 py-2 text-sm text-white">Phân tích khách hàng</a>
+    <h1 class="nt-h1">Khách hàng</h1>
+    <a href="/admin/customers/phan-tich" id="nt-analysis-link" class="nt-btn">Phân tích khách hàng</a>
   </div>
 
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs text-gray-400">
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('email')} class="hover:text-brand">Email{arrow('email')}</a>
         </th>

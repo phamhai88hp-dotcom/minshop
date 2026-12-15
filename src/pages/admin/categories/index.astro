@@ -18,10 +18,10 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
 
 <AdminLayout title="Danh mục" active="categories">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Danh mục</h1>
+    <h1 class="nt-h1">Danh mục</h1>
     <a
       href="/admin/categories/new"
-      class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
+      class="nt-btn"
     >
       Thêm danh mục
     </a>
@@ -30,7 +30,7 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs text-gray-400">
         <th class="py-3 pr-4 font-normal">Tên</th>
         <th class="py-3 pr-4 font-normal">Đường dẫn</th>
         <th class="py-3 pr-4 font-normal">Sản phẩm</th>
@@ -54,7 +54,7 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
             <td data-label="Đường dẫn" class="py-3 pr-4 text-gray-500">{c.slug}</td>
             <td data-label="Sản phẩm" class="py-3 pr-4 tabular-nums text-gray-500">{counts.get(c.id) ?? 0}</td>
             <td data-label="" class="py-3 text-right">
-              <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
+              <div class="flex justify-end gap-4 text-xs">
                 <a href={`/admin/categories/${c.public_id}/edit`} class="text-accent hover:underline">
                   Sửa
                 </a>
