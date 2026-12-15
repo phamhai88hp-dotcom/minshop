@@ -164,7 +164,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                   rel="noopener"
                   class="text-gray-500 hover:text-brand"
                 >
-                  View ↗
+                  Xem trên web ↗
                 </a>
                 <a href={`/admin/product-profiles?product=${p.public_id}`} class="text-accent hover:underline">Hồ sơ SKU</a>
                 <a href={`/admin/products/${p.public_id}/edit`} class="text-accent hover:underline">
@@ -175,8 +175,8 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                   action={`/api/admin/products/${p.public_id}`}
                   onsubmit={`return confirm('${
                     menuRefs.has(p.id)
-                      ? 'This product is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                      : 'Delete this product?'
+                      ? 'Sản phẩm này đang có trong menu web. Xoá sẽ ẩn liên kết đó trên cửa hàng. Tiếp tục?'
+                      : 'Xoá sản phẩm này?'
                   }')`}
                 >
                   <input type="hidden" name="_action" value="delete" />
