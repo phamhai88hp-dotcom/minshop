@@ -671,7 +671,8 @@ async function securityHttp(cookie) {
         headers: { origin: BASE, 'content-type': 'application/x-www-form-urlencoded' },
         body: `username=khong-ton-tai-qa&password=sai-${i}`,
       });
-      if (r.status === 429) limited = true;
+      // Blocked = the edge per-IP limit (429) or the per-account lock message.
+      if (r.status === 429 || (await r.text()).includes('tạm khoá')) limited = true;
     }
     if (!limited) hit(10, 'Đăng nhập sai 25 lần liên tiếp trong vài giây không bị chặn (thiếu giới hạn)');
   }

@@ -10,8 +10,11 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(B)) {
   console.error('Bộ tấn công giả lập chỉ chạy trên máy cục bộ (localhost), không chạy trên web thật.');
   process.exit(2);
 }
-export const STAFF_PW = 'Staff-Test-2026';
-export const OWNER_PW = process.env.SEC_OWNER_PW ?? 'Chu-Shop-Test-2026!';
+// Throwaway passwords, new every run (the local store is deleted afterwards).
+const randomPw = () => 'Kt-' + crypto.randomUUID();
+export const STAFF_PW = randomPw();
+export const OWNER_PW = randomPw();
+export const TAKEOVER_PW = randomPw();
 /** Test staff: one per permission area, plus products+cost and none. */
 export const STAFF = { sp: 'products', kho: 'inventory', don: 'orders', nd: 'content', cd: 'settings', nv: 'users', anh: 'media', gv: 'products,cost', none: '' };
 

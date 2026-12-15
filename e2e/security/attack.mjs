@@ -1,5 +1,5 @@
 // Round 2/3: simulated attacks on the ISOLATED local store (see run.mjs).
-import { B, OWNER_PW, STAFF_PW as PW, d1, login, rec, req, randomIp as ip, sleep } from './lib.mjs';
+import { B, OWNER_PW, STAFF_PW as PW, TAKEOVER_PW, d1, login, rec, req, randomIp as ip, sleep } from './lib.mjs';
 const XSS = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
 const idOf = (u) => String(d1(`SELECT id FROM admin_users WHERE username='${u}'`)[0].id);
 
@@ -35,8 +35,8 @@ const nv = (await login('nv', PW, ip())).cookie;
 // ---------- B. Truy cập API sai quyền / leo thang ----------
 {
   // nv (Quản lý nhân viên) đặt lại mật khẩu của gv (có Giá vốn) rồi đăng nhập thay
-  const r = await req('/admin/users', { method:'POST', cookie: nv, form: { _action:'password', user_id: idOf('gv'), password:'Chiem-Quyen-2026' } });
-  const take = await login('gv', 'Chiem-Quyen-2026', ip());
+  const r = await req('/admin/users', { method:'POST', cookie: nv, form: { _action:'password', user_id: idOf('gv'), password: TAKEOVER_PW } });
+  const take = await login('gv', TAKEOVER_PW, ip());
   rec('quyền', 'Nhân viên "Quản lý nhân viên" KHÔNG đổi được mật khẩu người có nhiều quyền hơn', !take.cookie, take.cookie ? 'đổi được và đăng nhập thay gv (có quyền Giá vốn)' : '');
   if (take.cookie) await req('/admin/users', { method:'POST', cookie: owner, form: { _action:'password', user_id: idOf('gv'), password: PW } });
   // nv khoá tài khoản người khác có nhiều quyền hơn
