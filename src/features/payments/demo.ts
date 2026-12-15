@@ -6,7 +6,7 @@ import type {
   WebhookResult,
 } from './provider';
 import { getConfig } from '../../config';
-import { createPendingPayment } from './lightning/pending';
+import { createPendingPayment } from './pending';
 
 export const DEMO_CHECKOUT_TTL_SECONDS = 24 * 60 * 60;
 

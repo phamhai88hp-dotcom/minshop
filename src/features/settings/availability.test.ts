@@ -3,7 +3,6 @@ import type { StoreSettings } from './db';
 import {
   emailConfigured,
   featureAvailability,
-  lightningConfigurationError,
   semanticSearchAvailable,
   stripeConfigured,
   turnstileConfigured,
@@ -80,17 +79,4 @@ describe('settings availability', () => {
     expect(turnstileConfigured(configured, caps({ vault: true }))).toBe(true);
   });
 
-  it('requires the selected Lightning backend URL and credential', () => {
-    expect(lightningConfigurationError('lnbits', '', true)).toBe('Add the LNbits URL.');
-    expect(lightningConfigurationError('lnbits', 'ftp://node.example', true)).toBe(
-      'Enter a valid HTTP(S) URL for LNbits.',
-    );
-    expect(lightningConfigurationError('lnbits', 'https://node.example', false)).toBe(
-      'Add the LNbits invoice/read key.',
-    );
-    expect(lightningConfigurationError('phoenixd', 'https://node.example', false)).toBe(
-      'Add the phoenixd password.',
-    );
-    expect(lightningConfigurationError('phoenixd', 'http://127.0.0.1:9740', true)).toBeNull();
-  });
 });

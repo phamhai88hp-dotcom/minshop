@@ -96,8 +96,8 @@ declare namespace Cloudflare {
     // in Admin → Settings → Bot protection: enabled + sitekey are D1 settings, the
     // secret is in the encrypted vault. No env vars.
     //
-    // ALL provider keys (Stripe, OpenNode, Lightning, Resend, Turnstile) and their
-    // config (default rail, Lightning backend + node URLs) are set in the admin
+    // ALL provider keys (Stripe, Shippo, Resend, Turnstile) and their
+    // config (default rail) are set in the admin
     // dashboard now — keys in the encrypted D1 vault, config in D1 settings.
     // There are NO provider env vars; two Worker secrets are required below and
     // the cache-purge secret between them is optional.

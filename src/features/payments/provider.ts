@@ -2,7 +2,6 @@ import type { PaidOrderInput, ShippingAddress } from '../orders/db';
 
 /** Keep anonymous hosted inventory holds short and aligned with provider expiry. */
 export const STRIPE_CHECKOUT_TTL_SECONDS = 30 * 60;
-export const OPENNODE_CHECKOUT_TTL_SECONDS = 10 * 60;
 export const RESERVATION_EXPIRY_GRACE_SECONDS = 5 * 60;
 
 /**
@@ -58,9 +57,9 @@ export interface CreateCheckoutParams {
   };
   /**
    * Set when the in-app step has ALREADY collected an address and a chosen rate
-   * (Lightning, OpenNode, Demo). Adapters charge and snapshot exactly this instead
-   * of guessing from an unselected list — picking `options[0]` was how the demo
-   * rail silently charged the wrong rate and OpenNode charged none at all.
+   * (Demo). Adapters charge and snapshot exactly this instead of guessing from an
+   * unselected list — picking `options[0]` was how the demo rail silently charged
+   * the wrong rate.
    */
   selectedShipping?: {
     label: string;
@@ -75,23 +74,9 @@ export interface CreateCheckoutParams {
 }
 
 export interface CheckoutResult {
-  /** Hosted checkout URL to redirect the customer to (or, for Lightning, the
-   *  self-rendered /pay page). Always present — the human fallback. */
+  /** Hosted checkout URL to redirect the customer to (or, for Demo, the
+   *  self-rendered /pay page). Always present. */
   url: string;
-  /**
-   * Lightning only: the payable BOLT11 invoice + metadata, so a programmatic
-   * caller (an agent with a wallet) can pay WITHOUT visiting the /pay page.
-   * Undefined for hosted-redirect providers (Stripe/OpenNode) — those require a
-   * human on the hosted page, so there's nothing machine-payable to expose.
-   */
-  lightning?: {
-    /** BOLT11 invoice string (`lnbc…`). */
-    invoice: string;
-    amountSat: number;
-    paymentHash: string;
-    /** ISO timestamp after which the invoice is dead. */
-    expiresAt: string;
-  };
 }
 
 export interface WebhookResult {
@@ -135,8 +120,7 @@ export interface PaymentProvider {
   verifyWebhook(payload: string, headers: Headers): Promise<WebhookResult>;
   /**
    * Fully refund the payment for a provider session id. Throws on failure.
-   * OPTIONAL — Lightning has no native refund (you'd pay a new invoice back to
-   * the buyer), so those adapters omit it; callers must handle its absence.
+   * OPTIONAL — the demo adapter has no refund; callers must handle its absence.
    */
   refund?(providerSessionId: string): Promise<void>;
   /**

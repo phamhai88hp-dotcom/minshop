@@ -65,29 +65,6 @@ export function semanticSearchAvailable(caps: RuntimeCapabilities): boolean {
   return caps.ai && caps.vectorize;
 }
 
-export function lightningConfigurationError(
-  backend: 'lnbits' | 'phoenixd',
-  url: string,
-  hasCredential: boolean,
-): string | null {
-  const label = backend === 'lnbits' ? 'LNbits' : 'phoenixd';
-  if (!url) return `Add the ${label} URL.`;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return `Enter a valid HTTP(S) URL for ${label}.`;
-    }
-  } catch {
-    return `Enter a valid HTTP(S) URL for ${label}.`;
-  }
-  if (!hasCredential) {
-    return backend === 'lnbits'
-      ? 'Add the LNbits invoice/read key.'
-      : 'Add the phoenixd password.';
-  }
-  return null;
-}
-
 export function turnstileConfigured(
   settings: StoreSettings,
   caps: RuntimeCapabilities,
