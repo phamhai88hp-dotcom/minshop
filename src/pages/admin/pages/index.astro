@@ -99,8 +99,8 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                       action={`/api/admin/pages/${page.public_id}`}
                       onsubmit={`return confirm('${
                         menuRefs.has(page.id)
-                          ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                          : 'Delete this page?'
+                          ? 'Trang này đang có trong menu web. Xoá sẽ ẩn liên kết đó trên cửa hàng. Tiếp tục?'
+                          : 'Xoá trang này?'
                       }')`}
                     >
                       <input type="hidden" name="_action" value="delete" />

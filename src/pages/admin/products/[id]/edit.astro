@@ -572,7 +572,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           list.insertBefore(li, list.firstElementChild);
           await persistOrder();
         } else if (type === 'delete') {
-          if (!confirm('Delete this image?')) return;
+          if (!confirm('Xoá ảnh này?')) return;
           await send({ _action: 'delete', image_id: li.dataset.imageId });
           li.remove();
         } else if (type === 'alt') {

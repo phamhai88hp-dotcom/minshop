@@ -63,8 +63,8 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
                   action={`/api/admin/categories/${c.public_id}`}
                   onsubmit={`return confirm('${
                     menuRefs.has(c.id)
-                      ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
-                      : 'Delete this category? Sub-categories move up to its parent.'
+                      ? 'Danh mục này đang có trong menu web. Xoá sẽ ẩn liên kết đó trên cửa hàng; danh mục con chuyển lên danh mục cha. Tiếp tục?'
+                      : 'Xoá danh mục này? Danh mục con sẽ chuyển lên danh mục cha.'
                   }')`}
                 >
                   <input type="hidden" name="_action" value="delete" />

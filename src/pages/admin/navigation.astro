@@ -394,7 +394,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                       <form
                         method="POST"
                         action="/api/admin/navigation"
-                        onsubmit={`return confirm('Remove ${(item.text || 'this item').replace(/'/g, "\\'")} from the ${loc.title.toLowerCase()} menu?')`}
+                        onsubmit={`return confirm('Bỏ "${(item.text || 'mục này').replace(/'/g, "\\'")}" khỏi ${loc.title.toLowerCase()}?')`}
                       >
                         <input type="hidden" name="_action" value="remove" />
                         <input type="hidden" name="id" value={item.publicId} />
