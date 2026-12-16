@@ -700,6 +700,7 @@ async function crawlBugs(ctx, adminLinks) {
       if (/^\/(products|categories|pages)\//.test(clean) || clean === '/') queue.push(clean);
     }
   }
+  const productIssues = await checkProductPages(page, [...shopLinks].filter((l) => /^\/products\/[^/?]+$/.test(l)).slice(0, 40));
   await page.close();
   const all = [...new Set([...shopLinks, ...adminLinks])].filter((l) => !/^\/(admin\/logout|api\/|cdn-cgi\/)|export\.csv|^\/admin\/orders\/ord_|^\/admin\/customers\//.test(l)).slice(0, 200);
   const broken = [], crashed = [];
@@ -709,7 +710,54 @@ async function crawlBugs(ctx, adminLinks) {
     if (r.status() >= 500) crashed.push(`${l} (${r.status()})`);
     else if (r.status() === 404) broken.push(l);
   }
-  return { checked: all.length, broken, crashed, jsErrors: [...new Set(jsErrors)] };
+  return { checked: all.length, broken, crashed, jsErrors: [...new Set(jsErrors)], productIssues };
+}
+
+// Product page consistency (Hải 2026-12-16: "Hết hàng" showed only on the first
+// photo, the code did not follow the colour photo, colour rows had no code).
+// The crawl only looked for 404s, so these slipped through. Checks, per page:
+//  - the sold-out badge is visible on EVERY gallery photo, not just the first;
+//  - with 2+ colour/variant rows, every row shows its own code (XX-NNN-NN);
+//  - showing a colour's photo shows that colour's code next to "Mã:".
+async function checkProductPages(page, paths) {
+  const issues = [];
+  for (const p of paths) {
+    if (!(await page.goto(BASE + p, { waitUntil: 'networkidle' }).catch(() => null))) continue;
+    const found = await page.evaluate(async () => {
+      const out = [];
+      const wait = () => new Promise((r) => setTimeout(r, 250));
+      const track = document.querySelector('[data-hero-track]');
+      const frames = track ? [...track.children].filter((el) => el.id?.startsWith('pi-')) : [];
+      const badge = [...document.querySelectorAll('[data-product-gallery] span')].find((el) => /hết hàng/i.test(el.textContent || ''));
+      if (track && badge && frames.length > 1) {
+        for (const [i, f] of frames.entries()) {
+          track.scrollLeft = f.offsetLeft; track.dispatchEvent(new Event('scroll')); await wait();
+          const b = badge.getBoundingClientRect(), t = track.getBoundingClientRect();
+          const inside = b.width > 0 && b.left >= t.left - 1 && b.right <= t.right + 1;
+          if (!inside) { out.push(`nhãn "Hết hàng" mất khi xem ảnh ${i + 1}`); break; }
+        }
+      }
+      const rows = [...document.querySelectorAll('input[name="variant_id"]')].map((input) => ({
+        input, text: (input.closest('label')?.textContent || '').replace(/\s+/g, ' '),
+      }));
+      if (rows.length > 1) {
+        const missing = rows.filter((r) => !/[A-Z]{2}-\d{3}-\d{2}/.test(r.text));
+        if (missing.length) out.push(`${missing.length}/${rows.length} dòng màu/loại chưa có mã riêng`);
+        const code = document.querySelector('[data-product-code]') || [...document.querySelectorAll('p')].find((el) => /^Mã:/.test(el.textContent?.trim() || ''));
+        for (const r of rows) {
+          const anchor = r.input.getAttribute('data-image-id');
+          const sku = r.text.match(/[A-Z]{2}-\d{3}-\d{2}/)?.[0];
+          const frame = anchor && document.getElementById('pi-' + anchor);
+          if (!sku || !frame || !track || !code) continue;
+          track.scrollLeft = frame.offsetLeft; track.dispatchEvent(new Event('scroll')); await wait();
+          if (!(code.textContent || '').includes(sku)) { out.push(`ảnh của ${sku} nhưng mã hiện "${(code.textContent || '').trim().slice(0, 20)}"`); break; }
+        }
+      }
+      return out;
+    }).catch(() => []);
+    for (const f of found) issues.push(`${p}: ${f}`);
+  }
+  return issues;
 }
 
 // ---- Chạy ---------------------------------------------------------------------
@@ -841,6 +889,7 @@ const bugHttp = bugs ? (() => {
   hit(Math.min(30, 5 * bugs.broken.length), `Link hỏng (404): ${bugs.broken.slice(0, 8).join(', ')}`);
   hit(Math.min(30, 10 * bugs.crashed.length), `Trang lỗi máy chủ (500): ${bugs.crashed.slice(0, 5).join(', ')}`);
   hit(Math.min(20, 5 * bugs.jsErrors.length), `Lỗi JS trên trang khách: ${bugs.jsErrors.slice(0, 3).join(' | ')}`);
+  hit(Math.min(30, 5 * (bugs.productIssues?.length ?? 0)), `Trang sản phẩm không khớp: ${(bugs.productIssues ?? []).slice(0, 4).join(' | ')}`);
   const adminJs = scoredPhone.filter((r) => r.consoleErrors?.length);
   hit(Math.min(20, 5 * adminJs.length), `Lỗi JS/tải trong Admin: ${adminJs.slice(0, 3).map((r) => `${r.title} (${r.consoleErrors[0]})`).join(' | ')}`);
   return { score: Math.max(0, s), issues };

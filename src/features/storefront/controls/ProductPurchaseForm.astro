@@ -46,7 +46,7 @@ const slug = typeof Astro.params.slug === 'string' ? Astro.params.slug : '';
             <div class="flex flex-col gap-2">
               {model.variants.map((variant) => (
                 <label
-                  class={`flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm transition ${
+                  class={`flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm transition data-[showing]:border-brand data-[showing]:ring-1 data-[showing]:ring-brand ${
                     variant.soldOut
                       ? 'cursor-not-allowed border-line text-faint'
                       : 'cursor-pointer border-line hover:border-brand'
@@ -62,9 +62,11 @@ const slug = typeof Astro.params.slug === 'string' ? Astro.params.slug : '';
                       checked={variant.defaultSelected}
                       data-price={variant.priceCents}
                       data-image-id={variant.imageAnchor}
+                      data-sku={variant.sku ?? ''}
                       class="accent-brand"
                     />
                     <span>
+                      {variant.sku && <span class="mr-1.5 tracking-wide">{variant.sku} ·</span>}
                       {variant.label}
                       {variant.soldOut && ' — hết hàng'}
                     </span>

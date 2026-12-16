@@ -81,6 +81,51 @@ if (loaded.backfillRelated) {
 
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+    // "Mã: …" follows what the shopper is looking at: the photo of a colour shows
+    // that colour's code (VT-010-02); a photo not tied to a colour shows the
+    // chosen colour's code, else the product code.
+    const code = document.querySelector('[data-product-code]');
+    if (code instanceof HTMLElement) {
+      const base = code.dataset.base || code.textContent || '';
+      const inputs = [...document.querySelectorAll('input[name="variant_id"][data-sku]')];
+      const byImage = new Map();
+      for (const i of inputs) {
+        const anchor = i.getAttribute('data-image-id');
+        const sku = i.getAttribute('data-sku');
+        if (anchor && sku && !byImage.has(anchor)) byImage.set(anchor, sku);
+      }
+      const track = document.querySelector('[data-hero-track]');
+      const visibleAnchor = () => {
+        if (!(track instanceof HTMLElement)) return '';
+        let best = '';
+        let distance = Infinity;
+        for (const el of track.children) {
+          if (!(el instanceof HTMLElement) || !el.id.startsWith('pi-')) continue;
+          const d = Math.abs(el.offsetLeft - track.scrollLeft);
+          if (d < distance) { best = el.id.slice(3); distance = d; }
+        }
+        return best;
+      };
+      const refresh = () => {
+        const checked = inputs.find((i) => i.checked);
+        const anchor = visibleAnchor();
+        code.textContent = byImage.get(anchor) || checked?.getAttribute('data-sku') || base;
+        // Light up the colour row whose photo is on screen (rows stay a plain list).
+        for (const i of inputs) {
+          const row = i.closest('label');
+          if (row) row.toggleAttribute('data-showing', !!anchor && i.getAttribute('data-image-id') === anchor);
+        }
+      };
+      if (byImage.size || inputs.some((i) => i.getAttribute('data-sku'))) {
+        track?.addEventListener('scroll', refresh, { passive: true });
+        document.querySelector('[data-options-form]')?.addEventListener('change', () => requestAnimationFrame(refresh));
+        refresh();
+      }
+    }
+  </script>
+
+  <script>
+    // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
     const btn = document.querySelector('[data-share]');
     if (btn instanceof HTMLElement) {
       const canShare = typeof navigator.share === 'function';

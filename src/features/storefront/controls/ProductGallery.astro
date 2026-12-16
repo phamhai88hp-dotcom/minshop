@@ -39,6 +39,7 @@ const hasGallery = images.length + (video ? 1 : 0) > 1;
 {
   hasGallery ? (
     <div data-product-gallery class={`${className} min-w-0 self-start`.trim()}>
+      <div class="relative">
       <div
         data-hero-track
         class="no-scrollbar relative flex snap-x snap-mandatory overflow-x-auto rounded-lg bg-surface"
@@ -73,11 +74,13 @@ const hasGallery = images.length + (video ? 1 : 0) > 1;
             class="aspect-square w-full shrink-0 snap-center bg-surface object-contain p-2"
           />
         )}
-        {soldOut && (
-          <span class="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
-            {soldOutLabel}
-          </span>
-        )}
+      </div>
+      {/* Outside the scrolling track so it stays put on every photo, not only the first. */}
+      {soldOut && (
+        <span class="pointer-events-none absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
+          {soldOutLabel}
+        </span>
+      )}
       </div>
       <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
         {images.map((image, index) => (
