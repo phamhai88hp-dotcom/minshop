@@ -126,6 +126,8 @@ export function specMarkdown(f: ContentFacts, x: Extracted = EMPTY_EXTRACTED): s
   }
   for (const o of x.other.slice(0, 6)) if (tracedTo(o, sourceText(f))) rows.push(`- ${o}`);
   if (f.category?.trim()) rows.push(`- **Danh mục:** ${f.category.trim()}`);
+  // Same care line on every product (Hải 2026-12-16: tư vấn vệ sinh, not flower care).
+  rows.push('- **Vệ sinh:** lau bằng khăn ẩm');
   return rows.join('\n');
 }
 
@@ -178,7 +180,7 @@ export function contentPrompt(f: ContentFacts, hasImage: boolean): string {
     '- missing: những thông tin khách thường cần mà còn thiếu hoặc mâu thuẫn, viết ngắn.',
     '- conflicts: mâu thuẫn giữa ảnh và dữ liệu (kỹ thuật, màu, số lượng, số đo), mảng rỗng nếu không có.',
     '- photo_text: chữ số đo in trên ảnh nếu có (ví dụ "C14 - M4.5 - R12"), không có thì null.',
-    '- intro: 3 đến 5 câu ngắn, đơn giản, chia 2 đoạn: (1) đây là sản phẩm gì, dáng, màu men, hoa văn nhìn thấy rõ; (2) cắm hoa gì và đặt ở đâu cho hợp với cỡ bình và miệng bình. Không lặp lại bảng thông số. Ví dụ giọng văn: "Bình dáng chuông thấp, men nâu lốm đốm, hoa trắng nhỏ trên thân.\\n\\nMiệng bình nhỏ nên hợp cắm 1 đến 3 cành hoa mảnh, đặt bàn làm việc hoặc bậu cửa sổ."',
+    '- intro: 3 đến 5 câu ngắn, đơn giản, chia 2 đoạn: (1) đây là sản phẩm gì, dáng, màu men, hoa văn nhìn thấy rõ; (2) cắm hoa gì và đặt ở đâu cho hợp với cỡ bình và miệng bình. Không viết cách chăm hoa (thay nước, tưới...). Không lặp lại bảng thông số. Ví dụ giọng văn: "Bình dáng chuông thấp, men nâu lốm đốm, hoa trắng nhỏ trên thân.\\n\\nMiệng bình nhỏ nên hợp cắm 1 đến 3 cành hoa mảnh, đặt bàn làm việc hoặc bậu cửa sổ."',
     '- facebook: bài đăng Facebook 3 đến 6 câu, có thể xuống dòng, tối đa 2 emoji, kết bằng lời mời nhắn tin tư vấn.',
     '- tiktok: caption TikTok 1 đến 2 câu ngắn kèm 3 đến 5 hashtag tiếng Việt.',
     '- zalo: tin nhắn Zalo tư vấn 2 đến 3 câu, lịch sự, ngắn.',
