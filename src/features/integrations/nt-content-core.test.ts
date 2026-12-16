@@ -125,3 +125,12 @@ describe('plain web wording', () => {
     expect(draftFlags(d, base).some((x) => x.includes('đắp nổi'))).toBe(true);
   });
 });
+
+describe('product-specific intros', () => {
+  it('holds the stock "phòng khách, bàn trà hoặc kệ tủ" sentence for a rewrite', () => {
+    const d = parseDraft({ ...ai, intro: 'Bình men lam. Hợp đặt phòng khách, bàn trà hoặc kệ tủ.' })!;
+    expect(draftFlags(d, base)).toContain('Câu dùng chung cho mọi sản phẩm, nên viết riêng');
+    const ok = parseDraft({ ...ai, intro: 'Bình men lam, dáng thon.\n\nMiệng nhỏ nên hợp cắm 1 đến 3 cành mảnh.' })!;
+    expect(draftFlags(ok, base)).toEqual([]);
+  });
+});

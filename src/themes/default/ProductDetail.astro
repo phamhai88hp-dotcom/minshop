@@ -61,6 +61,7 @@ const { model, purchase } = Astro.props;
     }
 
     <h1 class="font-serif text-4xl tracking-tight">{model.name}</h1>
+    {model.sku && <p class="mt-2 text-sm tracking-wide text-faint">Mã: {model.sku}</p>}
     {model.digitalDelivery && <p class="mt-2 text-xs uppercase tracking-widest text-brand">Tệp tải xuống</p>}
     <p
       class="mt-4 text-2xl tabular-nums text-muted"
@@ -77,7 +78,7 @@ const { model, purchase } = Astro.props;
          availability without pinning copy. */
       model.lowStock && (
         <p data-low-stock class="mt-2 text-sm text-amber-700">
-          {model.onlyOne ? 'Chỉ có 1 chiếc' : 'Sắp hết hàng'}
+          Sắp hết hàng
         </p>
       )
     }

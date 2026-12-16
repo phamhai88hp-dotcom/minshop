@@ -51,6 +51,8 @@ export interface ProductCardModel {
   /** Availability as a boolean, deliberately not a quantity: exact stock counts
    *  stay private, and bucket-level changes avoid cache invalidation. */
   inStock: boolean;
+  /** Shop product code (VT-001…), or null when none. */
+  sku: string | null;
 }
 
 /** A resolved navigation link. Targets are validated upstream, so a template
@@ -214,8 +216,8 @@ export interface ProductDetailModel {
   soldOut: boolean;
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
-  /** Exactly one piece left (độc bản): worded "Chỉ có 1 chiếc" instead. */
-  onlyOne: boolean;
+  /** Shop product code shown under the name, or null. */
+  sku: string | null;
   digitalDelivery: boolean;
   categories: StorefrontLink[];
   /** More than one image means the gallery renderer; one or none is the single

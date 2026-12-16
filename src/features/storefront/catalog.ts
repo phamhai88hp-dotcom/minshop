@@ -6,6 +6,7 @@ import { MAX_PUBLIC_PAGE, paginate, queryHref } from '../../pagination';
 import { addCacheTags, productCacheTags } from '../cache/tags';
 import type { ImageDelivery } from '../products/image';
 import { buildProductCard } from './productCard';
+import { productSkus } from '../products/skuLookup';
 import type {
   CatalogPageModel,
   StorefrontPaginationItem,
@@ -142,6 +143,7 @@ export async function loadCatalogPage(
     MAX_PUBLIC_PAGE,
   );
   const products = await listProducts(db, PAGE_SIZE, offset, order);
+  const skus = await productSkus(db, products);
 
   addCacheTags(
     options.responseHeaders,
@@ -160,6 +162,7 @@ export async function loadCatalogPage(
         baseUrl: options.imageBaseUrl,
         delivery: options.delivery,
         currency: options.currency,
+        skus,
         sizes: CARD_SIZES,
         // Only the first card is the page's likely LCP image.
         priority: index === 0,

@@ -90,7 +90,7 @@ const detail = (overrides: Partial<ProductDetailModel> = {}): ProductDetailModel
   priceVaries: false,
   soldOut: false,
   lowStock: false,
-  onlyOne: false,
+  sku: null,
   digitalDelivery: false,
   categories: [{ text: 'Apparel', href: '/categories/apparel' }],
   images: [],
@@ -304,12 +304,11 @@ describe('the store-owned product detail', () => {
     expect(withNudge).not.toMatch(/\b\d+ (left|remaining|in stock)\b/i);
   });
 
-  it('words a one-of-a-kind piece as "Chỉ có 1 chiếc"', async () => {
-    const one = await render(ProductDetail, { model: detail({ lowStock: true, onlyOne: true }), purchase: purchase() });
-    const few = await render(ProductDetail, { model: detail({ lowStock: true }), purchase: purchase() });
-    expect(one).toContain('Chỉ có 1 chiếc');
-    expect(one).not.toContain('Sắp hết hàng');
-    expect(few).toContain('Sắp hết hàng');
+  it('shows the shop product code under the name when there is one', async () => {
+    const withCode = await render(ProductDetail, { model: detail({ sku: 'DN-022' }), purchase: purchase() });
+    const without = await render(ProductDetail, { model: detail(), purchase: purchase() });
+    expect(withCode).toContain('Mã: DN-022');
+    expect(without).not.toContain('Mã:');
   });
 
   it('carries the live-price hooks the script reads', async () => {
@@ -358,6 +357,7 @@ describe('an independently authored product page', () => {
             image: image('/images/other.jpg'),
             formattedPrice: '$12.00',
             inStock: true,
+            sku: null,
           },
         ],
       }),
