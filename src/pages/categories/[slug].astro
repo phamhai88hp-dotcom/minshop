@@ -11,6 +11,7 @@ import {
 } from '../../features/categories/db';
 import ProductCard from '#theme/ProductCard.astro';
 import { buildProductCard } from '../../features/storefront/productCard';
+import { productSkus } from '../../features/products/skuLookup';
 import { getConfig } from '../../config';
 import { orderByClause, parseStoreSortQuery } from '../../features/products/sort';
 import {
@@ -51,6 +52,7 @@ const { page, offset, totalPages } = paginate(
   MAX_PUBLIC_PAGE,
 );
 const products = await productsInCategory(env.DB, category.id, PAGE_SIZE, offset, order);
+const skus = await productSkus(env.DB, products);
 addCacheTags(Astro.response.headers, productCacheTags(products.map((product) => product.public_id)));
 // Presentation models are built here, where the store's image settings are
 // known; only the first card is the LCP image.
@@ -58,6 +60,7 @@ const cards = products.map((product, i) =>
   buildProductCard(product, {
     baseUrl: getConfig().images.baseUrl,
     currency: getConfig().currency,
+    skus,
     delivery: Astro.locals.settings?.imageDelivery,
     sizes: '(min-width: 1024px) 352px, calc(50vw - 36px)',
     priority: i === 0,

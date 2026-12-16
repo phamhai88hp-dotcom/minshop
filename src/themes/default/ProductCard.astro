@@ -45,7 +45,10 @@ const Heading = headingLevel;
         )
       }
     </div>
-    <Heading class="mt-4 text-sm font-medium tracking-tight">{card.name}</Heading>
-    <p class="mt-1 text-sm tabular-nums text-muted">{card.formattedPrice}</p>
+    <div class="text-center">
+      <Heading class="mt-4 text-sm font-medium tracking-tight">{card.name}</Heading>
+      {card.sku && <p class="mt-0.5 text-xs tracking-wide text-faint">{card.sku}</p>}
+      <p class="mt-1 text-sm tabular-nums text-muted">{card.formattedPrice}</p>
+    </div>
   </a>
 </li>

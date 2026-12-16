@@ -13,6 +13,7 @@ import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
 import { buildProductCard } from './productCard';
+import { productSkus } from '../products/skuLookup';
 import type {
   ProductDetailModel,
   ProductPurchaseModel,
@@ -111,6 +112,7 @@ export async function loadProductDetail(
     related = [...related, ...byCategory.filter((p) => !seen.has(p.id))].slice(0, RELATED_TARGET);
   }
 
+  const skus = await productSkus(db, [product, ...related]);
   const hasVariants = variants.length > 0;
   const state = stockState(product.stock);
   // With variants the inventory unit is the variant, so availability comes from
@@ -211,10 +213,10 @@ export async function loadProductDetail(
       soldOut,
       // Deliberately never shown for a product with variants: the product-level
       // count means nothing when the variant is the inventory unit.
-      lowStock: !hasVariants && state === 'low',
-      // One-of-a-kind pieces (độc bản) are kept at stock 1: "Sắp hết hàng" read
-      // as a sales push, the owner wants "Chỉ có 1 chiếc" (2026-12-16).
-      onlyOne: !hasVariants && !soldOut && product.stock === 1,
+      // One-of-a-kind pieces sit at stock 1: no scarcity line for them at all
+      // (Hải 2026-12-16: "bỏ chữ độc bản"), only for real low stock.
+      lowStock: !hasVariants && state === 'low' && product.stock !== 1,
+      sku: (product.public_id && skus.get(product.public_id)) || null,
       digitalDelivery: Boolean(product.file_key),
       categories: categories.map((category) => ({
         text: category.name,
@@ -228,6 +230,7 @@ export async function loadProductDetail(
           baseUrl: options.imageBaseUrl,
           delivery: options.delivery,
           currency: options.currency,
+          skus,
           sizes: RELATED_CARD_SIZES,
         }),
       ),

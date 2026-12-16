@@ -5,6 +5,7 @@ import { getSearchProvider } from '../features/search';
 import { productsInSharedCategories } from '../features/categories/db';
 import ProductCard from '#theme/ProductCard.astro';
 import { buildProductCard } from '../features/storefront/productCard';
+import { productSkus } from '../features/products/skuLookup';
 import { getConfig } from '../config';
 import { MAX_PUBLIC_PAGE, paginate, queryHref, requestedPage } from '../pagination';
 import Pagination from '../components/Pagination.astro';
@@ -51,7 +52,9 @@ addCacheTags(
 );
 // Cards are built here, where the store's image settings are known; the
 // template receives resolved models. Only the first result is the LCP image.
+const skus = await productSkus(env.DB, [...products, ...fillers]);
 const cardOptions = {
+  skus,
   baseUrl: getConfig().images.baseUrl,
   currency: getConfig().currency,
   delivery: Astro.locals.settings?.imageDelivery,
