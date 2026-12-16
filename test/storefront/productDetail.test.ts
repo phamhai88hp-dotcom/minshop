@@ -90,6 +90,7 @@ const detail = (overrides: Partial<ProductDetailModel> = {}): ProductDetailModel
   priceVaries: false,
   soldOut: false,
   lowStock: false,
+  onlyOne: false,
   digitalDelivery: false,
   categories: [{ text: 'Apparel', href: '/categories/apparel' }],
   images: [],
@@ -301,6 +302,14 @@ describe('the store-owned product detail', () => {
     expect(marker?.[1].trim().length).toBeGreaterThan(0);
     // Scarcity must never become a published count.
     expect(withNudge).not.toMatch(/\b\d+ (left|remaining|in stock)\b/i);
+  });
+
+  it('words a one-of-a-kind piece as "Chỉ có 1 chiếc"', async () => {
+    const one = await render(ProductDetail, { model: detail({ lowStock: true, onlyOne: true }), purchase: purchase() });
+    const few = await render(ProductDetail, { model: detail({ lowStock: true }), purchase: purchase() });
+    expect(one).toContain('Chỉ có 1 chiếc');
+    expect(one).not.toContain('Sắp hết hàng');
+    expect(few).toContain('Sắp hết hàng');
   });
 
   it('carries the live-price hooks the script reads', async () => {

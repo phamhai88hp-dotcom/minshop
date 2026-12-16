@@ -212,6 +212,9 @@ export async function loadProductDetail(
       // Deliberately never shown for a product with variants: the product-level
       // count means nothing when the variant is the inventory unit.
       lowStock: !hasVariants && state === 'low',
+      // One-of-a-kind pieces (độc bản) are kept at stock 1: "Sắp hết hàng" read
+      // as a sales push, the owner wants "Chỉ có 1 chiếc" (2026-12-16).
+      onlyOne: !hasVariants && !soldOut && product.stock === 1,
       digitalDelivery: Boolean(product.file_key),
       categories: categories.map((category) => ({
         text: category.name,

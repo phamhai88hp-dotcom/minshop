@@ -214,6 +214,8 @@ export interface ProductDetailModel {
   soldOut: boolean;
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
+  /** Exactly one piece left (độc bản): worded "Chỉ có 1 chiếc" instead. */
+  onlyOne: boolean;
   digitalDelivery: boolean;
   categories: StorefrontLink[];
   /** More than one image means the gallery renderer; one or none is the single
