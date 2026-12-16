@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerShape, draftFlags, parseFill, factsKey, missingFacts, parseDraft, specMarkdown, templateDraft, webDescription, type ContentFacts } from './nt-content-core';
+import { answerShape, draftFlags, photoSizeConflicts, tracedTo, fold, parseFill, factsKey, missingFacts, parseDraft, specMarkdown, templateDraft, webDescription, type ContentFacts } from './nt-content-core';
 
 const base: ContentFacts = { sku: 'NT-ABC', name: 'Bình hút lộc', glaze: 'lam', height_mm: 300, mouth_mm: null, body_mm: null, technique: 'relief', weight_grams: null, profile_verified: false, notes: 'binh men lam cao 30 phan, mieng 12, than 20, nang 1.2kg, bo 2 chiec' };
 const ai = { extracted: { height_mm: 300, mouth_mm: 120, body_mm: 200, weight_grams: 1200, glaze: 'lam', technique: 'Vuốt tay', other: ['Bộ 2 chiếc'] }, missing: [], intro: 'Bình men lam, dáng thon.', facebook: 'Bình men lam cao 30 cm 🏺', tiktok: 'Bình men lam #gom', zalo: 'Dạ mẫu bình men lam ạ.' };
@@ -88,5 +88,40 @@ describe('plain web wording', () => {
   });
   it('accepts a plain intro', () => {
     expect(draftFlags(parseDraft(ai)!, base)).toEqual([]);
+  });
+
+  it('drops technique/glaze/other rows that are not in the owner text', () => {
+    const plain: ContentFacts = { ...base, technique: 'unknown', glaze: null, notes: 'binh cao 30' };
+    const d = parseDraft({ ...ai, extracted: { ...ai.extracted, glaze: '>', technique: ',', other: ['Bộ 1 chiếc', '>'] } })!;
+    const md = specMarkdown(plain, d.extracted);
+    expect(md).not.toMatch(/Kỹ thuật|Men:|Bộ 1 chiếc|>/);
+    const guessed = parseDraft({ ...ai, extracted: { ...ai.extracted, technique: 'Vẽ tay' } })!;
+    expect(specMarkdown(plain, guessed.extracted)).not.toContain('Vẽ tay');
+  });
+  it('traces phrases without caring about accents', () => {
+    expect(tracedTo('Bộ 2 chiếc', fold('bo 2 chiec'))).toBe(true);
+    expect(tracedTo('Bộ 3 chiếc', fold('bo 2 chiec'))).toBe(false);
+    expect(tracedTo('>', 'abc')).toBe(false);
+  });
+  it('holds drafts that add a technique or a set size on their own', () => {
+    const f: ContentFacts = { ...base, name: 'Bình gốm Bát Tràng D08', technique: 'unknown', notes: 'cao 29 phinh 18' };
+    const d = parseDraft({ ...ai, intro: 'Bình gốm vẽ tay, bộ 2 chiếc, một đôi rất đẹp.', facebook: 'x', tiktok: 'x', zalo: 'x', extracted: { ...ai.extracted, other: [], height_mm: 290, mouth_mm: null, body_mm: 180, weight_grams: null } })!;
+    const flags = draftFlags(d, f);
+    expect(flags.some((x) => x.includes('vẽ tay'))).toBe(true);
+    expect(flags.some((x) => x.includes('bộ 2'))).toBe(true);
+    expect(flags.some((x) => x.includes('đôi'))).toBe(true);
+    const relief = parseDraft({ ...ai, intro: 'Bình đắp nổi hoa trắng.', facebook: 'x', tiktok: 'x', zalo: 'x', extracted: { ...ai.extracted, other: [], height_mm: null, mouth_mm: null, body_mm: null, weight_grams: null } })!;
+    expect(draftFlags(relief, { ...f, technique: 'relief' })).toEqual([]);
+  });
+  it('holds drafts when the model or the photo disagrees with the profile', () => {
+    const f: ContentFacts = { ...base, height_mm: 290, mouth_mm: null, body_mm: 180, notes: '' };
+    expect(photoSizeConflicts('C29 - M18 - R28', f)).toEqual([
+      'Ảnh ghi miệng 18 cm nhưng hồ sơ chưa có',
+      'Số đo trên ảnh khác hồ sơ: thân 28 cm trên ảnh, 18 cm trong hồ sơ',
+    ]);
+    expect(photoSizeConflicts('C29 - R18', f)).toEqual([]);
+    expect(photoSizeConflicts(null, f)).toEqual([]);
+    const d = parseDraft({ ...ai, conflicts: ['Ảnh là bình đắp nổi, tên ghi vẽ tay'] })!;
+    expect(draftFlags(d, base).some((x) => x.includes('đắp nổi'))).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import type { CategoryOption } from '../categories/db';
 import { getConfig, toMajorUnits, currencyDecimals } from '../../config';
 import { formatWeightValue, type WeightUnit } from '../shipping/weight';
 import { attachmentActive } from '../digitalDelivery/rollout.ts';
+import { groupCode } from './skuCode';
 
 interface Props {
   profile?: Record<string,string|number|null> | null;
@@ -13,6 +14,9 @@ interface Props {
   product?: Product | null;
   sku?: string | null;
   skuCategoryId?: number | null;
+  /** New product only: category → group code (VT, DN…) and the next shop-wide number. */
+  skuGroups?: Record<string, string>;
+  skuNext?: number | null;
   weightUnit?: WeightUnit;
   weightRequired?: boolean;
   error?: string | null;
@@ -38,6 +42,8 @@ const {
   product = null,
   sku = null,
   skuCategoryId = null,
+  skuGroups = {},
+  skuNext = null,
   weightUnit = 'g',
   weightRequired = false,
   error = null,
@@ -102,9 +108,9 @@ const inputClass =
     <fieldset class="rounded-md border border-line p-4">
       <legend class="px-1 text-sm font-medium">{showImage || originals?.ready ? '2. Chọn danh mục' : '1. Chọn danh mục'}</legend>
       <label for="sku-category" class="block text-sm">Danh mục chính</label>
-      <select id="sku-category" name="sku_category" required class={inputClass} data-sku-category>
+      <select id="sku-category" name="sku_category" required class={inputClass} data-sku-category data-next={skuNext ?? undefined}>
         <option value="">Chọn danh mục</option>
-        {categoryOptions.map((c) => <option value={c.public_id} data-code={c.slug.split('-').map(w=>w[0]).join('').toUpperCase()} selected={c.id===skuCategoryId}>{c.name}</option>)}
+        {categoryOptions.map((c) => <option value={c.public_id} data-code={groupCode(c, skuGroups)} selected={c.id===skuCategoryId}>{c.name}</option>)}
       </select>
       <label for="sku" class="mt-3 block text-sm">Mã sản phẩm (tự tạo, có thể sửa)</label>
       <input id="sku" name="sku" required maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_\-]*" value={sku ?? ''} placeholder="Chọn danh mục để tạo mã" class={inputClass}/>
@@ -204,7 +210,9 @@ const inputClass =
     category?.addEventListener('change', () => {
       const code = category.selectedOptions[0]?.dataset.code;
       if (!code || !skuField || manuallyEdited) return;
-      const suffix = crypto.getRandomValues(new Uint16Array(1))[0].toString().padStart(5, '0').slice(-5);
+      // XX-NNN: group of the category + the next number for the whole shop.
+      const next = Number(category.dataset.next);
+      const suffix = next > 0 ? String(next).padStart(3, '0') : crypto.getRandomValues(new Uint16Array(1))[0].toString().padStart(5, '0').slice(-5);
       skuField.value = code + '-' + suffix;
     });
   </script>

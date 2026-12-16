@@ -7,8 +7,10 @@ import { zonesRequireWeight } from '../../../features/shipping/calculator';
 import { shippingFor } from '../../../features/shipping/effective';
 import { mediaReadiness } from '../../../features/integrations/nt-media';
 import { can } from '../../../features/auth/permissions';
+import { skuContext } from '../../../features/products/skuCode';
 
-const categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
+const [categories, skuCtx] = await Promise.all([listCategories(env.DB), skuContext(env.DB)]);
+const categoryOptions = flattenTree(buildTree(categories));
 const error = Astro.url.searchParams.get('error');
 const weightUnit = Astro.locals.settings?.weightUnit ?? 'g';
 const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).config);
@@ -38,6 +40,8 @@ const originals = !mayUpload
     action="/api/admin/products"
     submitLabel="Thêm sản phẩm mới"
     categoryOptions={categoryOptions}
+    skuGroups={skuCtx.groups}
+    skuNext={skuCtx.next}
     error={error}
     weightUnit={weightUnit}
     weightRequired={weightRequired}

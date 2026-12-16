@@ -199,3 +199,26 @@ export async function saveOrdersSheet(e,month,csv){if(!/^\d{4}-\d{2}$/.test(mont
  const body=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: text/csv; charset=UTF-8\r\n\r\n",csv,"\r\n--"+boundary+"--"]);
  const r=await drive(e,t,"upload/drive/v3/files?uploadType=multipart&fields=id,mimeType,parents",{method:"POST",headers:{"content-type":"multipart/related; boundary="+boundary},body});
  if(!r.ok)throw fail(502,"Drive sheet create failed");const f=await r.json();if(!f.parents?.includes(folder))throw fail(502,"Drive sheet not confirmed");return {state:"created",id:f.id};}
+// A product's code (SKU) was changed in Admin (Hải 2026-12-16: XX-NNN codes). Drive names
+// and tags carry the SKU, and the upload integrity check compares them, so follow the
+// rename there: every file tagged with the old SKU gets the new file name and tags, then
+// the product folder. At most `budget` changes per call (free plan: 50 requests per run);
+// call again until done is true. Never deletes or moves anything.
+export function renamedLibraryFile(fileName,oldSku,newSku,name){const m=/-(goc|web|fb|tiktok|video)-(\d{2,})\.([A-Za-z0-9]{1,5})$/.exec(fileName||"");
+ if(m)return libraryFileName(newSku,name,m[1],Number(m[2]),m[3].toLowerCase());
+ return String(fileName||"").startsWith(oldSku+"-")?newSku+fileName.slice(oldSku.length):fileName;}
+export async function renameLibrarySku(e,oldSku,newSku,name,budget=25){if(!SKU.test(oldSku||"")||!SKU.test(newSku||""))throw fail(400,"Invalid SKU");const t=await token(e);
+ const tagged=await listFiles(e,t,"trashed = false and (appProperties has { key='sku' and value='"+quote(oldSku)+"' } or appProperties has { key='nt_sku' and value='"+quote(oldSku)+"' })","id,name,mimeType,appProperties");
+ const files=tagged.filter(f=>f.mimeType!==FOLDER_MIME),folders=tagged.filter(f=>f.mimeType===FOLDER_MIME);let changed=0;
+ for(const f of files){if(changed>=budget)return {done:false,changed};const ap=f.appProperties||{},props={};
+  if(ap.sku===oldSku)props.sku=newSku;if(ap.nt_sku===oldSku)props.nt_sku=newSku;
+  const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(f.id)+"?fields=id,name,appProperties",{method:"PATCH",headers:{"content-type":"application/json; charset=UTF-8"},body:JSON.stringify({name:renamedLibraryFile(f.name,oldSku,newSku,name),appProperties:props})});
+  if(!r.ok)throw fail(502,"Drive rename failed");changed++;}
+ for(const f of folders){if(changed>=budget)return {done:false,changed};
+  const r=await drive(e,t,"drive/v3/files/"+encodeURIComponent(f.id)+"?fields=id,name,appProperties",{method:"PATCH",headers:{"content-type":"application/json; charset=UTF-8"},body:JSON.stringify({name:productFolderName(newSku,name),appProperties:{nt_sku:newSku}})});
+  if(!r.ok)throw fail(502,"Drive folder rename failed");changed++;}
+ return {done:true,changed};}
+// The Supabase catalog row follows too (nt_ingest_register_catalog refuses a SKU change).
+export async function renameCatalogSku(e,catalogRef,oldSku,newSku,name){if(!REF.test(catalogRef||"")||!SKU.test(newSku||""))throw fail(400,"Invalid catalog identity");
+ const rows=await db(e,"nt_products","?catalog_ref=eq."+encodeURIComponent(catalogRef)+"&sku=eq."+encodeURIComponent(oldSku),"PATCH",{sku:newSku,name:String(name).slice(0,300)});return (rows||[]).length;}
+export async function catalogSkus(e){return (await db(e,"nt_products","?select=catalog_ref,sku&limit=2000"))||[];}

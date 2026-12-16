@@ -7,6 +7,7 @@ export function slugify(input: string): string {
   const base = input
     .normalize('NFKD')
     .replace(DIACRITICS, '')
+    .replace(/[đĐ]/g, 'd') // NFKD leaves đ alone: "đèn" became "en"
     .toLowerCase()
     .replace(/['’`]/g, '') // drop apostrophes so "mom's" → "moms", not "mom-s"
     .replace(/[^a-z0-9]+/g, '-')

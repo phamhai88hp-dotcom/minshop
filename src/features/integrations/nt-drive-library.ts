@@ -12,7 +12,7 @@
 // drive_tidy_v1), so each step runs once.
 import { env } from 'cloudflare:workers';
 import { coreEnvironment } from './nt-media';
-import { db, libraryContext, moveOriginalToLibrary, saveLibraryCopy, trashEmptyStageFolders } from './nt-media-core.mjs';
+import { catalogSkus, db, libraryContext, moveOriginalToLibrary, renameCatalogSku, renameLibrarySku, saveLibraryCopy, trashEmptyStageFolders, type CoreEnvironment } from './nt-media-core.mjs';
 
 interface ImagesPad {
   input(stream: ReadableStream): {
@@ -55,13 +55,61 @@ async function webp(images: ImagesPad, bytes: Uint8Array<ArrayBuffer>): Promise<
   return new Uint8Array(await out.response().arrayBuffer());
 }
 
-export interface LibraryReport { tidy?: { trashed: string[]; kept: string[] }; moved: number; copied: number; failed: number }
+export interface LibraryReport { tidy?: { trashed: string[]; kept: string[] }; moved: number; copied: number; failed: number; renamed?: number }
+
+/**
+ * 0. A product code changed in Admin (VT-001 style codes, 2026-12-16): Drive file
+ * names/tags and the Supabase catalog row still carry the old one, and new uploads
+ * would be refused (catalog_identity_conflict). D1 'drive_sku:<item>' remembers the
+ * code Drive uses; one product is followed per run. Returns true when it used the run.
+ */
+async function followSkuRenames(e: CoreEnvironment, now: number, report: LibraryReport): Promise<boolean> {
+  const rows = (await env.DB.prepare(`SELECT s.item_id, s.sku, p.name, r.value AS drive_sku FROM nt_skus s
+    JOIN products p ON p.public_id=s.product_id
+    LEFT JOIN nt_ai_runtime r ON r.key='drive_sku:'||s.item_id
+    WHERE s.kind='product' AND s.sku NOT LIKE 'QA-E2E-%' AND (r.value IS NULL OR r.value<>s.sku)`).all<{ item_id: string; sku: string; name: string; drive_sku: string | null }>()).results ?? [];
+  if (!rows.length) return false;
+  if (rows.some((r) => !r.drive_sku)) {
+    // First sight of a product: Drive uses whatever Supabase registered, else the current code.
+    const known = new Map((await catalogSkus(e)).map((r) => [r.catalog_ref, r.sku]));
+    for (const r of rows) {
+      if (r.drive_sku) continue;
+      const old = known.get(r.item_id) ?? r.sku;
+      if (old === r.sku) await setMarker('drive_sku:' + r.item_id, r.sku);
+      else r.drive_sku = old;
+    }
+  }
+  for (const r of rows) {
+    if (!r.drive_sku || r.drive_sku === r.sku) continue;
+    if (r.drive_sku.startsWith('QA-E2E-')) { await setMarker('drive_sku:' + r.item_id, r.sku); continue; }
+    const tryKey = 'drive_sku_try:' + r.item_id;
+    const m = await marker(tryKey);
+    if (m && !due(m, now)) continue;
+    try {
+      const res = await renameLibrarySku(e, r.drive_sku, r.sku, r.name);
+      if (res.done) {
+        await renameCatalogSku(e, r.item_id, r.drive_sku, r.sku, r.name);
+        await setMarker('drive_sku:' + r.item_id, r.sku);
+      }
+      report.renamed = (report.renamed ?? 0) + res.changed;
+    } catch (err) {
+      report.failed++;
+      await setMarker(tryKey, JSON.stringify({ state: 'failed', attempts: attemptsOf(m) + 1, at: now, code: err instanceof Error ? err.message.slice(0, 60) : 'error' }));
+    }
+    return true;
+  }
+  return false;
+}
 
 export async function organizeDriveLibrary(now = Date.now()): Promise<LibraryReport | 'not_configured'> {
   const images = env.IMAGES as unknown as ImagesPad | undefined;
   const e = await coreEnvironment();
   if (!e.projectRef || !e.supabaseKey || !e.googleRefreshToken || !e.googleFolderId || !images) return 'not_configured';
   const report: LibraryReport = { moved: 0, copied: 0, failed: 0 };
+  if (await followSkuRenames(e, now, report)) {
+    console.log(JSON.stringify({ event: 'nt_drive_library', ...report }));
+    return report;
+  }
 
   // Free Workers plan: 50 outgoing requests per cron run, shared with the other
   // sweeps. So one move OR one photo's copies per run, never both.

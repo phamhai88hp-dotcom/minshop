@@ -9,6 +9,13 @@
  * admin.css. This file is layout and mechanics.
  */
 
+/* The serif stack (Hoefler Text, Iowan) uses old-style figures by default, so
+   "D08" read as "Do8" on iPhone. Product codes, sizes and prices need lining
+   figures everywhere; tabular-nums rules elsewhere still apply on top. */
+html {
+  font-variant-numeric: lining-nums;
+}
+
 /* Tailwind v4 dropped the default pointer cursor on <button>. Restore it for
    interactive controls (buttons, ARIA buttons, clickable labels, disclosures)
    so anything clickable reads as clickable — links already get it natively.

@@ -1,4 +1,5 @@
 import { parseProfile, saveProfile } from '../../../../features/products/profile';
+import { syncVariantSkus } from '../../../../features/products/skuCode';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -224,6 +225,8 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   if (variantResult.error) return fail(variantResult.error);
 
   if (profile) await saveProfile(env.DB,publicId,profile,sku);
+  // Variant codes = product code + -01, -02 … (filled when blank, follow a code change).
+  await syncVariantSkus(env.DB, publicId);
 
   // Re-embed for semantic search (no-op unless vector search is on).
   try {

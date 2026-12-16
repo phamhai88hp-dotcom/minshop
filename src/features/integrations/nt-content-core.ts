@@ -33,6 +33,10 @@ export interface Extracted {
 export interface DraftText {
   extracted: Extracted;
   missing: string[];
+  /** Contradictions the model saw between the data and the photo (any → wait for review). */
+  conflicts?: string[];
+  /** Text printed on the photo, e.g. "C14 - M4.5 - R12" (checked against the sizes). */
+  photo_text?: string | null;
   intro: string;
   facebook: string;
   tiktok: string;
@@ -54,15 +58,41 @@ const techniqueLabel = (t: string | null | undefined) => (t && t !== 'unknown' ?
 
 export const EMPTY_EXTRACTED: Extracted = { height_mm: null, mouth_mm: null, body_mm: null, weight_grams: null, glaze: null, technique: null, other: [] };
 
+/** Everything the owner actually gave for this SKU, lower-cased: name, notes, profile. */
+export function sourceText(f: ContentFacts): string {
+  return fold([f.name, f.notes ?? '', f.category ?? '', techniqueLabel(f.technique) ?? '', f.glaze ?? ''].join('\n'));
+}
+
+/** Lower-case and drop Vietnamese accents: owners often type notes without them. */
+export function fold(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+}
+
+/**
+ * True when a short phrase from the model can be traced to the owner's own
+ * text: every word of 3+ letters and every number in it appears there. Keeps
+ * "Bộ 2 chiếc" when the notes say so; drops "Bộ 1 chiếc" invented from nothing.
+ */
+export function tracedTo(phrase: string, source: string): boolean {
+  const p = fold(phrase);
+  const words = p.match(/[\p{L}]{3,}/gu) ?? [];
+  const nums = p.match(/\d+(?:[.,]\d+)?/g) ?? [];
+  if (!words.length && !nums.length) return false;
+  return words.every((w) => source.includes(w)) && nums.every((n) => source.includes(n) || source.includes(n.replace(',', '.')) || source.includes(n.replace('.', ',')));
+}
+
 /** D1 value wins; the owner's notes (via the model) fill the gap. */
 export function mergedFacts(f: ContentFacts, x: Extracted) {
+  const src = sourceText(f);
   return {
     height_mm: f.height_mm || x.height_mm || null,
     mouth_mm: f.mouth_mm || x.mouth_mm || null,
     body_mm: f.body_mm || x.body_mm || null,
     weight_grams: f.weight_grams ?? x.weight_grams ?? null,
-    glaze: f.glaze?.trim() || x.glaze || null,
-    technique: techniqueLabel(f.technique) ?? x.technique ?? null,
+    glaze: f.glaze?.trim() || (x.glaze && tracedTo(x.glaze, src) ? x.glaze : null),
+    // A technique is only shown when the owner set it or wrote it in the notes:
+    // the model guessed "vẽ tay" for a relief vase from its name once.
+    technique: techniqueLabel(f.technique) ?? (x.technique && tracedTo(x.technique, src) ? x.technique : null),
   };
 }
 
@@ -94,7 +124,7 @@ export function specMarkdown(f: ContentFacts, x: Extracted = EMPTY_EXTRACTED): s
   if (m.weight_grams != null && m.weight_grams > 0) {
     rows.push(`- **Cân nặng:** ${m.weight_grams >= 1000 ? String(m.weight_grams / 1000).replace('.', ',') + ' kg' : m.weight_grams + ' g'}`);
   }
-  for (const o of x.other.slice(0, 6)) rows.push(`- ${o}`);
+  for (const o of x.other.slice(0, 6)) if (tracedTo(o, sourceText(f))) rows.push(`- ${o}`);
   if (f.category?.trim()) rows.push(`- **Danh mục:** ${f.category.trim()}`);
   return rows.join('\n');
 }
@@ -125,6 +155,8 @@ export const CONTENT_SYSTEM = [
   'Chủ shop có thể ghi chú lộn xộn, viết tắt, sai chính tả hoặc thiếu. Hãy đọc kỹ, nhận diện thông số trong đó rồi viết lại cho gọn gàng.',
   'Chỉ dùng dữ kiện được cung cấp, ghi chú của chủ shop và những gì nhìn thấy rõ trong ảnh. Không bịa kích thước, chất liệu, xuất xứ, nghệ nhân hay công dụng.',
   'Nếu dữ liệu hệ thống và ghi chú mâu thuẫn, dùng dữ liệu hệ thống và nêu mâu thuẫn trong missing.',
+  'Không tự kết luận kỹ thuật (vẽ tay, đắp nổi, vuốt tay, khuôn, thủ công), số lượng trong bộ hay chất liệu nếu dữ liệu không ghi rõ. Mô tả từ ảnh chỉ nói màu và hoa văn nhìn thấy rõ.',
+  'Nếu ảnh mâu thuẫn với dữ liệu (ví dụ tên ghi vẽ tay nhưng ảnh là hoa đắp nổi, hoặc số đo in trên ảnh khác số đo trong dữ liệu), ghi rõ vào conflicts.',
   'Không nhắc giá, giảm giá, khuyến mãi, phí ship, thời gian giao hàng, tình trạng còn hàng hay cam kết đổi trả.',
   'Không dùng emoji trong phần giới thiệu web.',
 ].join('\n');
@@ -142,6 +174,8 @@ export function contentPrompt(f: ContentFacts, hasImage: boolean): string {
     'Hãy trả về JSON gồm:',
     '- extracted: thông số đọc được từ ghi chú (đổi về mm và gam; không có thì null). technique là tên kỹ thuật bằng tiếng Việt. other là các đặc điểm thực tế khác có trong ghi chú (ví dụ: "Bộ 2 chiếc", "Có lỗ thoát nước"), tối đa 6 dòng ngắn.',
     '- missing: những thông tin khách thường cần mà còn thiếu hoặc mâu thuẫn, viết ngắn.',
+    '- conflicts: mâu thuẫn giữa ảnh và dữ liệu (kỹ thuật, màu, số lượng, số đo), mảng rỗng nếu không có.',
+    '- photo_text: chữ số đo in trên ảnh nếu có (ví dụ "C14 - M4.5 - R12"), không có thì null.',
     '- intro: 2 đến 3 câu ngắn, đơn giản, như thông tin sản phẩm trên web: đây là sản phẩm gì, dáng và màu ra sao, hợp đặt ở đâu. Không lặp lại bảng thông số. Ví dụ giọng văn: "Bình gốm dáng đèn lồng, thân tròn, men đỏ. Hợp đặt trên bàn trà, kệ tủ hoặc làm quà tặng."',
     '- facebook: bài đăng Facebook 3 đến 6 câu, có thể xuống dòng, tối đa 2 emoji, kết bằng lời mời nhắn tin tư vấn.',
     '- tiktok: caption TikTok 1 đến 2 câu ngắn kèm 3 đến 5 hashtag tiếng Việt.',
@@ -163,6 +197,8 @@ export const CONTENT_SCHEMA = {
       required: ['height_mm', 'mouth_mm', 'body_mm', 'weight_grams', 'glaze', 'technique', 'other'],
     },
     missing: { type: 'array', items: { type: 'string' } },
+    conflicts: { type: 'array', items: { type: 'string' } },
+    photo_text: str,
     intro: { type: 'string' },
     facebook: { type: 'string' },
     tiktok: { type: 'string' },
@@ -174,6 +210,11 @@ export const CONTENT_SCHEMA = {
 const LIMITS = { intro: 1200, facebook: 2000, tiktok: 600, zalo: 800 } as const;
 const posInt = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= max ? Math.round(v) : null);
 const shortStr = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+/** A label must contain a real word: the model once returned ">" and "," as the technique. */
+const wordStr = (v: unknown, max: number) => {
+  const s = shortStr(v, max);
+  return s && /\p{L}{2,}/u.test(s) ? s : null;
+};
 const strList = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.map((x) => shortStr(x, max)).filter((x): x is string => !!x).slice(0, n) : []);
 
 /** Models sometimes wrap the object: [ {...} ] or { "draft": {...} }. */
@@ -216,10 +257,12 @@ export function parseDraft(data: unknown): DraftText | null {
     ...texts,
     extracted: {
       height_mm: posInt(x.height_mm, 5000), mouth_mm: posInt(x.mouth_mm, 5000), body_mm: posInt(x.body_mm, 5000),
-      weight_grams: posInt(x.weight_grams, 200000), glaze: shortStr(x.glaze, 120), technique: shortStr(x.technique, 60),
-      other: strList(x.other, 6, 120),
+      weight_grams: posInt(x.weight_grams, 200000), glaze: wordStr(x.glaze, 120), technique: wordStr(x.technique, 60),
+      other: strList(x.other, 6, 120).filter((o) => /\p{L}{2,}/u.test(o)),
     },
     missing: strList(d.missing, 10, 160),
+    conflicts: strList(d.conflicts, 6, 160),
+    photo_text: shortStr(d.photo_text, 120),
   };
 }
 
@@ -273,7 +316,38 @@ export function draftFlags(d: DraftText, f: ContentFacts): string[] {
     [f.height_mm, d.extracted.height_mm, 'chiều cao'], [f.mouth_mm, d.extracted.mouth_mm, 'miệng'], [f.body_mm, d.extracted.body_mm, 'thân'],
   ];
   for (const [db, x, label] of pairs) if (db && x && Math.abs(db - x) > 5) flags.add(`Ghi chú và hồ sơ khác nhau về ${label}`);
+  for (const c of d.conflicts ?? []) flags.add(`AI thấy ảnh mâu thuẫn với dữ liệu: ${c}`);
+  for (const c of photoSizeConflicts(d.photo_text ?? null, f)) flags.add(c);
+  // Technique words and set sizes in the web text must come from the owner.
+  const src = sourceText(f);
+  const intro = d.intro.toLowerCase();
+  for (const t of TECHNIQUE_TERMS) if (intro.includes(t) && !src.includes(fold(t))) flags.add(`AI tự ghi kỹ thuật "${t}" không có trong dữ liệu`);
+  for (const m of intro.matchAll(/bộ\s*\d+|\d+\s*chiếc|(?<![\p{L}])(?:đôi|cặp)(?![\p{L}])/gu)) if (!src.includes(fold(m[0]))) flags.add(`AI tự ghi số lượng "${m[0]}" không có trong dữ liệu`);
   return [...flags];
+}
+
+const TECHNIQUE_TERMS = ['vẽ tay', 'đắp nổi', 'vuốt tay', 'khuôn', 'thủ công', 'in decal', 'men rạn'];
+
+/**
+ * Shops print sizes on the photo ("C14 - M4.5 - R12": cao, miệng, rộng/phình,
+ * in cm; also "H21 - M8"). A printed size that differs from the stored one
+ * means one of them is wrong: hold the draft for the owner.
+ */
+export function photoSizeConflicts(text: string | null, f: ContentFacts): string[] {
+  if (!text) return [];
+  const out: string[] = [];
+  const read = (re: RegExp) => { const m = re.exec(text); return m ? Number(m[1].replace(',', '.')) : null; };
+  const checks: Array<[number | null, number | null | undefined, string]> = [
+    [read(/(?:^|[^\p{L}])[CH]\s*(\d+(?:[.,]\d+)?)/iu), f.height_mm, 'chiều cao'],
+    [read(/(?:^|[^\p{L}])M\s*(\d+(?:[.,]\d+)?)/iu), f.mouth_mm, 'miệng'],
+    [read(/(?:^|[^\p{L}])[RP]\s*(\d+(?:[.,]\d+)?)/iu), f.body_mm, 'thân'],
+  ];
+  for (const [cmOnPhoto, mm, label] of checks) {
+    if (cmOnPhoto == null) continue;
+    if (!mm) out.push(`Ảnh ghi ${label} ${String(cmOnPhoto).replace('.', ',')} cm nhưng hồ sơ chưa có`);
+    else if (Math.abs(cmOnPhoto * 10 - mm) > 5) out.push(`Số đo trên ảnh khác hồ sơ: ${label} ${String(cmOnPhoto).replace('.', ',')} cm trên ảnh, ${cm(mm)} trong hồ sơ`);
+  }
+  return out;
 }
 
 /** Fallback when no AI is reachable: factual, never invented, notes kept as-is for the reviewer. */
