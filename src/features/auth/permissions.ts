@@ -141,5 +141,20 @@ export function allowed(user: AdminUser | undefined, need: RouteNeed): boolean {
   return need.some((p) => user.permissions.has(p));
 }
 
+/**
+ * Whether `me` may reset the password of, lock, or edit another staff account
+ * holding `target`. A non-owner manager may only touch accounts whose areas are
+ * all areas they hold themselves; otherwise "Quản lý nhân viên" could reset the
+ * password of someone with Giá vốn/Cài đặt and sign in as them (security review
+ * 2026-12-15).
+ */
+export function canManage(me: AdminUser | undefined, target: Iterable<Permission>): boolean {
+  if (!me) return false;
+  if (me.owner) return true;
+  if (!me.permissions.has('users')) return false;
+  for (const p of target) if (!me.permissions.has(p)) return false;
+  return true;
+}
+
 /** Form fields only the `cost` area may submit (src/features/products/profile.ts). */
 export const COST_FIELDS = ['cost_vnd', 'supplier'] as const;

@@ -5,6 +5,9 @@
 // pager can't advertise pages the filter has already excluded.
 
 import { LOW_STOCK, type StockState } from './stock';
+import { containsPattern } from './likePattern.ts';
+
+export { containsPattern, D1_LIKE_MAX_BYTES } from './likePattern.ts';
 
 export interface ProductFilters {
   status: 'active' | 'inactive' | null;
@@ -70,7 +73,7 @@ export function productFilterClause(f: ProductFilters): { where: string; params:
   if (f.q) {
     // NOCASE matches the case-insensitive name sort, so search and sort agree.
     parts.push("p.name LIKE ? ESCAPE '\\' COLLATE NOCASE");
-    params.push(`%${escapeLike(f.q)}%`);
+    params.push(containsPattern(f.q));
   }
 
   return {

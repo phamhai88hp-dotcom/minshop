@@ -3,8 +3,9 @@ export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/turnstile';
+import { isRevoked } from '../../features/auth/sessionGuard';
 import { verifySession } from '../../features/auth/session';
-import { adminLogin, ADMIN_SESSION_TTL } from '../../features/auth/login';
+import { guardedAdminLogin, ADMIN_SESSION_TTL, LOGIN_ERRORS } from '../../features/auth/login';
 import { adminCredential } from '../../features/auth/admin';
 import { getSecret } from '../../features/secrets/store';
 import Turnstile from '../../features/auth/Turnstile.astro';
@@ -22,8 +23,10 @@ const signingKey = env.AUTH_SECRET || cred.tagSource;
 
 const now = Date.now() / 1000;
 // Already signed in → straight to the admin.
+const current = Astro.cookies.get('admin_session')?.value ?? null;
 if (
-  await verifySession(Astro.cookies.get('admin_session')?.value ?? null, signingKey, cred.tagSource, now)
+  (await verifySession(current, signingKey, cred.tagSource, now)) &&
+  !(await isRevoked(env.DB, current))
 ) {
   return Astro.redirect('/admin', 303);
 }
@@ -44,8 +47,8 @@ if (Astro.request.method === 'POST') {
     tsSecret,
     Astro.request.headers.get('CF-Connecting-IP'),
   );
-  const token = tsOk
-    ? await adminLogin(
+  const result = tsOk
+    ? await guardedAdminLogin(
         env.DB,
         cred,
         signingKey,
@@ -57,10 +60,10 @@ if (Astro.request.method === 'POST') {
 
   if (!tsOk) {
     error = 'Xác minh thất bại — vui lòng thử lại.';
-  } else if (!token) {
-    error = 'Tên đăng nhập hoặc mật khẩu không đúng.';
+  } else if (!result || 'error' in result) {
+    error = LOGIN_ERRORS[result?.error ?? 'invalid'];
   } else {
-    Astro.cookies.set('admin_session', token, {
+    Astro.cookies.set('admin_session', result.token, {
       httpOnly: true,
       secure: Astro.url.protocol === 'https:',
       sameSite: 'lax',

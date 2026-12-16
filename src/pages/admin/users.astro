@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import {
   PERMISSIONS,
+  canManage,
   isPermission,
   parsePermissions,
   type Permission,
@@ -55,6 +56,7 @@ if (Astro.request.method === 'POST') {
       const row = Number.isSafeInteger(id) ? await getStaff(env.DB, id) : null;
       if (!row) error = 'Không tìm thấy tài khoản.';
       else if (!me.owner && row.id === me.id) error = 'Hãy nhờ chủ cửa hàng sửa quyền của chính bạn.';
+      else if (!canManage(me, parsePermissions(row.permissions))) error = 'Tài khoản này có quyền mà bạn không có. Hãy nhờ chủ cửa hàng đổi mật khẩu hoặc sửa tài khoản này.';
       else if (action === 'password') {
         const password = String(form.get('password') ?? '');
         error = passwordError(password) ?? '';
@@ -100,6 +102,8 @@ const users = await listStaff(env.DB);
     {users.map((u) => {
       const held = parsePermissions(u.permissions);
       const self = !me.owner && u.id === me.id;
+      // Accounts with an area this manager lacks are read-only for them.
+      const locked = self || !canManage(me, held);
       return (
         <div class={`rounded-lg border border-line p-4 ${u.active ? '' : 'opacity-60'}`}>
           <form method="POST" class="space-y-3">
@@ -113,13 +117,13 @@ const users = await listStaff(env.DB);
             </div>
             <label class="block text-sm">
               Tên hiển thị
-              <input name="display_name" value={u.display_name} maxlength="80" disabled={self} class="mt-1 block w-full max-w-sm rounded border border-line p-2" />
+              <input name="display_name" value={u.display_name} maxlength="80" disabled={locked} class="mt-1 block w-full max-w-sm rounded border border-line p-2" />
             </label>
             <fieldset class="grid gap-2 sm:grid-cols-2">
               <legend class="mb-1 text-sm font-medium">Quyền</legend>
               {PERMISSIONS.map((p) => (
                 <label class="flex items-start gap-2 text-sm" title={p.hint}>
-                  <input type="checkbox" name="perm" value={p.key} checked={held.has(p.key)} disabled={self || !grantable(p.key)} class="mt-1" />
+                  <input type="checkbox" name="perm" value={p.key} checked={held.has(p.key)} disabled={locked || !grantable(p.key)} class="mt-1" />
                   <span>
                     {p.label}
                     <span class="block text-xs text-gray-400">{p.hint}</span>
@@ -128,11 +132,11 @@ const users = await listStaff(env.DB);
               ))}
             </fieldset>
             <label class="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="active" value="1" checked={u.active === 1} disabled={self} /> Cho phép đăng nhập
+              <input type="checkbox" name="active" value="1" checked={u.active === 1} disabled={locked} /> Cho phép đăng nhập
             </label>
-            {!self && <button class="nt-btn">Lưu</button>}
+            {locked ? <p class="text-xs text-gray-500">{self ? 'Quyền của chính bạn do chủ cửa hàng sửa.' : 'Tài khoản này có quyền mà bạn không có, chỉ chủ cửa hàng sửa được.'}</p> : <button class="nt-btn">Lưu</button>}
           </form>
-          {!self && (
+          {!locked && (
             <form method="POST" class="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3">
               <input type="hidden" name="_action" value="password" />
               <input type="hidden" name="user_id" value={u.id} />
