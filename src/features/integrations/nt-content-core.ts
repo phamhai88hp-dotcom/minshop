@@ -159,6 +159,8 @@ export const CONTENT_SYSTEM = [
   'Nếu ảnh mâu thuẫn với dữ liệu (ví dụ tên ghi vẽ tay nhưng ảnh là hoa đắp nổi, hoặc số đo in trên ảnh khác số đo trong dữ liệu), ghi rõ vào conflicts.',
   'Không nhắc giá, giảm giá, khuyến mãi, phí ship, thời gian giao hàng, tình trạng còn hàng hay cam kết đổi trả.',
   'Không dùng emoji trong phần giới thiệu web.',
+  'Mỗi sản phẩm phải có mô tả riêng. Không dùng câu chung chung lặp lại ở mọi sản phẩm như "hợp đặt phòng khách, bàn trà hoặc kệ tủ".',
+  'Gợi ý cách dùng phải dựa vào kích thước: miệng nhỏ (dưới 6 cm) hợp 1 đến 3 cành mảnh hoặc hoa khô; bình cao từ 30 cm hợp cành dài, đặt sàn, kệ thấp hoặc góc phòng; bình thấp dưới 18 cm hợp bàn làm việc, bàn ăn, bậu cửa sổ; miệng rộng từ 12 cm hợp bó hoa nhiều cành. Không có số đo thì không đoán cách dùng theo cỡ.',
 ].join('\n');
 
 export function contentPrompt(f: ContentFacts, hasImage: boolean): string {
@@ -176,7 +178,7 @@ export function contentPrompt(f: ContentFacts, hasImage: boolean): string {
     '- missing: những thông tin khách thường cần mà còn thiếu hoặc mâu thuẫn, viết ngắn.',
     '- conflicts: mâu thuẫn giữa ảnh và dữ liệu (kỹ thuật, màu, số lượng, số đo), mảng rỗng nếu không có.',
     '- photo_text: chữ số đo in trên ảnh nếu có (ví dụ "C14 - M4.5 - R12"), không có thì null.',
-    '- intro: 2 đến 3 câu ngắn, đơn giản, như thông tin sản phẩm trên web: đây là sản phẩm gì, dáng và màu ra sao, hợp đặt ở đâu. Không lặp lại bảng thông số. Ví dụ giọng văn: "Bình gốm dáng đèn lồng, thân tròn, men đỏ. Hợp đặt trên bàn trà, kệ tủ hoặc làm quà tặng."',
+    '- intro: 3 đến 5 câu ngắn, đơn giản, chia 2 đoạn: (1) đây là sản phẩm gì, dáng, màu men, hoa văn nhìn thấy rõ; (2) cắm hoa gì và đặt ở đâu cho hợp với cỡ bình và miệng bình. Không lặp lại bảng thông số. Ví dụ giọng văn: "Bình dáng chuông thấp, men nâu lốm đốm, hoa trắng nhỏ trên thân.\\n\\nMiệng bình nhỏ nên hợp cắm 1 đến 3 cành hoa mảnh, đặt bàn làm việc hoặc bậu cửa sổ."',
     '- facebook: bài đăng Facebook 3 đến 6 câu, có thể xuống dòng, tối đa 2 emoji, kết bằng lời mời nhắn tin tư vấn.',
     '- tiktok: caption TikTok 1 đến 2 câu ngắn kèm 3 đến 5 hashtag tiếng Việt.',
     '- zalo: tin nhắn Zalo tư vấn 2 đến 3 câu, lịch sự, ngắn.',
@@ -274,6 +276,8 @@ const BANNED: Array<[RegExp, string]> = [
 ];
 
 const FLOWERY = /sở hữu|khoác lên|toát lên|hơi thở|tuyệt tác|mê hoặc|đẳng cấp|nâng tầm/i;
+/** The stock sentence the owner saw on every product (2026-12-16): hold for a rewrite. */
+const STOCK_PHRASE = /phòng khách,\s*bàn trà(,|\s+hoặc)\s*(góc nhỏ|kệ tủ)/i;
 
 function numberVariants(n: number, into: Set<string>) {
   const r = Math.round(n * 100) / 100;
@@ -288,6 +292,7 @@ export function draftFlags(d: DraftText, f: ContentFacts): string[] {
   for (const [re, label] of BANNED) if (re.test(all)) flags.add(label);
   // Owner wants plain web product info: flowery wording in the web text waits for review.
   if (FLOWERY.test(d.intro)) flags.add('Văn phong hoa mỹ, nên viết lại đơn giản');
+  if (STOCK_PHRASE.test(d.intro)) flags.add('Câu dùng chung cho mọi sản phẩm, nên viết riêng');
   const known = new Set<string>();
   for (const mm of [f.height_mm, f.mouth_mm, f.body_mm]) {
     if (!mm) continue;
