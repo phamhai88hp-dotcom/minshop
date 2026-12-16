@@ -795,6 +795,9 @@ if (SUITES.has('phone') || SUITES.has('aesthetic') || SUITES.has('function') || 
       const c = (await ctx.cookies()).find((x) => x.name === 'admin_session');
       if (c) cookie = { pair: `${c.name}=${c.value}`, raw: `${c.httpOnly ? 'HttpOnly; ' : ''}SameSite=${c.sameSite}; ${c.secure ? 'Secure' : ''}` };
     }
+    // The link crawl (Pixel 7) must only use links seen AFTER the iPhone tasks
+    // cleaned up their QA products, or it reports those deleted products as 404.
+    if (devName === 'Pixel 7') adminLinks.clear();
     if (SUITES.has('phone') || SUITES.has('aesthetic')) await auditPages(page, devName, 'phone', phone, adminLinks);
     if (SUITES.has('function') && devName === 'iPhone 13') {
       await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
