@@ -45,3 +45,7 @@ export function saveLibraryCopy(e:CoreEnvironment,ctx:LibraryContext,o:{name:str
 export function trashEmptyStageFolders(e:CoreEnvironment):Promise<{trashed:string[];kept:string[]}>;
 export const ORDERS_FOLDER:string;
 export function saveOrdersSheet(e:CoreEnvironment,month:string,csv:string):Promise<{state:'created'|'updated';id:string}>;
+export function renamedLibraryFile(fileName:string,oldSku:string,newSku:string,name:string):string;
+export function renameLibrarySku(e:CoreEnvironment,oldSku:string,newSku:string,name:string,budget?:number):Promise<{done:boolean;changed:number}>;
+export function renameCatalogSku(e:CoreEnvironment,catalogRef:string,oldSku:string,newSku:string,name:string):Promise<number>;
+export function catalogSkus(e:CoreEnvironment):Promise<Array<{catalog_ref:string;sku:string}>>;
