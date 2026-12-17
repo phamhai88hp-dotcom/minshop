@@ -56,7 +56,7 @@ const withOptions = (overrides: Partial<ProductPurchaseModel> = {}) =>
         priceCents: 2400,
         soldOut: false,
         defaultSelected: true,
-        imageAnchor: 'pimg_front0001',
+        imageAnchor: 'pimg_front0001', sku: null,
       },
       {
         id: 'var_bbbbbbbbbb',
@@ -65,7 +65,7 @@ const withOptions = (overrides: Partial<ProductPurchaseModel> = {}) =>
         priceCents: 2900,
         soldOut: true,
         defaultSelected: false,
-        imageAnchor: '',
+        imageAnchor: '', sku: null,
       },
     ],
     extras: [
@@ -307,8 +307,17 @@ describe('the store-owned product detail', () => {
   it('shows the shop product code under the name when there is one', async () => {
     const withCode = await render(ProductDetail, { model: detail({ sku: 'DN-022' }), purchase: purchase() });
     const without = await render(ProductDetail, { model: detail(), purchase: purchase() });
-    expect(withCode).toContain('Mã: DN-022');
+    expect(withCode).toMatch(/Mã: <span data-product-code data-base="DN-022">DN-022<\/span>/);
     expect(without).not.toContain('Mã:');
+  });
+
+  it('puts each colour code before its label, for the code-follows-photo script', async () => {
+    const base = withOptions();
+    const html = await render(ProductPurchaseForm, {
+      model: { ...base, variants: base.variants.map((v, i) => ({ ...v, sku: `VT-010-0${i + 1}` })) },
+    });
+    expect(html).toMatch(/VT-010-01 ·<\/span>\s*Small/);
+    expect(html).toContain('data-sku="VT-010-02"');
   });
 
   it('carries the live-price hooks the script reads', async () => {

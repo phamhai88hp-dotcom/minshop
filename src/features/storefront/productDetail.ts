@@ -256,6 +256,7 @@ export async function loadProductDetail(
         soldOut: variant.stock <= 0,
         defaultSelected: index === firstInStockIndex,
         imageAnchor: galleryAnchor(variant.image_id),
+        sku: variant.sku?.trim() || null,
       })),
       extras: extras.map((extra) => ({
         id: requirePublicId(extra.public_id, extra.id, 'extra'),

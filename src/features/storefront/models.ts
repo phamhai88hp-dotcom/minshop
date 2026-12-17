@@ -153,6 +153,8 @@ export interface StorefrontVariant {
   defaultSelected: boolean;
   /** Gallery anchor to scroll to when this variant is chosen; '' when none. */
   imageAnchor: string;
+  /** Variant code (e.g. VT-010-01), shown next to the label; null when unset. */
+  sku: string | null;
 }
 
 /** A checkbox add-on layered on the line price. */
