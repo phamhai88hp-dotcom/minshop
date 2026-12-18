@@ -24,7 +24,7 @@ const { model } = Astro.props;
       model.footerLinks.length > 0 && (
         <nav aria-label="Chân trang" class="flex flex-wrap items-center gap-x-6 gap-y-3">
           {model.footerLinks.map((link) => (
-            <a href={link.href} class="hover:text-brand">
+            <a href={link.href} class="-my-3.5 py-3.5 hover:text-brand">
               {link.text}
             </a>
           ))}
