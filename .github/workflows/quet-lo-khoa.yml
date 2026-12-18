@@ -41,11 +41,11 @@ jobs:
             {
               echo "### ❌ Quét lộ khoá: tìm thấy $n chỗ nghi lộ khoá"
               echo
-              echo "| File | Commit | Loại | Dòng |"
-              echo "|---|---|---|---|"
-              jq -r '.[] | "| \(.File) | \(.Commit[0:7]) | \(.RuleID) | \(.StartLine) |"' "$RUNNER_TEMP/leaks.json"
+              echo "| File | Commit | Loại | Dòng | Fingerprint |"
+              echo "|---|---|---|---|---|"
+              jq -r '.[] | "| \(.File) | \(.Commit[0:7]) | \(.RuleID) | \(.StartLine) | \(.Fingerprint) |"' "$RUNNER_TEMP/leaks.json"
               echo
               echo "Khoá thật: đổi khoá ngay ở nơi cấp (Cloudflare, Google, Telegram…), rồi xoá khỏi code. Chuỗi giả trong test: thêm Fingerprint vào .gitleaksignore."
-            } >> "$GITHUB_STEP_SUMMARY"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           exit $code
