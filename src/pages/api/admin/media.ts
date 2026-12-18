@@ -9,7 +9,7 @@ import {
 } from '../../../features/media/db';
 import { mediaUsageForIds, isUnused } from '../../../features/media/usage';
 import { mediaUrl } from '../../../features/media/url';
-import { uploadMedia, validateUpload } from '../../../features/media/upload';
+import { uploadMedia, checkUpload } from '../../../features/media/upload';
 import { optimizeUpload } from '../../../features/products/imageOptimize';
 import { prewarmImageTransforms } from '../../../features/products/image';
 import { getSetting } from '../../../features/settings/db';
@@ -120,7 +120,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // Validate everything before storing anything, so a bad file in a multi-select
   // doesn't leave half the batch uploaded.
   for (const file of files) {
-    const err = validateUpload(file);
+    const err = await checkUpload(file);
     if (err) return fail(err);
   }
 

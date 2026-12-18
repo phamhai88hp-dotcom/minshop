@@ -425,9 +425,20 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 /** Add the security headers, rebuilding when the response's headers are immutable
  *  (e.g. a Response.redirect to a payment provider, or a Cache API hit). */
+function applySecurityHeaders(headers: Headers): void {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    // A route that already sent its own, stricter policy (e.g. the order-evidence
+    // viewer's `default-src 'none'`) keeps it: overwriting would silently drop
+    // that protection. Only the frame/base/object baseline is appended.
+    const own = k === 'content-security-policy' ? headers.get(k) : null;
+    if (own?.includes('frame-ancestors')) continue; // already hardened (e.g. a cached response)
+    headers.set(k, own ? `${own}; ${v}` : v);
+  }
+}
+
 function withSecurityHeaders(res: Response): Response {
   try {
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    applySecurityHeaders(res.headers);
     return res;
   } catch {
     const rebuilt = new Response(res.body, {
@@ -435,7 +446,7 @@ function withSecurityHeaders(res: Response): Response {
       statusText: res.statusText,
       headers: new Headers(res.headers),
     });
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) rebuilt.headers.set(k, v);
+    applySecurityHeaders(rebuilt.headers);
     return rebuilt;
   }
 }

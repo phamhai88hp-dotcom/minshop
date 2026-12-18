@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateUpload, mediaKeyFor } from './upload';
+import { validateUpload, mediaKeyFor, sniffImageType, validateUploadBytes } from './upload';
 import { mediaUrl } from './url';
 
 const file = (type: string, size: number, name = 'photo.png') =>
@@ -62,5 +62,29 @@ describe('mediaUrl', () => {
 
   it('produces the same URL for legacy product keys', () => {
     expect(mediaUrl('products/old.jpg')).toBe('/images/products/old.jpg');
+  });
+});
+
+describe('sniffImageType / validateUploadBytes (file độc đội lốt ảnh)', () => {
+  const bytes = (...b: number[]): Uint8Array<ArrayBuffer> => new Uint8Array([...b, ...new Array(16).fill(0)]);
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  it('nhận đúng 4 loại ảnh theo byte đầu', () => {
+    expect(sniffImageType(bytes(0xff, 0xd8, 0xff, 0xe0))).toBe('image/jpeg');
+    expect(sniffImageType(bytes(...PNG))).toBe('image/png');
+    expect(sniffImageType(bytes(0x47, 0x49, 0x46, 0x38, 0x39, 0x61))).toBe('image/gif');
+    expect(sniffImageType(bytes(0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50))).toBe('image/webp');
+  });
+  it('không nhận HTML, SVG, file chạy, RIFF không phải WebP', () => {
+    const t = (s: string) => new TextEncoder().encode(s.padEnd(16, ' '));
+    expect(sniffImageType(t('<!doctype html>'))).toBeNull();
+    expect(sniffImageType(t('<svg onload=x>'))).toBeNull();
+    expect(sniffImageType(bytes(0x4d, 0x5a, 0x90, 0))).toBeNull();
+    expect(sniffImageType(t('RIFF....WAVEfmt '))).toBeNull();
+  });
+  it('từ chối HTML khai là PNG và PNG khai là JPEG; nhận PNG thật', async () => {
+    const f = (b: Uint8Array<ArrayBuffer>, type: string, name = 'a.png') => new File([b], name, { type });
+    expect(await validateUploadBytes(f(new TextEncoder().encode('<html><script>x</script>'), 'image/png'))).toMatch(/không phải ảnh/);
+    expect(await validateUploadBytes(f(bytes(...PNG), 'image/jpeg', 'a.jpg'))).toMatch(/PNG/);
+    expect(await validateUploadBytes(f(bytes(...PNG), 'image/png'))).toBeNull();
   });
 });
