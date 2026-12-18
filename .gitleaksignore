@@ -1,6 +1,0 @@
-# Chuỗi GIẢ trong file kiểm thử (đã xem từng dòng 18/12/2026), không phải khoá thật.
-# Thêm dòng mới vào đây CHỈ khi đã chắc chắn là dữ liệu giả.
-0732be21b5a177485067c3339750a0fb386d811b:src/features/email/outbox.test.ts:generic-api-key:276
-0732be21b5a177485067c3339750a0fb386d811b:src/features/email/outbox.test.ts:generic-api-key:298
-d872b36e0f6b928cead7a061e041a7e4dab4bf8b:e2e/security/attack.mjs:generic-api-key:26
-d872b36e0f6b928cead7a061e041a7e4dab4bf8b:e2e/security/attack.mjs:generic-api-key:38

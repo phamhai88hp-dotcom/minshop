@@ -1,7 +1,7 @@
 # Quét lộ khoá (Hải yêu cầu 18/12/2026): mỗi PR và mỗi lần đẩy lên demo-vnd-ceramics,
 # gitleaks quét TOÀN BỘ lịch sử git (mọi commit, không chỉ file hiện tại). Có mật
 # khẩu, token, API key… thật bị dán vào code là job đỏ, PR không được merge.
-# Chuỗi giả đã kiểm trong file test nằm ở .gitleaksignore. Không cần secrets.
+# Chuỗi giả đã kiểm trong file test nằm ở .gitleaks.toml. Không cần secrets.
 name: Bảo mật – quét lộ khoá
 on:
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
               echo "|---|---|---|---|---|"
               jq -r '.[] | "| \(.File) | \(.Commit[0:7]) | \(.RuleID) | \(.StartLine) | \(.Fingerprint) |"' "$RUNNER_TEMP/leaks.json"
               echo
-              echo "Khoá thật: đổi khoá ngay ở nơi cấp (Cloudflare, Google, Telegram…), rồi xoá khỏi code. Chuỗi giả trong test: thêm Fingerprint vào .gitleaksignore."
+              echo "Khoá thật: đổi khoá ngay ở nơi cấp (Cloudflare, Google, Telegram…), rồi xoá khỏi code. Chuỗi giả trong test: thêm đúng chuỗi đó vào .gitleaks.toml."
             } | tee -a "$GITHUB_STEP_SUMMARY"
           fi
           exit $code
