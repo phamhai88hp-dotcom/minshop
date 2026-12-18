@@ -57,6 +57,14 @@ const nv = (await login('nv', PW, ip())).cookie;
     const wipe = await req('/api/admin/product-profile', { method:'POST', cookie: sp, form: { product_id: pr.id, technique:'unknown', cost_vnd:'', supplier:'' } });
     const [after] = d1(`SELECT cost_vnd, supplier FROM nt_profiles WHERE product_id='${pr.id}'`);
     rec('quyền', 'Nhân viên không có quyền Giá vốn gửi ô giá vốn RỖNG → bị chặn, giá vốn còn nguyên', wipe.status === 403 && after?.cost_vnd === 500000, `mã ${wipe.status}, giá vốn sau đó: ${after?.cost_vnd ?? 'trống'}`);
+    // Báo cáo: stock is visible to Kho staff, cost and profit only with the Giá vốn area.
+    const khoC = (await login('kho', PW, ip())).cookie;
+    const gvC = (await login('gv', PW, ip())).cookie;
+    const kb = await req('/admin/bao-cao', { cookie: khoC });
+    const gb = await req('/admin/bao-cao', { cookie: gvC });
+    const leak = /Vốn nằm trong kho|Lãi gộp|Chưa nhập giá vốn/.test(kb.text);
+    rec('quyền', 'Báo cáo: nhân viên Kho xem được tồn kho nhưng KHÔNG thấy vốn/lãi/giá vốn', kb.status === 200 && kb.text.includes('Tồn kho và vốn') && !leak, `mã ${kb.status}${leak ? ', lộ số giá vốn' : ''}`);
+    rec('quyền', 'Báo cáo: người có quyền Giá vốn thấy "Vốn nằm trong kho"', gb.status === 200 && gb.text.includes('Vốn nằm trong kho'), `mã ${gb.status}`);
   } else rec('quyền', 'Thử xoá giá vốn (cần sản phẩm SECXSS1 — chạy lần 2)', false, 'chưa có sản phẩm thử');
   // QA cleanup / health với người không có quyền
   rec('quyền', 'API dọn dữ liệu kiểm thử từ chối người không có quyền Sản phẩm', (await req('/api/admin/qa/cleanup', { method:'POST', cookie: nv })).status === 403);
