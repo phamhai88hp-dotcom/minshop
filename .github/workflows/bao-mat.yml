@@ -4,7 +4,8 @@
 # kiểm tra 6:40 (daily-web-check.yml gọi) và khi bấm tay. Hoàn toàn cách ly: web chạy trong máy CI bằng
 # `wrangler dev` với D1 cục bộ tạo mới; không cần secrets, không chạm web thật.
 # Kiểm: ma trận quyền mọi trang/API × 11 vai, chiếm phiên, leo quyền, giá vốn,
-# CSRF, SQLi, XSS (trình duyệt thật), spam/quá tải, AI, dò mật khẩu 1 IP + nhiều IP.
+# CSRF, SQLi, XSS (trình duyệt thật), spam/quá tải, AI, dò mật khẩu 1 IP + nhiều IP,
+# tải file độc (HTML/SVG/.exe đội lốt ảnh, tên file độc, bằng chứng đơn ngoài).
 name: Bảo mật – tấn công giả lập (bộ 6b)
 on:
   workflow_dispatch:

@@ -253,7 +253,10 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
 }
 
 /** Paths whose forms may carry cost/supplier fields (src/features/products/profile.ts). */
-function carriesCostFields(path: string): boolean {
+function carriesCostFields(pathname: string): boolean {
+  // Same trailing-slash folding as routeNeed(): Astro serves `/x/` as `/x`, so
+  // the guard must match both or a "/" at the end walks straight past it.
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return (
     path === '/api/admin/product-profile' ||
     path === '/api/admin/products' ||
@@ -280,7 +283,9 @@ async function authorize(
   user: AdminUser,
 ): Promise<Response> {
   context.locals.adminUser = user;
-  const path = context.url.pathname;
+  // Trailing slashes folded once here, so the permission check, the cost guard
+  // and the audit target all see the path Astro will actually route.
+  const path = context.url.pathname.replace(/(.)\/+$/, '$1');
   const method = context.request.method;
   if (!allowed(user, routeNeed(path, method))) {
     return forbidden(path, 'Tài khoản của bạn chưa được cấp quyền cho mục này. Hãy nhờ chủ cửa hàng tích quyền trong Admin → Nhân viên.');
@@ -291,8 +296,11 @@ async function authorize(
   if (!audit && !costGuard) return next();
 
   let form: FormData | null = null;
-  const type = context.request.headers.get('content-type') ?? '';
-  if (type.includes('form')) {
+  // Media types are case-insensitive (RFC 9110) and the runtime parses
+  // "Application/X-WWW-Form-Urlencoded" as a form, so the check must too. A body
+  // headed for a cost-bearing path is always inspected, whatever it claims to be.
+  const type = (context.request.headers.get('content-type') ?? '').toLowerCase();
+  if (type.includes('form') || costGuard) {
     try {
       form = await context.request.clone().formData();
     } catch {
@@ -421,13 +429,30 @@ const SECURITY_HEADERS: Record<string, string> = {
   'referrer-policy': 'strict-origin-when-cross-origin', // links out never carry admin/order URLs
   // No framing, no <base> hijack, no plugins. Scripts stay unrestricted (pages use inline scripts).
   'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  // No page here uses the camera/mic/location APIs (photo inputs use the file
+  // picker, which these do not affect), so a hijacked script can't either.
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()',
+  // Isolate the window from pages it opens/that open it; popups (Zalo/Facebook
+  // links) still work.
+  'cross-origin-opener-policy': 'same-origin-allow-popups',
 };
 
 /** Add the security headers, rebuilding when the response's headers are immutable
  *  (e.g. a Response.redirect to a payment provider, or a Cache API hit). */
+function applySecurityHeaders(headers: Headers): void {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    // A route that already sent its own, stricter policy (e.g. the order-evidence
+    // viewer's `default-src 'none'`) keeps it: overwriting would silently drop
+    // that protection. Only the frame/base/object baseline is appended.
+    const own = k === 'content-security-policy' ? headers.get(k) : null;
+    if (own?.includes('frame-ancestors')) continue; // already hardened (e.g. a cached response)
+    headers.set(k, own ? `${own}; ${v}` : v);
+  }
+}
+
 function withSecurityHeaders(res: Response): Response {
   try {
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    applySecurityHeaders(res.headers);
     return res;
   } catch {
     const rebuilt = new Response(res.body, {
@@ -435,7 +460,7 @@ function withSecurityHeaders(res: Response): Response {
       statusText: res.statusText,
       headers: new Headers(res.headers),
     });
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) rebuilt.headers.set(k, v);
+    applySecurityHeaders(rebuilt.headers);
     return rebuilt;
   }
 }

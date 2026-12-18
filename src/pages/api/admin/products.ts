@@ -16,9 +16,8 @@ import { parseProductForm } from '../../../features/products/form';
 import { zonesRequireWeight } from '../../../features/shipping/calculator';
 import { shippingFor } from '../../../features/shipping/effective';
 import { uniqueSlug } from '../../../features/products/slug';
-import { validateImage } from '../../../features/products/image';
 import { optimizeUpload } from '../../../features/products/imageOptimize';
-import { uploadMedia } from '../../../features/media/upload';
+import { checkUpload, uploadMedia } from '../../../features/media/upload';
 import { attachMediaToProduct } from '../../../features/media/db';
 import { getStorage, getFileStorage } from '../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../features/products/digitalFile.ts';
@@ -51,7 +50,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
 
   const files = form.getAll('image').filter((file): file is File => file instanceof File && file.size > 0);
   for (const file of files) {
-    const error = validateImage(file);
+    const error = await checkUpload(file);
     if (error) return redirect(fail(error),303);
   }
   const mediaIds:number[] = [];

@@ -35,6 +35,38 @@ export function validateUpload(file: File): string | null {
 }
 
 /**
+ * What the file's first bytes say it is — never the name or the type the
+ * browser declared, which an attacker controls. Null = not a supported image.
+ */
+export function sniffImageType(head: Uint8Array): string | null {
+  const at = (sig: number[], off = 0) => sig.every((b, i) => head[off + i] === b);
+  if (at([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (at([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (at([0x47, 0x49, 0x46, 0x38]) && (head[4] === 0x37 || head[4] === 0x39) && head[5] === 0x61) return 'image/gif';
+  if (at([0x52, 0x49, 0x46, 0x46]) && at([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp';
+  return null;
+}
+
+/**
+ * Byte-level check after validateUpload: the content must really be the image
+ * type it was sent as. Stops a web page, SVG or program renamed to .png/.jpg
+ * from landing in the public image store (it would be served as an "image" from
+ * the shop's own origin). Returns a user-facing error, or null.
+ */
+export async function validateUploadBytes(file: File): Promise<string | null> {
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const real = sniffImageType(head);
+  if (!real) return `"${file.name}" không phải ảnh JPEG, PNG, WebP hoặc GIF thật.`;
+  if (real !== file.type) return `"${file.name}" là ảnh ${real.slice(6).toUpperCase()} nhưng mang đuôi/loại khác. Hãy lưu lại đúng định dạng rồi tải lên.`;
+  return null;
+}
+
+/** validateUpload + validateUploadBytes: the one check every upload route runs. */
+export async function checkUpload(file: File): Promise<string | null> {
+  return validateUpload(file) ?? (await validateUploadBytes(file));
+}
+
+/**
  * Immutable per-upload key. Never reuse one: /images/* is served immutable.
  *
  * Twenty hex characters, not a UUID, because Cloudflare's observability pipeline
