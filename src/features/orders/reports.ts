@@ -31,19 +31,23 @@ export async function salesRows(from: string, to: string): Promise<{ orders: Ord
 
 /** One row per sellable SKU (product without variants, or each active variant). */
 export async function stockRows(): Promise<{ rows: StockRow[]; historyDays: number }> {
-  const sold = `FROM order_items oi JOIN orders o ON o.id = oi.order_id
-     WHERE o.status <> 'canceled' AND o.payment_method <> 'demo'
-       AND ((s.kind = 'product' AND oi.product_id = p.id AND oi.variant_id IS NULL) OR (s.kind = 'variant' AND oi.variant_id = v.id))`;
   const [r, h] = await Promise.all([
     env.DB.prepare(
-      `SELECT u.item_id, u.sku, u.name, u.available, COALESCE(v.price_cents, p.price_cents) AS price, f.cost_vnd AS cost,
-              (SELECT COALESCE(SUM(oi.quantity), 0) ${sold} AND o.created_at >= datetime('now','-30 days')) AS sold30,
-              (SELECT CAST(julianday('now') - julianday(MAX(o.created_at)) AS INTEGER) ${sold}) AS lastSaleDays,
+      `WITH sold AS (
+         SELECT oi.product_id AS pid, oi.variant_id AS vid,
+                SUM(CASE WHEN o.created_at >= datetime('now','-30 days') THEN oi.quantity ELSE 0 END) AS q30,
+                CAST(julianday('now') - julianday(MAX(o.created_at)) AS INTEGER) AS last
+           FROM order_items oi JOIN orders o ON o.id = oi.order_id
+          WHERE o.status <> 'canceled' AND o.payment_method <> 'demo'
+          GROUP BY oi.product_id, oi.variant_id)
+       SELECT u.item_id, u.sku, u.name, u.available, COALESCE(v.price_cents, p.price_cents) AS price, f.cost_vnd AS cost,
+              COALESCE(sd.q30, 0) AS sold30, sd.last AS lastSaleDays,
               COALESCE((SELECT CAST(julianday('now') - julianday(MIN(e.created_at)) AS INTEGER) FROM nt_stock_events e WHERE e.item_id = u.item_id), 0) AS ageDays
          FROM nt_stock_units u JOIN nt_skus s ON s.item_id = u.item_id
          JOIN products p ON p.public_id = s.product_id
          LEFT JOIN product_variants v ON v.public_id = u.item_id AND s.kind = 'variant'
          LEFT JOIN nt_profiles f ON f.product_id = p.public_id
+         LEFT JOIN sold sd ON (s.kind = 'product' AND sd.pid = p.id AND sd.vid IS NULL) OR (s.kind = 'variant' AND sd.vid = v.id)
         WHERE u.active = 1 AND u.sku NOT LIKE 'QA-%'
         ORDER BY u.sku LIMIT 2000`,
     ).all<StockRow>(),
