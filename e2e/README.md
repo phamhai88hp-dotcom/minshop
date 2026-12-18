@@ -65,27 +65,45 @@ cd e2e && QA_BASE_URL=https://minshop.<subdomain>.workers.dev QA_ADMIN_USER=... 
   npx playwright test -c playwright.daily.config.ts && node daily/report.mjs
 ```
 
-## Bộ đánh giá tự chấm (`ux-audit/`) — áp dụng cho mọi PR
+## Bộ đánh giá tự chấm (`ux-audit/`) — PR chạy phần bị sửa, mỗi sáng chạy đủ
 
 Máy tự chấm 0–100 cho 7 bộ: 1 tiện dụng điện thoại · 2 thẩm mỹ · 3 giao diện máy tính · 4 chức năng &
 tiện dụng (làm việc thật: thêm SP, sửa giá, nhập kho, thêm/xoá danh mục, tìm đơn, mở đơn, sao chép mẫu,
-báo lỗi) · 5 hiệu quả sửa code (so với nhánh gốc) · 6 bảo mật · 7 bug. Mỗi PR chạy và báo điểm từng bộ.
+báo lỗi) · 5 hiệu quả sửa code (so với nhánh gốc) · 6 bảo mật · 7 bug. Trang kiểm gồm Admin và 6 trang web khách.
+
+**Sửa gì chạy nấy** (Hải 18/12/2026). `ux-audit/chon.mjs` đọc các file PR sửa, lần theo import để biết
+trang nào dùng chúng, rồi chọn:
+
+| Thay đổi | Chạy |
+|---|---|
+| Chỉ đổi chữ (tên cột, nhãn) | 1 điện thoại + 3 máy tính, chỉ các trang dùng file đó |
+| Đổi giao diện (thêm cột, class, CSS, thẻ mới) | thêm 2 thẩm mỹ |
+| Đổi xử lý / file mới (tính năng) | thêm 4 chức năng (chỉ việc thật của khu đó: sản phẩm, kho, danh mục, đơn) + 5 hiệu quả code |
+| Đụng đăng nhập, quyền, giá vốn, đơn hàng, tải file, API, CSDL | thêm 6b tấn công giả lập (`bao-mat.yml`) |
+| Thư viện, cấu hình, middleware, chính bộ kiểm thử | chạy đủ |
+| Chỉ tài liệu | không chạy |
+
+Mô tả PR chỉ được **thêm** phần: dòng `Kiểm thử thêm: thẩm mỹ, chức năng` hoặc `Kiểm thử: đầy đủ`.
+Lý do từng file nằm đầu trang tóm tắt lần chạy. Bộ 7 (dò link toàn web) và bộ đầy đủ + 6b chạy mỗi sáng
+sau lượt kiểm tra 6:40 (`daily-web-check.yml` gọi); bộ nào dưới 90 hoặc việc thật hỏng thì lần chạy đỏ.
+Thử bộ chọn: `node --test e2e/ux-audit/chon.test.mjs`; xem PR hiện tại chọn gì: `node e2e/ux-audit/chon.mjs`.
 
 ```sh
 node e2e/ux-audit/code.mjs --out /tmp/danh-gia                     # ở gốc repo: bộ 5 + phần tĩnh bộ 6, 7
 cd e2e && UX_AUDIT_PASSWORD=... node ux-audit/audit.mjs --base http://localhost:8787 --out /tmp/danh-gia \
   [--write] [--compare /tmp/danh-gia-cu/danh-gia.json]               # bộ 1–4, 6, 7 → report.md
+  [--suites phone,desktop] [--pages /admin/products,=/admin] [--tasks kho]   # chỉ một phần (chon.mjs đưa vào)
 ```
 
-Trên GitHub: Actions → **Bộ đánh giá tự chấm (7 bộ)** → Run workflow (chấm web thật); PR sửa `e2e/ux-audit/`
-tự chạy trên bản xem trước. Điểm ở trang tóm tắt lần chạy. Quy tắc: chạy trên bản xem trước TRƯỚC khi xin gộp.
+Trên GitHub: Actions → **Bộ đánh giá tự chấm (7 bộ)** → Run workflow (chấm đủ web thật); mỗi PR tự chạy
+phần được chọn trên bản xem trước riêng của PR (`danhgia-pr<số>`), PR mới đẩy thì lần cũ tự huỷ. Điểm ở trang tóm tắt lần chạy. Quy tắc: chạy trên bản xem trước TRƯỚC khi xin gộp.
 
 Mặc định chỉ đọc. `--write` mới chạy các việc có ghi (chỉ dữ liệu mang dấu QA, dọn ngay sau) và thử đăng
 nhập sai 25 lần (khoá đăng nhập ~1 phút). Không chụp trang Tổng quan, Đơn hàng, Khách hàng, Lịch sử.
 Chạy máy cục bộ: thêm `WORKERS_CACHE_DISABLED=1` và `NT_INVENTORY_ENABLED=1` vào `dist/server/.dev.vars`
 cho giống web thật.
 
-## Bộ 6b – Tấn công giả lập (`security/`) — mọi PR, hoàn toàn cách ly
+## Bộ 6b – Tấn công giả lập (`security/`) — PR đụng phần nhạy cảm + mỗi sáng, hoàn toàn cách ly
 
 Ba vòng nghiệm thu bảo mật (15/12/2026) thành bài kiểm tự động. Web chạy ngay trong máy CI
 (`wrangler dev` + D1 cục bộ mới tinh, 1 chủ + 9 nhân viên thử), không cần secrets, không chạm web thật.

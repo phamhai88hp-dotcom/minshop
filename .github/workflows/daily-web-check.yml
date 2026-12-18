@@ -10,6 +10,11 @@ name: Kiểm tra web hằng ngày (chỉ đọc)
 # Problems → one open issue "Kiểm tra web hằng ngày: có lỗi" (GitHub emails the
 # owner), with screenshots of the public pages. Same problems as last time → no
 # new message. No problems → silence, and an open issue is closed.
+#
+# After the check, the same run starts the FULL evaluation (danh-gia.yml, all 7
+# suites on the live shop; its real tasks write only QA-marked test data and
+# remove it) and the 6b attacks (bao-mat.yml, isolated). PRs run only the parts
+# they touch, so this is where everything is checked every day.
 on:
   workflow_dispatch:
   # A change to the check itself is tried on a not-live preview of the PR's code.
@@ -167,3 +172,16 @@ jobs:
             echo "::warning::Web đang có vấn đề (xem báo cáo), nhưng phần kiểm tra chạy đúng."; exit 0
           fi
           exit 1
+
+  # Hải 2026-12-18: a PR runs only the parts it touches; the FULL evaluation (all
+  # 7 suites on the live shop, incl. 7 = bugs/link crawl) and the 6b attacks run
+  # here once a day, after the morning check (the wrong-login test would
+  # otherwise lock the test account while the check logs in).
+  danh-gia:
+    needs: check
+    if: always() && github.event_name != 'pull_request' && github.repository == 'phamhai88hp-dotcom/minshop'
+    uses: ./.github/workflows/danh-gia.yml
+    secrets: inherit
+  bao-mat:
+    if: github.event_name != 'pull_request' && github.repository == 'phamhai88hp-dotcom/minshop'
+    uses: ./.github/workflows/bao-mat.yml
