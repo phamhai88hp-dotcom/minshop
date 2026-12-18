@@ -429,6 +429,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   'referrer-policy': 'strict-origin-when-cross-origin', // links out never carry admin/order URLs
   // No framing, no <base> hijack, no plugins. Scripts stay unrestricted (pages use inline scripts).
   'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  // No page here uses the camera/mic/location APIs (photo inputs use the file
+  // picker, which these do not affect), so a hijacked script can't either.
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()',
+  // Isolate the window from pages it opens/that open it; popups (Zalo/Facebook
+  // links) still work.
+  'cross-origin-opener-policy': 'same-origin-allow-popups',
 };
 
 /** Add the security headers, rebuilding when the response's headers are immutable
