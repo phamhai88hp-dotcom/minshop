@@ -5,7 +5,8 @@ import { can } from '../../features/auth/permissions';
 import { formatDate, getConfig } from '../../config';
 import { OUT_CHOICES, IN_SUGGESTIONS, describeSlip } from '../../features/inventory/slip';
 const user = Astro.locals.adminUser;
-// Every signed-in user writes Xuất/Nhập slips; the physical count needs 'Kho', purchase prices need 'Giá vốn'.
+// Every signed-in user writes Xuất/Nhập slips; the physical count needs 'Kho'. Purchase price and
+// supplier ("Nhập từ") in the history need 'Giá vốn & nguồn nhập', like the SKU profile.
 const canCount = can(user, 'inventory');
 const canCost = can(user, 'cost');
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
@@ -47,7 +48,7 @@ const vnd=(n:number)=>n.toLocaleString('vi-VN')+' đ';
   </form>
  </section>
  <h2 class="my-4 text-xl font-medium">50 phiếu gần nhất</h2>
- <div class="overflow-x-auto"><table class="admin-table w-full text-left text-sm"><thead><tr class="border-b border-line"><th class="p-2">Phiếu</th><th class="p-2">Sản phẩm</th><th class="p-2">SL</th><th class="p-2">Tồn sau</th><th class="p-2">Giá / 1 cái</th><th class="p-2">Mã đơn</th><th class="p-2">Lý do</th><th class="p-2">Người ghi</th></tr></thead><tbody>{commands.map(c=>{const d=describeSlip(c);const showPrice=c.price_vnd!==null&&(d.kind!=='Nhập'||canCost);return <tr class="border-b border-line"><td class="p-2"><span><b class={d.kind==='Xuất'?'text-accent':''}>{d.kind}</b>{d.detail&&<> · {d.detail}</>}</span><span class="text-xs text-muted">{formatDate(c.created_at,{dateStyle:'short',timeStyle:'short'},timeZone)}</span></td><td data-label="Sản phẩm" class="p-2">{c.sku}</td><td data-label="Số lượng" class="p-2 tabular-nums">{c.qty}</td><td data-label="Tồn sau" class="p-2 tabular-nums">{c.after_qty}</td><td data-label="Giá / 1 cái" class="p-2 tabular-nums whitespace-nowrap">{showPrice?vnd(c.price_vnd as number):'—'}</td><td data-label="Mã đơn" class="p-2">{c.reference||'—'}</td><td data-label="Lý do" class="p-2">{c.note||'—'}</td><td data-label="Người ghi" class="p-2">{c.created_by||'—'}</td></tr>})}</tbody></table></div>
+ <div class="overflow-x-auto"><table class="admin-table w-full text-left text-sm"><thead><tr class="border-b border-line"><th class="p-2">Phiếu</th><th class="p-2">Sản phẩm</th><th class="p-2">SL</th><th class="p-2">Tồn sau</th><th class="p-2">Giá / 1 cái</th><th class="p-2">Mã đơn</th><th class="p-2">Lý do</th><th class="p-2">Người ghi</th></tr></thead><tbody>{commands.map(c=>{const d=describeSlip(c);if(d.kind==='Nhập'&&c.operation==='receive'&&!canCost)d.detail='';const showPrice=c.price_vnd!==null&&(d.kind!=='Nhập'||canCost);return <tr class="border-b border-line"><td class="p-2"><span><b class={d.kind==='Xuất'?'text-accent':''}>{d.kind}</b>{d.detail&&<> · {d.detail}</>}</span><span class="text-xs text-muted">{formatDate(c.created_at,{dateStyle:'short',timeStyle:'short'},timeZone)}</span></td><td data-label="Sản phẩm" class="p-2">{c.sku}</td><td data-label="Số lượng" class="p-2 tabular-nums">{c.qty}</td><td data-label="Tồn sau" class="p-2 tabular-nums">{c.after_qty}</td><td data-label="Giá / 1 cái" class="p-2 tabular-nums whitespace-nowrap">{showPrice?vnd(c.price_vnd as number):'—'}</td><td data-label="Mã đơn" class="p-2">{c.reference||'—'}</td><td data-label="Lý do" class="p-2">{c.note||'—'}</td><td data-label="Người ghi" class="p-2">{c.created_by||'—'}</td></tr>})}</tbody></table></div>
  {canCount&&<>
  <h2 class="mb-2 mt-8 text-xl font-medium">Kiểm kê theo sản phẩm</h2>
  <p class="mb-3 text-xs text-muted">Tồn tổng là số đếm thực tế gần nhất; Cho bán là số website đang bán. Chưa nhập: chưa đếm lần nào. Cần đối chiếu: có xuất/nhập sau lần đếm cuối.</p>
