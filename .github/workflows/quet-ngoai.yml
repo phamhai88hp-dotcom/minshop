@@ -47,6 +47,9 @@ jobs:
             echo "|---|---|---|"
             jq -r '.site[].alerts[] | "| \(.riskdesc) | \(.name) (\(.pluginid)) | \(.count) |"' zap/bao-cao.json
             echo
+            echo "#### Chi tiết (tối đa 8 URL mỗi cảnh báo)"
+            jq -r '.site[].alerts[] | "- **\(.name) (\(.pluginid))**", (.instances[:8][] | "  - \(.method) \(.uri) \(if .param != "" then "· " + .param else "" end) \(if .evidence != "" then "· `" + (.evidence[:100]) + "`" else "" end)")' zap/bao-cao.json
+            echo
             echo "Số URL đã đi qua: $(jq '[.site[].alerts[].instances[].uri] | unique | length' zap/bao-cao.json) (trong các cảnh báo)"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
