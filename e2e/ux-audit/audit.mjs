@@ -50,7 +50,7 @@ const COMPARE = arg('compare', '');
 const SUITES = new Set(arg('suites', 'phone,desktop,aesthetic,function,security,bugs').split(','));
 const FIXTURE = (name) => fileURLToPath(new URL('../fixtures/' + name, import.meta.url));
 // Pages that show customers' details: never screenshot them (reports can end up public).
-const PRIVATE = /^\/admin(\/?$|\/(orders|customers|audit)(\/|$|\?))/;
+const PRIVATE = /^\/admin(\/?$|\/(orders|customers|audit|bao-cao)(\/|$|\?))/;
 
 // Static pages. Detail pages (one product, order, customer…) are found by
 // following the first matching link on their list page.
@@ -65,6 +65,7 @@ const PAGES = [
   ['/admin/product-profiles', 'Hồ sơ SKU'],
   ['/admin/content-drafts', 'Mô tả & bài đăng'],
   ['/admin/orders', 'Đơn hàng'],
+  ['/admin/bao-cao', 'Báo cáo'],
   ['@/admin/orders a[href^="/admin/orders/ord_"]', 'Chi tiết đơn'],
   ['/admin/orders/nhap-ngoai', 'Đơn ngoài web'],
   ['/admin/orders/yeu-cau', 'Yêu cầu đặt hàng'],

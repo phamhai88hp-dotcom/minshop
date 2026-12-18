@@ -81,6 +81,8 @@ const EXACT: Record<string, RouteNeed> = {
   // AI drafts write the product description, so they sit with products.
   '/admin/content-drafts': ['products'],
   '/admin/inventory': ['inventory'],
+  // Báo cáo: sales need 'orders', stock needs 'inventory'/'products'; cost figures need 'cost' (checked in the page).
+  '/admin/bao-cao': ['orders', 'inventory', 'products'],
   '/api/admin/inventory': ['inventory'],
   '/api/admin/inventory-count': ['inventory'],
   '/admin/product-profiles': ['products'],

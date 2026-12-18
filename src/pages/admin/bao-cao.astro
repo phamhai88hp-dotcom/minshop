@@ -1,0 +1,138 @@
+---
+// Admin → Báo cáo: sales for a period, stock & capital, rule-based advice and
+// what is waiting for the owner. Read-only, no AI. Cost and profit figures are
+// shown only to accounts holding the "Giá vốn" area.
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { can } from '../../features/auth/permissions';
+import { CHANNEL_LABELS, type Channel } from '../../features/orders/external-core';
+import { vnd } from '../../features/orders/request-core';
+import { MIN_HISTORY_DAYS, PERIODS, SLOW_DAYS, periodRange, salesReport, stockReport, type Period } from '../../features/orders/report-core';
+import { salesRows, stockRows, waitingCounts } from '../../features/orders/reports';
+
+const user = Astro.locals.adminUser;
+const showCost = can(user, 'cost');
+const showStock = can(user, 'inventory') || can(user, 'products');
+const showSales = can(user, 'orders');
+const q = Astro.url.searchParams.get('ky') ?? '';
+const period: Period = q in PERIODS ? (q as Period) : 'today';
+const range = periodRange(period);
+
+const [rows, stock, waiting] = await Promise.all([
+  showSales ? salesRows(range.from, range.to) : null,
+  showStock ? stockRows() : null,
+  showSales ? waitingCounts() : null,
+]);
+const sales = rows ? salesReport(rows.orders, rows.lines) : null;
+const inv = stock ? stockReport(stock.rows, stock.historyDays) : null;
+const channel = (c: string) => (c === 'web' ? 'Website' : CHANNEL_LABELS[c as Channel] ?? c);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const waitItems = waiting ? [
+  { n: waiting.requests, label: 'yêu cầu đặt hàng chưa xử lý', href: '/admin/orders/yeu-cau' },
+  { n: waiting.codUnpaid, label: 'đơn COD chưa nhận tiền', href: '/admin/orders' },
+  { n: waiting.openOld, label: 'đơn ngoài web quá 5 ngày chưa bấm Hoàn thành', href: '/admin/orders' },
+  { n: waiting.drafts, label: 'mô tả/bài đăng AI chờ duyệt', href: '/admin/content-drafts' },
+  { n: waiting.noImage, label: 'sản phẩm đang bán chưa có ảnh', href: '/admin/products' },
+  { n: waiting.noDescription, label: 'sản phẩm đang bán chưa có mô tả', href: '/admin/products' },
+].filter((w) => w.n > 0) : [];
+---
+<AdminLayout title="Báo cáo" active="reports">
+  <h1 class="nt-h1">Báo cáo</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">Số liệu lấy thẳng từ đơn hàng và kho, không dùng AI. Đơn thanh toán thử nghiệm không được tính.</p>
+
+  {waiting && (
+    <section class="mt-6 rounded border border-line p-4" aria-labelledby="bc-wait">
+      <h2 id="bc-wait" class="text-lg font-medium">Chờ anh/chị xử lý</h2>
+      {waitItems.length === 0 ? <p class="mt-2 text-sm text-muted">Không có việc nào đang chờ.</p> : (
+        <ul class="mt-2 grid gap-2">
+          {waitItems.map((w) => <li><a class="flex items-center gap-3 rounded border border-line px-3 py-2 hover:border-brand" href={w.href}><b class="min-w-8 text-center text-lg">{w.n}</b><span>{w.label}</span></a></li>)}
+        </ul>
+      )}
+    </section>
+  )}
+
+  {sales && (
+    <section class="mt-8" aria-labelledby="bc-sales">
+      <h2 id="bc-sales" class="text-lg font-medium">Bán hàng · {range.label}</h2>
+      <nav class="mt-2 flex flex-wrap gap-2" aria-label="Chọn khoảng thời gian">
+        {Object.entries(PERIODS).map(([k, label]) => (
+          <a href={`?ky=${k}`} aria-current={k === period ? 'page' : undefined} class={`rounded-full border px-4 py-2 text-sm ${k === period ? 'border-brand bg-brand text-white' : 'border-line'}`}>{label}</a>
+        ))}
+      </nav>
+      <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Doanh thu</dt><dd class="text-xl font-medium">{vnd(sales.revenue)}</dd></div>
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Số đơn</dt><dd class="text-xl font-medium">{sales.orders}</dd></div>
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Đã thu</dt><dd class="text-xl font-medium">{vnd(sales.collected)}</dd></div>
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Chưa thu (COD)</dt><dd class="text-xl font-medium">{vnd(sales.unpaid)}</dd></div>
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Trung bình/đơn</dt><dd class="text-xl font-medium">{vnd(sales.avg)}</dd></div>
+        {showCost && (
+          <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Lãi gộp</dt>
+            <dd class="text-xl font-medium">{sales.profit == null ? '—' : `${vnd(sales.profit)} · ${pct(sales.margin ?? 0)}`}</dd>
+            {sales.profit != null && sales.costedShare < 1 && <dd class="text-sm text-muted">Chỉ tính trên {pct(sales.costedShare)} tiền hàng có giá vốn</dd>}
+          </div>
+        )}
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Huỷ / trả / vỡ</dt><dd class="text-xl font-medium">{sales.canceled} / {sales.returned} / {sales.broken}</dd></div>
+      </dl>
+      {sales.orders === 0 && <p class="mt-3 text-sm text-muted">Chưa có đơn nào trong khoảng này.</p>}
+      {sales.byChannel.length > 0 && (
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-sm"><caption class="text-left font-medium">Theo kênh</caption>
+            <thead><tr class="text-left text-muted"><th class="py-1">Kênh</th><th class="py-1 text-right">Đơn</th><th class="py-1 text-right">Doanh thu</th></tr></thead>
+            <tbody>{sales.byChannel.map((c) => <tr class="border-t border-line"><td class="py-2">{channel(c.channel)}</td><td class="py-2 text-right">{c.orders}</td><td class="py-2 text-right">{vnd(c.revenue)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      {sales.top.length > 0 && (
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full text-sm"><caption class="text-left font-medium">Bán chạy</caption>
+            <thead><tr class="text-left text-muted"><th class="py-1">Sản phẩm</th><th class="py-1 text-right">SL</th><th class="py-1 text-right">Tiền hàng</th></tr></thead>
+            <tbody>{sales.top.map((t) => <tr class="border-t border-line"><td class="py-2">{t.name}</td><td class="py-2 text-right">{t.qty}</td><td class="py-2 text-right">{vnd(t.revenue)}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )}
+
+  {inv && (
+    <section class="mt-10" aria-labelledby="bc-stock">
+      <h2 id="bc-stock" class="text-lg font-medium">Tồn kho và vốn</h2>
+      <dl class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Mã còn hàng</dt><dd class="text-xl font-medium">{inv.skus}</dd></div>
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Số sản phẩm trong kho</dt><dd class="text-xl font-medium">{inv.units}</dd></div>
+        <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Giá trị theo giá bán</dt><dd class="text-xl font-medium">{vnd(inv.retailValue)}</dd></div>
+        {showCost && (
+          <div class="rounded border border-line p-3"><dt class="text-sm text-muted">Vốn nằm trong kho</dt><dd class="text-xl font-medium">{vnd(inv.costValue)}</dd>
+            {inv.uncostedUnits > 0 && <dd class="text-sm text-muted">Chưa tính {inv.uncostedUnits} sản phẩm chưa có giá vốn</dd>}
+          </div>
+        )}
+      </dl>
+
+      <h3 class="mt-6 font-medium">Gợi ý</h3>
+      {!inv.enoughHistory && <p class="mt-1 text-sm text-muted">Chưa đủ dữ liệu để gợi ý nhập thêm hay xả hàng: kho mới ghi được {inv.historyDays} ngày, cần ít nhất {MIN_HISTORY_DAYS} ngày.</p>}
+      {(showCost ? inv.advice : inv.advice.filter((a) => a.kind !== 'margin')).length > 0 ? (
+        <ul class="mt-2 grid gap-2 text-sm">
+          {(showCost ? inv.advice : inv.advice.filter((a) => a.kind !== 'margin')).map((a) => <li class="rounded border border-line p-3"><b>{a.sku}</b> · {a.name}: {a.text}</li>)}
+        </ul>
+      ) : inv.enoughHistory && <p class="mt-1 text-sm text-muted">Không có gợi ý nào lúc này.</p>}
+
+      {inv.low.length > 0 && (
+        <details class="mt-4 rounded border border-line p-3" open>
+          <summary class="cursor-pointer font-medium">Sắp hết, vẫn đang bán ({inv.low.length})</summary>
+          <ul class="mt-2 text-sm">{inv.low.map((r) => <li class="border-t border-line py-2">{r.sku} · {r.name}: còn {r.available}, bán {r.sold30} trong 30 ngày</li>)}</ul>
+        </details>
+      )}
+      {inv.slow.length > 0 && (
+        <details class="mt-3 rounded border border-line p-3">
+          <summary class="cursor-pointer font-medium">Tồn lâu, {SLOW_DAYS} ngày trở lên chưa bán ({inv.slow.length})</summary>
+          <ul class="mt-2 text-sm">{inv.slow.map((r) => <li class="border-t border-line py-2">{r.sku} · {r.name}: {r.lastSaleDays ?? r.ageDays} ngày, còn {r.available}</li>)}</ul>
+        </details>
+      )}
+      {showCost && inv.noCost.length > 0 && (
+        <details class="mt-3 rounded border border-line p-3">
+          <summary class="cursor-pointer font-medium">Chưa nhập giá vốn ({inv.noCost.length})</summary>
+          <p class="mt-2 text-sm text-muted">Nhập giá vốn ở <a class="underline" href="/admin/product-profiles">Hồ sơ SKU</a> để tính lãi và vốn trong kho.</p>
+          <ul class="mt-2 text-sm">{inv.noCost.map((r) => <li class="border-t border-line py-2">{r.sku} · {r.name} · còn {r.available}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  )}
+</AdminLayout>
