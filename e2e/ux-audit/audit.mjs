@@ -350,7 +350,7 @@ function scoreDesktop(m) {
   const hit = (pts, msg) => { if (pts > 0) { s -= pts; issues.push(msg); } };
   if (m.desk) {
     hit(Math.min(10, 2 * m.desk.longLines.length), `Dòng chữ quá dài, khó đọc: ${m.desk.longLines.join('; ')}`);
-    if (!m.desk.hasNav) hit(10, 'Không thấy menu bên trái trên máy tính');
+    if (!m.desk.hasNav && m.path?.startsWith('/admin')) hit(10, 'Không thấy menu bên trái trên máy tính'); // the shop has a top menu
   }
   if (m.focusMissing?.length) hit(Math.min(10, 4 * m.focusMissing.length), `Bấm Tab không thấy viền đang chọn: ${m.focusMissing.join(', ')}`);
   return { score: Math.max(0, s), issues };
@@ -611,7 +611,7 @@ async function securityHttp(cookie) {
 
   // 1. Every Admin page and Admin API must refuse a visitor who is not logged in.
   const open = [];
-  for (const [p] of PAGES.filter(([p]) => !p.startsWith('@'))) {
+  for (const [p] of PAGES.filter(([p]) => p.startsWith('/admin'))) { // shop pages are public on purpose
     const r = await get(p);
     if (r.status === 200) open.push(p);
   }
