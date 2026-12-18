@@ -107,7 +107,7 @@ const bulkWaiting = await env.DB.prepare("SELECT 1 FROM nt_ai_runtime WHERE key 
       },
       {
         name: 'stock',
-        label: 'Cho bán',
+        label: 'Tồn kho',
         anyLabel: 'Mọi mức tồn kho',
         value: filters.stock,
         options: PRODUCT_STOCK_OPTIONS,
@@ -126,7 +126,7 @@ const bulkWaiting = await env.DB.prepare("SELECT 1 FROM nt_ai_runtime WHERE key 
           <a href={sortHref('price')} class="hover:text-brand">Giá bán{arrow('price')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('stock')} class="hover:text-brand">Cho bán{arrow('stock')}</a>
+          <a href={sortHref('stock')} class="hover:text-brand">Tồn kho{arrow('stock')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('sold')} class="hover:text-brand">Đã bán{arrow('sold')}</a>
@@ -156,7 +156,9 @@ const bulkWaiting = await env.DB.prepare("SELECT 1 FROM nt_ai_runtime WHERE key 
               </a>
             </td>
             <td data-label="Giá bán" class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
-            <td data-label="Cho bán" class="py-3 pr-4 tabular-nums">{p.stock}</td>
+            <td data-label="Tồn kho" class="py-3 pr-4 tabular-nums" data-stock-cell>
+              {p.stock > 0 ? p.stock : <span class="text-red-600">0 · Hết hàng</span>}
+            </td>
             <td data-label="Đã bán" class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
             </td>
