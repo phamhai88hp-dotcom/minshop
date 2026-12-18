@@ -44,6 +44,7 @@ export type SettingKey =
   | 'announcement_href' // optional link for the announcement bar
   | 'contact_zalo' // shop Zalo phone for the floating contact buttons; absent = button hidden
   | 'contact_facebook' // Fanpage URL for the floating contact buttons; absent = button hidden
+  | 'nt_bank' // JSON {bin, account, holder}: the account customers transfer to (owner-only page Admin → Tài khoản nhận tiền)
   | 'nt_chat_on' // '1' once the web chat's Telegram is linked (features/chat); absent = no chat button
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links

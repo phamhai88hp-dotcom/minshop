@@ -1,0 +1,51 @@
+# Quét lộ khoá (Hải yêu cầu 18/12/2026): mỗi PR và mỗi lần đẩy lên demo-vnd-ceramics,
+# gitleaks quét TOÀN BỘ lịch sử git (mọi commit, không chỉ file hiện tại). Có mật
+# khẩu, token, API key… thật bị dán vào code là job đỏ, PR không được merge.
+# Chuỗi giả đã kiểm trong file test nằm ở .gitleaks.toml. Không cần secrets.
+name: Bảo mật – quét lộ khoá
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [demo-vnd-ceramics]
+  push:
+    branches: [demo-vnd-ceramics]
+permissions:
+  contents: read
+jobs:
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+          cache: false
+      # Ghim phiên bản; Go kiểm checksum qua sum.golang.org.
+      - name: Install gitleaks v8.30.1
+        run: GOBIN="$RUNNER_TEMP/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - name: Scan the whole git history
+        run: |
+          set +e
+          "$RUNNER_TEMP/bin/gitleaks" git --redact --no-banner --log-opts="--all" \
+            --report-format json --report-path "$RUNNER_TEMP/leaks.json" .
+          code=$?
+          n=$(jq length "$RUNNER_TEMP/leaks.json" 2>/dev/null || echo '?')
+          commits=$(git rev-list --all --count)
+          if [ "$code" = 0 ]; then
+            echo "### ✅ Quét lộ khoá: $commits commit, 0 khoá thật" >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "### ❌ Quét lộ khoá: tìm thấy $n chỗ nghi lộ khoá"
+              echo
+              echo "| File | Commit | Loại | Dòng | Fingerprint |"
+              echo "|---|---|---|---|---|"
+              jq -r '.[] | "| \(.File) | \(.Commit[0:7]) | \(.RuleID) | \(.StartLine) | \(.Fingerprint) |"' "$RUNNER_TEMP/leaks.json"
+              echo
+              echo "Khoá thật: đổi khoá ngay ở nơi cấp (Cloudflare, Google, Telegram…), rồi xoá khỏi code. Chuỗi giả trong test: thêm đúng chuỗi đó vào .gitleaks.toml."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code

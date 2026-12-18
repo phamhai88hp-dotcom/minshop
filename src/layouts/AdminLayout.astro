@@ -34,6 +34,7 @@ type Section =
   | 'settings'
   | 'users'
   | 'audit'
+  | 'bank'
   | 'account';
 
 interface Props {
@@ -114,6 +115,8 @@ const allGroups: { title: string; items: NavItem[] }[] = [
       { key: 'settings', label: 'Cài đặt', href: '/admin/settings', icon: 'gear', need: 'settings' },
       { key: 'users', label: 'Nhân viên', href: '/admin/users', icon: 'person', need: 'users' },
       { key: 'audit', label: 'Lịch sử', href: '/admin/audit', icon: 'clock', need: 'owner' },
+      // Where customers send bank transfers: owner only, never staff.
+      { key: 'bank', label: 'Tài khoản nhận tiền', href: '/admin/thanh-toan', icon: 'receipt', need: 'owner' },
       // /admin/media-intake: big originals/videos → Drive, plus the Drive + Gemini setup.
       { key: 'intake', label: 'Nạp ảnh gốc', href: '/admin/media-intake', icon: 'upload', need: 'media' },
     ],
