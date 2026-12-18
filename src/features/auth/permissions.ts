@@ -8,7 +8,7 @@
 export const PERMISSIONS = [
   { key: 'products', label: 'Sản phẩm & danh mục', hint: 'Tạo/sửa sản phẩm, giá bán, danh mục, hồ sơ SKU' },
   { key: 'cost', label: 'Giá vốn & nguồn nhập', hint: 'Xem và sửa giá vốn, nguồn nhập trong hồ sơ SKU' },
-  { key: 'inventory', label: 'Kho', hint: 'Nhập, xuất, kiểm kê tồn kho' },
+  { key: 'inventory', label: 'Kho', hint: 'Kiểm kê tồn kho (ai cũng ghi được phiếu xuất/nhập)' },
   { key: 'media', label: 'Ảnh', hint: 'Thư viện ảnh, nạp ảnh gốc từ Google Drive' },
   { key: 'orders', label: 'Đơn hàng & khách hàng', hint: 'Đơn, giao hàng, hoàn tiền, xuất CSV, doanh thu' },
   { key: 'content', label: 'Bài viết & menu', hint: 'Trang nội dung, menu điều hướng' },
@@ -80,8 +80,10 @@ const EXACT: Record<string, RouteNeed> = {
   '/admin/media-intake': ['media'],
   // AI drafts write the product description, so they sit with products.
   '/admin/content-drafts': ['products'],
-  '/admin/inventory': ['inventory'],
-  '/api/admin/inventory': ['inventory'],
+  // Xuất/Nhập slips: every signed-in user (Hải 2026-12-18). The page hides the
+  // physical count from users without 'inventory'; its API stays guarded below.
+  '/admin/inventory': 'any',
+  '/api/admin/inventory': 'any',
   '/api/admin/inventory-count': ['inventory'],
   '/admin/product-profiles': ['products'],
   '/api/admin/product-profile': ['products'],
