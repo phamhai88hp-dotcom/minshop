@@ -9,6 +9,7 @@ import { runMatrix } from './matrix.mjs';
 import { runAttacks } from './attack.mjs';
 import { runXssBrowser } from './xss.mjs';
 import { runUploads } from './upload.mjs';
+import { runCost } from './cost.mjs';
 
 const i = process.argv.indexOf('--out');
 const OUT = i > 0 ? process.argv[i + 1] : '/tmp/bao-mat';
@@ -16,6 +17,7 @@ mkdirSync(OUT, { recursive: true });
 await import('./setup.mjs');
 await runMatrix();
 await runUploads(); // before the wrong-password rounds, which lock the owner login
+await runCost();
 await runAttacks(); // ends with the wrong-password rounds (locks the test login for a while)
 await runXssBrowser();
 const failed = results.filter((r) => !r.pass);
