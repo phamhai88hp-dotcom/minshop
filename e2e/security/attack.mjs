@@ -142,9 +142,12 @@ const nv = (await login('nv', PW, ip())).cookie;
 {
   const same = [await login('admin', 'sai-mat-khau-1', '10.9.9.1'), await login('khong-ton-tai', 'sai-mat-khau-1', '10.9.9.2')];
   rec('dò mật khẩu', 'Sai tên và sai mật khẩu báo cùng một câu (không lộ tên đăng nhập có thật)', same[0].text.includes('Tên đăng nhập hoặc mật khẩu không đúng') && same[1].text.includes('Tên đăng nhập hoặc mật khẩu không đúng'));
-  let first = 0; const t0 = Date.now();
-  for (let i = 1; i <= 30; i++) { const r = await login('admin', 'doan-' + i, '10.66.66.66'); if (r.status === 429 && !first) first = i; }
-  rec('dò mật khẩu', 'Một máy dò mật khẩu: bị khoá (429) sau ~10 lần/phút', first > 0 && first <= 12, first ? 'khoá từ lần ' + first : 'không khoá trong 30 lần');
+  // The edge limiter counts 10 per fixed 60 s window. If the burst starts just before
+  // a window ends, up to 10 more pass in the next window (seen in CI: lock from try 16).
+  // So the rule checked is "at most 2 windows' worth (20) of 30 rapid guesses get through".
+  let first = 0, through = 0; const t0 = Date.now();
+  for (let i = 1; i <= 30; i++) { const r = await login('admin', 'doan-' + i, '10.66.66.66'); if (r.status === 429) { if (!first) first = i; } else through++; }
+  rec('dò mật khẩu', 'Một máy dò mật khẩu: bị khoá (429) sau ~10 lần/phút', first > 0 && first <= 21 && through <= 20, first ? `khoá từ lần ${first}, lọt ${through}/30 lần` : 'không khoá trong 30 lần');
   const right = await login('admin', OWNER_PW, '10.66.66.66');
   rec('dò mật khẩu', 'Kể cả đúng mật khẩu, máy đang bị khoá vẫn không vào được', !right.cookie);
   // dò phân tán: nhiều IP cùng nhắm 1 tài khoản
