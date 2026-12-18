@@ -102,6 +102,28 @@ export async function runCost() {
     (await req('/api/admin/product-profile', { method: 'POST', cookie: sp, form: { ...profile, glaze: 'Men lam đậm' } })).status === 303 &&
     d1(`SELECT glaze FROM nt_profiles WHERE product_id='${p.public_id}'`)[0].glaze === 'Men lam đậm' && intact());
 
+  // ---------- 3b. Báo cáo (tồn kho/doanh thu cho nhân viên, vốn/lãi chỉ cho người có quyền) ----------
+  if ((await req('/admin/bao-cao', { cookie: owner })).status === 200) {
+    // Stock on hand so "Vốn nằm trong kho" has a real number to leak.
+    d1(`UPDATE products SET stock = 3 WHERE public_id = '${p.public_id}'`);
+    const LABELS = ['Lãi gộp', 'Vốn nằm trong kho', '2.962.962', '2962962'];
+    const repBad = [];
+    let opened = 0;
+    for (const [u, perms] of noCost) {
+      const ck = (await login(u, PW, ip())).cookie;
+      for (const ky of ['today', '7d', '30d', 'month', 'all', 'x']) {
+        const r = await req(`/admin/bao-cao?ky=${ky}&cost=1&showCost=1`, { cookie: ck });
+        if (r.status !== 200) continue;
+        opened++;
+        const hit = LABELS.filter((m) => r.text.includes(m)).concat(leaks(r.text));
+        if (hit.length) repBad.push(`${u}(${perms || 'không quyền'}) ${ky}: ${hit.join(',')}`);
+      }
+    }
+    rec('giá vốn', 'Báo cáo: nhân viên không quyền giá vốn xem tồn kho/doanh thu nhưng không thấy vốn trong kho, lãi gộp', repBad.length === 0, `${opened} lần mở; ${repBad.slice(0, 3).join('; ')}`);
+    const gvRep = await req('/admin/bao-cao', { cookie: (await login('gv', PW, ip())).cookie });
+    rec('giá vốn', 'Đối chứng Báo cáo: người có quyền giá vốn thấy "Vốn nằm trong kho"', gvRep.text.includes('Vốn nằm trong kho'));
+  }
+
   // ---------- 4. Nhật ký sửa (có giá trị trước/sau) ----------
   const auditBad = [];
   for (const [u] of noCost) { const r = await req('/admin/audit', { cookie: (await login(u, PW, ip())).cookie }); if (r.status !== 403 || leaks(r.text).length) auditBad.push(`${u} → ${r.status}`); }
