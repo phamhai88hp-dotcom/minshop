@@ -27,6 +27,9 @@ import { formatWeight } from '../../../features/shipping/weight';
 import { parseOrderOrLegacyPublicId } from '../../../features/ids/publicId';
 import { externalSource } from '../../../features/orders/external';
 import { CHANNEL_LABELS, type Channel } from '../../../features/orders/external-core';
+import { renderSVG } from 'uqr';
+import { bankName, parseBank, transferNote, vietQrPayload } from '../../../features/payments/vietqr';
+import { toMajorUnits } from '../../../money';
 
 // The route param is the order public ID — ord_ or a preserved legacy shape
 // (hex32/UUID). Numeric row ids are not accepted.
@@ -55,6 +58,14 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 const OUTCOME_LABELS: Record<string, string> = { done: 'Hoàn thành', canceled: 'Khách huỷ (đã trả hàng về kho)', returned: 'Khách trả hàng (đã trả hàng về kho)', broken: 'Hỏng/vỡ khi giao (không trả về kho)' };
 const external = order.payment_method === 'external' ? await externalSource(order.id) : null;
 const externalContact = external && order.ship_address ? (JSON.parse(order.ship_address) as { phone?: string | null }) : null;
+// Nguyệt Thư: bank-transfer QR for an unpaid order entered here (owner sets the
+// account at /admin/thanh-toan). Exact amount + "NT <order code>" so the money
+// can be matched by eye; receipt is still confirmed with "Đã nhận tiền".
+const ntBank = external && order.status === 'pending' && order.currency === 'vnd' ? parseBank(await getSetting(env.DB, 'nt_bank')) : null;
+const ntAmount = Math.round(toMajorUnits(order.amount_total_cents, order.currency));
+const ntNote = transferNote(num);
+const ntQr = ntBank && ntAmount > 0 ? renderSVG(vietQrPayload(ntBank, ntAmount, ntNote), { border: 2 }) : '';
+const ntTransferText = ntBank ? `Chuyển khoản cho Nguyệt Thư\nNgân hàng: ${bankName(ntBank.bin)}\nSố tài khoản: ${ntBank.account}\nChủ tài khoản: ${ntBank.holder}\nSố tiền: ${ntAmount.toLocaleString('vi-VN')}đ\nNội dung: ${ntNote}` : '';
 const SOURCE_LABELS: Record<string, string> = { text: 'tin nhắn', image: 'ảnh chụp', sheet: 'file Excel/CSV', manual: 'nhập tay' };
 const items = await listOrderItemsWithImages(env.DB, order.id);
 const inventoryExceptions = await listOrderInventoryExceptions(env.DB, order.id);
@@ -199,6 +210,19 @@ const willEmailCustomer =
         {external.outcome && <p class="mt-2 font-medium">Kết quả: {OUTCOME_LABELS[external.outcome] ?? external.outcome}</p>}
         {!external.outcome && order.status === 'canceled' && <p class="mt-2 text-red-700">Đơn đã huỷ.</p>}
         <p id="nt-external-msg" class="mt-2" role="status" aria-live="polite"></p>
+        {order.status === 'pending' && order.currency === 'vnd' && (
+          ntQr ? (
+            <details class="mt-4 rounded border border-line p-3">
+              <summary class="cursor-pointer font-medium">Mã QR chuyển khoản ({ntAmount.toLocaleString('vi-VN')}đ)</summary>
+              <p class="mt-2 text-muted">Chụp mã hoặc sao chép thông tin rồi gửi khách qua Zalo/Messenger. Khi thấy tiền vào app ngân hàng với nội dung <strong>{ntNote}</strong>, bấm "Đã nhận tiền".</p>
+              <div class="mt-3 w-56 bg-white" set:html={ntQr} />
+              <textarea id="nt-transfer-text" readonly rows="6" class="nt-field mt-3 text-sm">{ntTransferText}</textarea>
+              <button type="button" id="nt-transfer-copy" class="mt-2 rounded border border-line px-4 py-2">Sao chép thông tin chuyển khoản</button>
+            </details>
+          ) : (
+            <p class="mt-4 text-muted">{ntAmount > 0 ? 'Chưa có mã QR chuyển khoản: chủ cửa hàng cần nhập tài khoản ở Hệ thống → Tài khoản nhận tiền.' : 'Đơn 0đ, không cần chuyển khoản.'}</p>
+          )
+        )}
       </section>
     )
   }
@@ -743,4 +767,12 @@ const willEmailCustomer =
       });
     }
   }
+  // Copy the bank-transfer text for the customer (QR panel above).
+  document.getElementById('nt-transfer-copy')?.addEventListener('click', async (e) => {
+    const area = document.getElementById('nt-transfer-text') as HTMLTextAreaElement | null;
+    const btn = e.currentTarget as HTMLButtonElement;
+    if (!area) return;
+    try { await navigator.clipboard.writeText(area.value); btn.textContent = 'Đã sao chép'; }
+    catch { area.select(); btn.textContent = 'Chưa sao chép được: chữ đã được bôi đen, bấm giữ để sao chép'; }
+  });
 </script>
