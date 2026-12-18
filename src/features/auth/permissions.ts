@@ -84,6 +84,8 @@ const EXACT: Record<string, RouteNeed> = {
   // physical count from users without 'inventory'; its API stays guarded below.
   '/admin/inventory': 'any',
   '/api/admin/inventory': 'any',
+  // Báo cáo: sales need 'orders', stock needs 'inventory'/'products'; cost figures need 'cost' (checked in the page).
+  '/admin/bao-cao': ['orders', 'inventory', 'products'],
   '/api/admin/inventory-count': ['inventory'],
   '/admin/product-profiles': ['products'],
   '/api/admin/product-profile': ['products'],

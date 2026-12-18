@@ -21,6 +21,7 @@ type Section =
   | 'orders'
   | 'external'
   | 'requests'
+  | 'reports'
   | 'replies'
   | 'chat'
   | 'customers'
@@ -85,6 +86,7 @@ const allGroups: { title: string; items: NavItem[] }[] = [
     title: 'Bán hàng',
     items: [
       { key: 'orders', label: 'Đơn hàng', href: '/admin/orders', icon: 'receipt', need: 'orders' },
+      { key: 'reports', label: 'Báo cáo', href: '/admin/bao-cao', icon: 'chart', need: 'orders' },
       // Orders closed on Facebook/Zalo/TikTok or at the shop (message, photo, Excel).
       { key: 'external', label: 'Đơn ngoài web', href: '/admin/orders/nhap-ngoai', icon: 'plus', need: 'orders' },
       { key: 'requests', label: 'Yêu cầu đặt hàng', href: '/admin/orders/yeu-cau', icon: 'inbox', need: 'orders' },

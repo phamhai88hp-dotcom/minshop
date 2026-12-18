@@ -26,7 +26,7 @@ test.afterEach(async ({}, info) => {
   }
   // Failure screenshots come from the shared page, not the per-test one.
   // Never photograph pages that can list customers or orders (the repo and its artifacts are public).
-  const customerPage = page && !page.isClosed() && /^\/admin(\/?$|\/?\?|\/(orders|customers|audit)(\/|\?|$))/.test(new URL(page.url()).pathname + new URL(page.url()).search);
+  const customerPage = page && !page.isClosed() && /^\/admin(\/?$|\/?\?|\/(orders|customers|audit|bao-cao)(\/|\?|$))/.test(new URL(page.url()).pathname + new URL(page.url()).search);
   if (info.status !== info.expectedStatus && page && !page.isClosed() && !customerPage) {
     await info.attach('man-hinh-luc-loi', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   }
@@ -221,4 +221,12 @@ test('Bán hàng: link đặt hàng, yêu cầu đặt hàng, mẫu trả lời 
   await expect(page.getByRole('heading', { name: 'Mẫu trả lời khách' })).toBeVisible();
   await page.locator('.rt-grp[data-grp="Chốt đơn"]').click();
   await expect(page.locator('#rt-list textarea').first()).toHaveValue(/\/dat-hang/);
+});
+
+test('Báo cáo: bán hàng, tồn kho và vốn, việc chờ xử lý (chỉ xem)', async () => {
+  await page.goto('/admin/bao-cao?ky=30d');
+  await expect(page.getByRole('heading', { name: 'Báo cáo', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bán hàng · 30 ngày' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tồn kho và vốn' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Chờ anh/chị xử lý' })).toBeVisible();
 });
