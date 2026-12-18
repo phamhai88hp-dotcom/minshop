@@ -17,6 +17,7 @@
  *   node e2e/ux-audit/audit.mjs --base http://localhost:8787 --out /tmp/danh-gia \
  *        [--user <tên>] [--password-env UX_AUDIT_PASSWORD] [--write] \
  *        [--compare /tmp/danh-gia-cu/danh-gia.json] [--suites phone,desktop,...]
+ *        [--pages /admin/products,=/admin] [--tasks kho,san-pham]   (từ chon.mjs: chỉ phần PR sửa)
  *
  * Mật khẩu chỉ đọc từ biến môi trường, không bao giờ qua tham số hay ghi vào báo cáo.
  * Mặc định CHỈ ĐỌC. --write bật các việc có ghi dữ liệu (bộ 4 và thử đăng nhập sai
@@ -45,6 +46,17 @@ const OUT = arg('out', '/tmp/danh-gia');
 const USER = arg('user', '');
 const PASSWORD = process.env[arg('password-env', 'UX_AUDIT_PASSWORD')] ?? '';
 const ONLY = arg('only', '');
+// --pages /admin/products,=/admin,=/  → only these pages (prefix; "=" = exact).
+// --tasks kho,san-pham               → only the real tasks of these areas.
+// Both come from chon.mjs (the parts a PR touches); empty = everything.
+const PAGE_FILTER = arg('pages', '').split(',').filter(Boolean);
+const TASK_FILTER = new Set(arg('tasks', '').split(',').filter(Boolean));
+const pageWanted = (path) => {
+  if (ONLY && !path.startsWith(ONLY)) return false;
+  if (!PAGE_FILTER.length) return true;
+  const bare = path.split('?')[0];
+  return PAGE_FILTER.some((p) => p.startsWith('=') ? bare === p.slice(1) : bare === p || bare.startsWith(p + '/'));
+};
 const WRITE = process.argv.includes('--write');
 const COMPARE = arg('compare', '');
 const SUITES = new Set(arg('suites', 'phone,desktop,aesthetic,function,security,bugs').split(','));
@@ -82,6 +94,13 @@ const PAGES = [
   ['/admin/users', 'Nhân viên'],
   ['/admin/audit', 'Lịch sử'],
   ['/admin/account', 'Tài khoản'],
+  // Shop pages (Hải 2026-12-18: a shop-only change must be checked on the shop).
+  ['/', 'Web: trang chủ'],
+  ['/products', 'Web: tất cả sản phẩm'],
+  ['@/products a[href^="/products/"]', 'Web: chi tiết sản phẩm'],
+  ['/search?q=binh', 'Web: tìm kiếm'],
+  ['/bai-viet', 'Web: bài viết'],
+  ['/cart', 'Web: giỏ hàng'],
 ];
 
 const DEVICES = [
@@ -331,7 +350,7 @@ function scoreDesktop(m) {
   const hit = (pts, msg) => { if (pts > 0) { s -= pts; issues.push(msg); } };
   if (m.desk) {
     hit(Math.min(10, 2 * m.desk.longLines.length), `Dòng chữ quá dài, khó đọc: ${m.desk.longLines.join('; ')}`);
-    if (!m.desk.hasNav) hit(10, 'Không thấy menu bên trái trên máy tính');
+    if (!m.desk.hasNav && m.path?.startsWith('/admin')) hit(10, 'Không thấy menu bên trái trên máy tính'); // the shop has a top menu
   }
   if (m.focusMissing?.length) hit(Math.min(10, 4 * m.focusMissing.length), `Bấm Tab không thấy viền đang chọn: ${m.focusMissing.join(', ')}`);
   return { score: Math.max(0, s), issues };
@@ -373,6 +392,18 @@ function scoreTask(t) {
   return { score: Math.min(100, s), issues };
 }
 
+// Which area each real task belongs to (chon.mjs picks areas from the files a PR
+// changes). "Thêm sản phẩm" also serves kho: the stock task uses its product.
+const TASK_AREA = {
+  'Thêm sản phẩm có ảnh': ['san-pham', 'kho'],
+  'Sửa giá sản phẩm': ['san-pham'],
+  'Nhập kho 1 sản phẩm': ['kho'],
+  'Thêm danh mục rồi xoá (phải hỏi lại)': ['danh-muc'],
+  'Tìm đơn hàng theo mã': ['don-hang'],
+  'Mở đơn, thấy nút đổi trạng thái': ['don-hang'],
+  'Sao chép mẫu trả lời': ['don-hang'],
+  'Báo lỗi khi quên nhập (tiếng Việt)': ['san-pham'],
+};
 async function runTasks(page) {
   const out = [];
   const r = taskRunner(page);
@@ -380,6 +411,7 @@ async function runTasks(page) {
   const sku = `QA-E2E-DG${stamp}`;
   const name = `[QA tự động] Bình đánh giá ${stamp}`;
   const task = async (title, target, write, fn) => {
+    if (TASK_FILTER.size && !TASK_AREA[title]?.some((a) => TASK_FILTER.has(a))) return; // not the part this PR touches
     const t = { title, target, taps: 0, screens: 0, ms: 0 };
     if (write && !WRITE) { t.skipped = 'Bỏ qua: việc này ghi dữ liệu, chỉ chạy khi có --write'; out.push(t); return; }
     const errors = []; const onErr = (e) => errors.push(e.message);
@@ -579,7 +611,7 @@ async function securityHttp(cookie) {
 
   // 1. Every Admin page and Admin API must refuse a visitor who is not logged in.
   const open = [];
-  for (const [p] of PAGES.filter(([p]) => !p.startsWith('@'))) {
+  for (const [p] of PAGES.filter(([p]) => p.startsWith('/admin'))) { // shop pages are public on purpose
     const r = await get(p);
     if (r.status === 200) open.push(p);
   }
@@ -761,7 +793,9 @@ async function checkProductPages(page, paths) {
 }
 
 // ---- Chạy ---------------------------------------------------------------------
-const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+// A PR that only changes code (no page to look at) runs with --suites none: no browser.
+const NEEDS_BROWSER = ['phone', 'aesthetic', 'desktop', 'function', 'bugs', 'security'].some((x) => SUITES.has(x));
+const browser = NEEDS_BROWSER ? await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}) : null;
 mkdirSync(join(OUT, 'anh'), { recursive: true });
 
 async function login(ctx) {
@@ -782,11 +816,12 @@ async function auditPages(page, devName, kind, results, adminLinks) {
     let path = spec;
     if (spec.startsWith('@')) {
       const [list, ...sel] = spec.slice(1).split(' ');
+      if (!pageWanted(list + '/x')) continue; // detail page of a list this run does not check
       await page.goto(BASE + list).catch(() => null);
       path = await page.locator(sel.join(' ')).first().getAttribute('href', { timeout: 3000 }).catch(() => null);
       if (!path) { results.push({ device: devName, title, path: spec, skipped: 'chưa có dữ liệu để mở' }); continue; }
     }
-    if (ONLY && !path.startsWith(ONLY)) continue;
+    if (!pageWanted(path)) continue;
     const consoleErrors = [];
     const onConsole = (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text().slice(0, 120)); };
     const onResp = (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) consoleErrors.push(`${r.status()} ${new URL(r.url()).pathname}`); };
@@ -863,7 +898,7 @@ if (SUITES.has('desktop') || SUITES.has('aesthetic')) {
     await ctx.close();
   }
 }
-await browser.close();
+await browser?.close();
 if (SUITES.has('security')) sec = await securityHttp(cookie);
 
 // ---- Gộp điểm 7 bộ ------------------------------------------------------------
@@ -878,7 +913,7 @@ const topIssues = (rows, pick = (r) => r.issues) => {
 };
 const codePath = join(OUT, 'code.json');
 const code = existsSync(codePath) ? JSON.parse(readFileSync(codePath, 'utf8')) : null;
-const merge = (a, b) => (a == null ? b : b == null ? a : Math.max(0, 100 - (100 - a.score) - (100 - b.score)));
+const merge = (a, b) => (a == null ? b?.score ?? null : b == null ? a.score : Math.max(0, 100 - (100 - a.score) - (100 - b.score)));
 
 const scoredPhone = phone.filter((r) => r.score !== undefined);
 const scoredDesk = desktop.filter((r) => r.score !== undefined);
@@ -906,7 +941,9 @@ const suites = [
   { key: 'code', name: '5. Hiệu quả sửa code', score: code?.suites.code.score ?? null, issues: code?.suites.code.issues ?? ['Chưa chạy code.mjs'], detail: code ? `${code.now.lines} dòng / ${code.now.files} file${code.base ? ` (nhánh gốc ${code.base.lines} / ${code.base.files})` : ''}` : '' },
   { key: 'security', name: '6. Bảo mật', score: merge(sec, code?.suites.securityStatic), issues: [...(sec?.issues ?? []), ...(code?.suites.securityStatic.issues ?? [])], detail: 'HTTP + mã nguồn' },
   { key: 'bugs', name: '7. Bug', score: merge(bugHttp, code?.suites.bugStatic), issues: [...(bugHttp?.issues ?? []), ...(code?.suites.bugStatic.issues ?? [])], detail: bugs ? `${bugs.checked} link đã thử` : '' },
-].filter((x) => SUITES.has(x.key) || ['code'].includes(x.key));
+].filter((x) => SUITES.has(x.key) || (code && (x.key === 'code' || x.key === 'bugs')));
+// On a PR that does not run suite 7, its static half (tests + type errors from code.mjs) still shows.
+for (const x of suites) if (x.key === 'bugs' && !SUITES.has('bugs')) x.detail = 'chỉ kiểm thử + lỗi kiểu (dò link chạy mỗi sáng)';
 
 const prev = COMPARE && existsSync(COMPARE) ? JSON.parse(readFileSync(COMPARE, 'utf8')) : null;
 const prevScore = (k) => prev?.suites?.find((x) => x.key === k)?.score;
