@@ -51,6 +51,8 @@ export interface ProductCardModel {
   /** Availability as a boolean, deliberately not a quantity: exact stock counts
    *  stay private, and bucket-level changes avoid cache invalidation. */
   inStock: boolean;
+  /** Shop product code (VT-001…), or null when none. */
+  sku: string | null;
 }
 
 /** A resolved navigation link. Targets are validated upstream, so a template
@@ -151,6 +153,8 @@ export interface StorefrontVariant {
   defaultSelected: boolean;
   /** Gallery anchor to scroll to when this variant is chosen; '' when none. */
   imageAnchor: string;
+  /** Variant code (e.g. VT-010-01), shown next to the label; null when unset. */
+  sku: string | null;
 }
 
 /** A checkbox add-on layered on the line price. */
@@ -214,11 +218,15 @@ export interface ProductDetailModel {
   soldOut: boolean;
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
+  /** Shop product code shown under the name, or null. */
+  sku: string | null;
   digitalDelivery: boolean;
   categories: StorefrontLink[];
   /** More than one image means the gallery renderer; one or none is the single
    *  hero. The distinction is the template's to make. */
   images: StorefrontGalleryImage[];
+  /** Short muted clip shown in the gallery like a moving photo, or null. */
+  video?: { src: string; poster: string | null } | null;
   /** Hero for the single-image case, already resolved. */
   heroImage: StorefrontImage;
   related: ProductCardModel[];

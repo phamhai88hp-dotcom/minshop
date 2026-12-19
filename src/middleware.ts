@@ -3,7 +3,19 @@ import type { APIContext, MiddlewareNext } from 'astro';
 import { env } from 'cloudflare:workers';
 import { verifyAccessJwt } from './features/auth/access';
 import { accessGateDecision } from './features/auth/accessGate';
-import { verifySession } from './features/auth/session';
+import { staffSessionUid, verifySession, verifyStaffSession } from './features/auth/session';
+import { getActiveStaffAuth, toAdminUser } from './features/auth/staff';
+import { isRevoked } from './features/auth/sessionGuard';
+import {
+  allowed,
+  can,
+  COST_FIELDS,
+  ownerUser,
+  routeNeed,
+  type AdminUser,
+} from './features/auth/permissions';
+import { actionLabel, shouldAudit, submittedFields } from './features/auth/auditCore';
+import { auditTarget, changesFrom, snapshot, writeAudit } from './features/auth/audit';
 import { adminCredential } from './features/auth/admin';
 import {
   getStoreSettings,
@@ -158,7 +170,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
   if (!isProtected(context.url.pathname)) return next();
 
   // 1. Localhost dev has no Access edge — don't lock yourself out.
-  if (import.meta.env.DEV) return next();
+  if (import.meta.env.DEV) return authorize(context, next, ownerUser());
 
   // 2. Steady state: an admin password is set (via the setup wizard) → require a
   //    valid signed session. Checked before the Access header so it can't be
@@ -170,12 +182,31 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     const session = context.cookies.get('admin_session')?.value ?? null;
     // Sign/verify with AUTH_SECRET (high-entropy key); the credential is the bound tag.
     const signingKey = env.AUTH_SECRET || cred.tagSource;
-    if (await verifySession(session, signingKey, cred.tagSource, Date.now() / 1000)) return next();
+    const now = Date.now() / 1000;
+    // Owner (setup-wizard password): v1 token, every permission. A token ended
+    // by "Đăng xuất" is refused even though its signature is still valid.
+    if ((await verifySession(session, signingKey, cred.tagSource, now)) && !(await isRevoked(env.DB, session))) {
+      return authorize(context, next, ownerUser());
+    }
+    // Staff account: v2 token bound to that row's password hash; the row must
+    // still be active, so deactivating someone takes effect on their next click.
+    const uid = staffSessionUid(session);
+    if (uid !== null) {
+      let row = null;
+      try {
+        row = await getActiveStaffAuth(env.DB, uid);
+      } catch {
+        row = null; // admin_users not migrated yet → no staff logins
+      }
+      if (row && (await verifyStaffSession(session, signingKey, uid, row.password_hash, now)) && !(await isRevoked(env.DB, session))) {
+        return authorize(context, next, toAdminUser(row));
+      }
+    }
     // Not authenticated: humans go to the login form, API callers get 401.
     if (path.startsWith('/api/')) {
       return new Response('Authentication required.', { status: 401 });
     }
-    return context.redirect('/admin/login', 303);
+    return context.redirect('/login', 303);
   }
 
   // 3. Cloudflare Access. The edge injects a signed JWT into the origin request.
@@ -204,7 +235,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     }
     if (identity) {
       context.locals.adminEmail = identity.email;
-      return next();
+      return authorize(context, next, ownerUser(identity.email || undefined));
     }
     return new Response('Invalid Access token.', { status: 403 });
   }
@@ -219,6 +250,124 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     return new Response('Admin not set up yet — complete /admin/setup first.', { status: 401 });
   }
   return context.redirect('/admin/setup', 303);
+}
+
+/** Paths whose forms may carry cost/supplier fields (src/features/products/profile.ts). */
+function carriesCostFields(pathname: string): boolean {
+  // Same trailing-slash folding as routeNeed(): Astro serves `/x/` as `/x`, so
+  // the guard must match both or a "/" at the end walks straight past it.
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return (
+    path === '/api/admin/product-profile' ||
+    path === '/api/admin/products' ||
+    /^\/api\/admin\/products\/[^/]+$/.test(path)
+  );
+}
+
+function forbidden(path: string, message: string): Response {
+  if (path.startsWith('/api/')) return new Response(message, { status: 403 });
+  const html = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Không có quyền</title><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1.5rem"><h1 style="font-size:1.4rem">Không có quyền truy cập</h1><p>${message}</p><p><a href="/admin">Về trang tổng quan</a> · <a href="/admin/logout">Đăng nhập tài khoản khác</a></p></body></html>`;
+  return new Response(html, { status: 403, headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+/**
+ * Per-area permissions + audit log, after authentication succeeded.
+ * Route → area map: src/features/auth/permissions.ts (unmapped = owner only).
+ * Every mutating Admin request is logged with the actor and, where the target
+ * row is known, its before/after values (src/features/auth/audit.ts). Logging
+ * failures are reported to Workers Logs and never fail the request.
+ */
+async function authorize(
+  context: APIContext,
+  next: MiddlewareNext,
+  user: AdminUser,
+): Promise<Response> {
+  context.locals.adminUser = user;
+  // Trailing slashes folded once here, so the permission check, the cost guard
+  // and the audit target all see the path Astro will actually route.
+  const path = context.url.pathname.replace(/(.)\/+$/, '$1');
+  const method = context.request.method;
+  if (!allowed(user, routeNeed(path, method))) {
+    return forbidden(path, 'Tài khoản của bạn chưa được cấp quyền cho mục này. Hãy nhờ chủ cửa hàng tích quyền trong Admin → Nhân viên.');
+  }
+
+  const audit = shouldAudit(method, path);
+  const costGuard = !can(user, 'cost') && carriesCostFields(path);
+  if (!audit && !costGuard) return next();
+
+  let form: FormData | null = null;
+  // Media types are case-insensitive (RFC 9110) and the runtime parses
+  // "Application/X-WWW-Form-Urlencoded" as a form, so the check must too. A body
+  // headed for a cost-bearing path is always inspected, whatever it claims to be.
+  const type = (context.request.headers.get('content-type') ?? '').toLowerCase();
+  if (type.includes('form') || costGuard) {
+    try {
+      form = await context.request.clone().formData();
+    } catch {
+      form = null;
+    }
+  }
+  // The cost inputs are not rendered for staff without the area, so the field
+  // being present at all (even empty, which would CLEAR the stored cost) can only
+  // be a hand-crafted request: refuse it rather than drop it.
+  if (costGuard && form && COST_FIELDS.some((f) => form.has(f))) {
+    return forbidden(path, 'Tài khoản của bạn không có quyền sửa giá vốn hoặc nguồn nhập.');
+  }
+  if (!audit) return next();
+
+  let target: ReturnType<typeof auditTarget> = null;
+  let before: Awaited<ReturnType<typeof snapshot>> = null;
+  try {
+    target = auditTarget(env.DB, path, form);
+    before = await snapshot(env.DB, target);
+  } catch {
+    target = null;
+  }
+  let response: Response;
+  try {
+    response = await next();
+  } catch (error) {
+    // A handler that throws after writing (e.g. a cache purge failure) still
+    // changed data: log it as a 500, then let the error surface as before.
+    response = new Response(null, { status: 500 });
+    await recordAudit(user, method, path, form, target, before, response);
+    throw error;
+  }
+  await recordAudit(user, method, path, form, target, before, response);
+  return response;
+}
+
+async function recordAudit(
+  user: AdminUser,
+  method: string,
+  path: string,
+  form: FormData | null,
+  target: ReturnType<typeof auditTarget>,
+  before: Awaited<ReturnType<typeof snapshot>>,
+  response: Response,
+): Promise<void> {
+  try {
+    const after = await snapshot(env.DB, target);
+    const fields = form ? submittedFields(form.entries()) : {};
+    const formAction = form ? String(form.get('_action') ?? form.get('operation') ?? '') || null : null;
+    await writeAudit(env.DB, {
+      user,
+      method,
+      path,
+      action: actionLabel(path, formAction),
+      target: target?.label ?? '',
+      status: response.status,
+      changes: changesFrom(before, after, fields),
+    });
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: 'admin_audit_error',
+        path,
+        message: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
 }
 
 async function route(context: APIContext, next: MiddlewareNext): Promise<Response> {
@@ -277,13 +426,33 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff', // don't MIME-sniff responses
   'x-frame-options': 'DENY', // block framing (clickjacking) — nothing here is meant to be embedded
   'strict-transport-security': 'max-age=31536000; includeSubDomains', // force HTTPS for a year
+  'referrer-policy': 'strict-origin-when-cross-origin', // links out never carry admin/order URLs
+  // No framing, no <base> hijack, no plugins. Scripts stay unrestricted (pages use inline scripts).
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  // No page here uses the camera/mic/location APIs (photo inputs use the file
+  // picker, which these do not affect), so a hijacked script can't either.
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=()',
+  // Isolate the window from pages it opens/that open it; popups (Zalo/Facebook
+  // links) still work.
+  'cross-origin-opener-policy': 'same-origin-allow-popups',
 };
 
 /** Add the security headers, rebuilding when the response's headers are immutable
  *  (e.g. a Response.redirect to a payment provider, or a Cache API hit). */
+function applySecurityHeaders(headers: Headers): void {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    // A route that already sent its own, stricter policy (e.g. the order-evidence
+    // viewer's `default-src 'none'`) keeps it: overwriting would silently drop
+    // that protection. Only the frame/base/object baseline is appended.
+    const own = k === 'content-security-policy' ? headers.get(k) : null;
+    if (own?.includes('frame-ancestors')) continue; // already hardened (e.g. a cached response)
+    headers.set(k, own ? `${own}; ${v}` : v);
+  }
+}
+
 function withSecurityHeaders(res: Response): Response {
   try {
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    applySecurityHeaders(res.headers);
     return res;
   } catch {
     const rebuilt = new Response(res.body, {
@@ -291,7 +460,7 @@ function withSecurityHeaders(res: Response): Response {
       statusText: res.statusText,
       headers: new Headers(res.headers),
     });
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) rebuilt.headers.set(k, v);
+    applySecurityHeaders(rebuilt.headers);
     return rebuilt;
   }
 }

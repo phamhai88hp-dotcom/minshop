@@ -48,7 +48,7 @@ import { deliverOrderNotifications } from '../../../../features/email/outbox';
 import { getStoreSettings } from '../../../../features/settings/db';
 import { shouldSendCustomerOrderEmail } from '../../../../features/email/orderPolicy';
 import { getPaymentProvider, type PaymentMethod } from '../../../../features/payments';
-import { formatPrice } from '../../../../config';
+import { formatPrice, toMinorUnits } from '../../../../config';
 import { parseOrderOrLegacyPublicId, parsePublicId } from '../../../../features/ids/publicId';
 
 export const prerender = false;
@@ -77,9 +77,10 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     redirect(`/admin/orders/${publicId}?notice=${encodeURIComponent(msg)}`, 303);
   const cents = () => {
     const raw = String(form.get('amount') ?? '').trim();
-    // Merchants type dollars; everything downstream is cents.
-    const n = Math.round(Number(raw) * 100);
-    return Number.isFinite(n) ? n : NaN;
+    // Convert using the recorded order currency, including zero-decimal VND.
+    if (!raw || !Number.isFinite(Number(raw))) return NaN;
+    const n = toMinorUnits(Number(raw), existing.currency);
+    return Number.isSafeInteger(n) ? n : NaN;
   };
   const admin = String(form.get('_admin') ?? '') || null;
   const note = String(form.get('note') ?? '').trim() || null;
@@ -87,9 +88,9 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
 
   if (action === 'resolve_inventory_exception') {
     const exceptionId = parsePublicId(form.get('exception_id'), 'inventoryException');
-    if (!exceptionId) return fail('Invalid inventory exception.');
+    if (!exceptionId) return fail('Mục lệch tồn kho không hợp lệ.');
     const resolved = await resolveInventoryException(env.DB, id, exceptionId);
-    return resolved ? notice('Inventory exception marked reconciled.') : fail('That inventory exception is already resolved or does not belong to this order.');
+    return resolved ? notice('Inventory exception marked reconciled.') : fail('Mục lệch tồn kho này đã xử lý hoặc không thuộc đơn này.');
   }
 
   // Rotate the guest access token and email the customer the replacement link.
@@ -103,12 +104,12 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       );
     }
     if (!shouldSendCustomerOrderEmail(existing.payment_method)) {
-      return fail('Demo orders never email customers, so their link cannot be reissued.');
+      return fail('Đơn demo không gửi email cho khách nên không cấp lại link được.');
     }
     if (!existing.public_id?.startsWith('ord_')) {
       // A legacy order's guest link IS its preserved public ID — there is no
       // registry token to rotate.
-      return fail('This order predates revocable guest links and cannot be reissued.');
+      return fail('Đơn này tạo trước khi có link thu hồi được nên không cấp lại được.');
     }
     // Rotation kills every old link the instant it lands, so refuse up front
     // when no email provider could deliver the replacement — otherwise the
@@ -123,7 +124,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     // unsettled checkouts (and unknown registry rows).
     const reissued = await reissueGuestAccess(env.DB, existing.public_id);
     if (!reissued) {
-      return fail('Only settled orders with a guest link can be reissued.');
+      return fail('Chỉ cấp lại link cho đơn đã thanh toán có link xem đơn.');
     }
     try {
       await deliverOrderNotifications(env.DB, id, new URL(request.url).origin);
@@ -154,7 +155,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
         'This order already has a manually recorded refund. Issue the remaining amount in your payment provider’s dashboard — it will sync back here automatically.',
       );
     }
-    if (refundableCents(order) <= 0) return fail('This order is already fully refunded.');
+    if (refundableCents(order) <= 0) return fail('Đơn này đã hoàn tiền đủ.');
 
     try {
       // NULL predates payment_method and was always Stripe. Falling through to
@@ -170,7 +171,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       }
       await provider.refund(order.provider_session_id);
     } catch (err) {
-      return fail(`Refund failed: ${(err as Error).message}`);
+      return fail(`Hoàn tiền thất bại: ${(err as Error).message}`);
     }
     // Absolute, not additive: the provider now holds the full total. The
     // charge.refunded webhook that follows reports the same number and is
@@ -195,9 +196,9 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   // Record money already returned outside the provider. Moves no money.
   if (action === 'record_refund') {
     const order = await getOrder(env.DB, id);
-    if (!order) return fail('Order not found.');
+    if (!order) return fail('Không tìm thấy đơn hàng.');
     const amount = cents();
-    if (!Number.isFinite(amount) || amount <= 0) return fail('Enter a refund amount above zero.');
+    if (!Number.isFinite(amount) || amount <= 0) return fail('Nhập số tiền hoàn lớn hơn 0.');
 
     const result = await recordExternalRefund(env.DB, {
       orderId: id,
@@ -215,15 +216,15 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
 
     if (!result.ok) {
       if (result.reason === 'duplicate') {
-        return fail('That refund is already recorded — nothing was changed.');
+        return fail('Khoản hoàn này đã được ghi — không thay đổi gì.');
       }
       if (result.reason === 'insufficient_balance') {
         return fail(
           `That is more than the remaining refundable balance (${formatPrice(refundableCents(order))}).`,
         );
       }
-      if (result.reason === 'invalid_amount') return fail('Enter a refund amount above zero.');
-      return fail('This order cannot be refunded.');
+      if (result.reason === 'invalid_amount') return fail('Nhập số tiền hoàn lớn hơn 0.');
+      return fail('Đơn này không hoàn tiền được.');
     }
     // sendRefundNotice applies the demo rule itself, so demo orders stay silent.
     await sendRefundNotice(id, amount, new URL(request.url).origin);
@@ -234,11 +235,11 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   // when the webhook never arrived. Absolute: this is the provider's total.
   if (action === 'sync_refund') {
     const order = await getOrder(env.DB, id);
-    if (!order) return fail('Order not found.');
+    if (!order) return fail('Không tìm thấy đơn hàng.');
     const amount = cents();
-    if (!Number.isFinite(amount) || amount < 0) return fail('Enter the total refunded so far.');
+    if (!Number.isFinite(amount) || amount < 0) return fail('Nhập tổng số tiền đã hoàn đến nay.');
     if (amount > order.amount_total_cents) {
-      return fail('That is more than the order total.');
+      return fail('Số tiền lớn hơn tổng đơn.');
     }
 
     const result = await syncProviderRefund(env.DB, {
@@ -251,9 +252,9 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       createdBy: admin,
     });
 
-    if (!result.ok) return fail('This order cannot be reconciled.');
+    if (!result.ok) return fail('Đơn này không đối soát được.');
     if (!result.advanced) {
-      return fail('That total is already recorded — nothing was changed.');
+      return fail('Tổng này đã được ghi — không thay đổi gì.');
     }
     // The provider total can be individually valid yet exceed the order once
     // added to what was recorded by hand. The generated aggregate clamps, so
@@ -275,7 +276,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (action === 'void_refund') {
     const refundPublicId = parseOrderOrLegacyPublicId(form.get('refund_id'), 'refund');
     const target = refundPublicId ? await getRefundByPublicId(env.DB, refundPublicId) : null;
-    if (!target || target.order_id !== id) return fail('Invalid refund.');
+    if (!target || target.order_id !== id) return fail('Khoản hoàn tiền không hợp lệ.');
     const result = await voidRecordedRefund(env.DB, {
       refundId: target.id,
       idempotencyKey: `void:${target.id}`,
@@ -327,7 +328,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     // still be completing at Shippo — only reconciliation can settle those.
     return (await discardLabelAttempt(env.DB, id))
       ? notice('Label attempt discarded. You can fetch rates again.')
-      : fail('There is no discardable label attempt — a submitted purchase must be reconciled with Shippo instead.');
+      : fail('Không có lần mua nhãn nào bỏ được — lần mua đã gửi phải đối soát với Shippo.');
   }
 
   if (action === 'label_force_discard') {
@@ -340,7 +341,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       ? notice(
           'Attempt force-discarded. If the original request did reach Shippo, its label will appear only in your Shippo dashboard.',
         )
-      : fail('There is no submitted attempt to force-discard.');
+      : fail('Không có lần mua đã gửi nào để bỏ qua.');
   }
 
   // Ask Shippo what actually happened to a submitted-but-unsettled attempt.
@@ -349,7 +350,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   // a live purchase) an ambiguous attempt.
   if (action === 'label_reconcile') {
     const token = await getSecret(env.DB, 'shippo_api_key');
-    if (!token) return fail('Add a Shippo API token in Settings first.');
+    if (!token) return fail('Hãy thêm token Shippo trong Cài đặt trước.');
     const record = await getLabelRecord(env.DB, id);
     const settleable =
       record &&
@@ -357,7 +358,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       record.rate_id &&
       (record.status === 'uncertain' || (record.status === 'purchasing' && isPurchaseStale(record)));
     if (!record || !settleable) {
-      return fail('There is no unsettled label attempt to reconcile.');
+      return fail('Không có lần mua nhãn nào cần đối soát.');
     }
 
     // Provider/service/amount come from the shipment's own rate list — the
@@ -369,7 +370,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       record.rate_id!,
       rate?.provider ?? record.provider ?? 'Carrier',
     );
-    if (!outcome.ok) return fail(`Could not reconcile with Shippo: ${outcome.error}`);
+    if (!outcome.ok) return fail(`Không đối soát được với Shippo: ${outcome.error}`);
 
     if (outcome.value.state === 'pending') {
       return fail(
@@ -389,7 +390,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
         labelUrl: refFound.labelUrl,
         carrierCode: carrierCodeFor(refFound.provider),
       });
-      if (!audited) return fail('The attempt changed state while reconciling — reload and check again.');
+      if (!audited) return fail('Lần mua đã đổi trạng thái trong lúc đối soát — tải lại trang và kiểm tra lại.');
       return notice(
         `Shippo shows the label was purchased and then refunded (transaction ${refFound.transactionId}). Recorded — you can fetch rates again.`,
       );
@@ -402,7 +403,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
         'Reconciled with Shippo: the attempt terminated in ERROR without purchasing.',
       );
       if (!failed) {
-        return fail('The attempt changed state while reconciling — reload and check again.');
+        return fail('Lần mua đã đổi trạng thái trong lúc đối soát — tải lại trang và kiểm tra lại.');
       }
       return notice('Shippo explicitly reports the attempt failed without purchasing. You can fetch rates again.');
     }
@@ -417,7 +418,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       carrierCode: carrierCodeFor(found.provider),
     });
     if (!recorded.recorded) {
-      return fail('The attempt changed state while reconciling — reload and check again.');
+      return fail('Lần mua đã đổi trạng thái trong lúc đối soát — tải lại trang và kiểm tra lại.');
     }
     if (!recorded.orderFulfilled) {
       return notice(
@@ -432,13 +433,13 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
 
   if (action === 'label_rates' || action === 'buy_label') {
     const token = await getSecret(env.DB, 'shippo_api_key');
-    if (!token) return fail('Add a Shippo API token in Settings first.');
-    if (!existing.ship_address) return fail('This order has no shipping address.');
+    if (!token) return fail('Hãy thêm token Shippo trong Cài đặt trước.');
+    if (!existing.ship_address) return fail('Đơn này chưa có địa chỉ giao hàng.');
     let raw: ShippingAddress;
     try {
       raw = JSON.parse(existing.ship_address) as ShippingAddress;
     } catch {
-      return fail('This order’s shipping address could not be read.');
+      return fail('Không đọc được địa chỉ giao hàng của đơn này.');
     }
     // The snapshot's fields are nullable (provider shapes vary); a label needs
     // the essentials, so refuse with the gap named rather than 500 at Shippo.
@@ -468,7 +469,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
         country: String(form.get('from_country') ?? '').trim().toUpperCase(),
       };
       if (!from.name || !from.street1 || !from.city || !from.zip || from.country.length !== 2) {
-        return fail('Fill in the complete ship-from address (2-letter country).');
+        return fail('Điền đủ địa chỉ gửi hàng (mã nước 2 chữ).');
       }
       // Domestic only, for now: an international label needs a customs
       // declaration (contents, values, phone numbers) this flow does not
@@ -515,7 +516,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       // progress, done, or the order is no longer labelable (unpaid, fulfilled,
       // pickup) — nothing was charged either way.
       if (!(await recordQuote(env.DB, id, rates.value.shipmentId))) {
-        return fail('This order can’t fetch rates right now — a label purchase already exists or the order is no longer eligible.');
+        return fail('Đơn này chưa lấy giá cước được — đã có nhãn hoặc đơn không còn đủ điều kiện.');
       }
       return back;
     }
@@ -523,10 +524,10 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     // buy_label — the claim flips this order's quote to 'purchasing'; exactly
     // one concurrent submit wins, and the shipment bought from is the row's.
     const rateId = String(form.get('rate') ?? '').trim();
-    if (!rateId) return fail('Pick a rate first.');
+    if (!rateId) return fail('Hãy chọn một mức cước trước.');
     const claim = await claimPurchase(env.DB, id, rateId);
     if (!claim) {
-      return fail('No open quote to purchase — fetch rates first (or a purchase is already under way).');
+      return fail('Chưa có báo giá để mua — hãy lấy giá cước trước (hoặc đang có lần mua khác).');
     }
     const rates = await getShipmentRates(token, claim.shipmentId);
     if (!rates.ok) {
@@ -536,7 +537,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     const rate = rates.value.find((r) => r.rateId === rateId);
     if (!rate) {
       await markLabelFailed(env.DB, id, claim.claimToken, 'Selected rate no longer offered.');
-      return fail('That rate is no longer offered. Fetch rates again.');
+      return fail('Mức cước này không còn. Hãy lấy giá cước lại.');
     }
 
     const bought = await purchaseLabel(token, rate.rateId, rate.provider, existing.public_id);

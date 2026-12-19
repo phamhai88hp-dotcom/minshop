@@ -3,30 +3,21 @@ import type { PaymentProvider } from './provider';
 import type { StoreSettings } from '../settings/db';
 import { getStoreSettings } from '../settings/db';
 import { createStripeProvider } from './stripe';
-import { createLightningProvider } from './lightning-provider';
-import { getLightningBackend } from './lightning';
-import { createOpenNodeProvider } from './opennode';
 import { createDemoProvider } from './demo';
 import { getSecret, vaultReady } from '../secrets/store';
 
 export type { PaymentProvider } from './provider';
-export {
-  STRIPE_CHECKOUT_TTL_SECONDS,
-  OPENNODE_CHECKOUT_TTL_SECONDS,
-  RESERVATION_EXPIRY_GRACE_SECONDS,
-} from './provider';
+export { STRIPE_CHECKOUT_TTL_SECONDS, RESERVATION_EXPIRY_GRACE_SECONDS } from './provider';
 export { DEMO_CHECKOUT_TTL_SECONDS } from './demo';
 
 // 'demo' is a first-class method — a simulated checkout that's ALWAYS offered
 // (records a real, demo-tagged order). The real rails work only when configured.
-export type PaymentMethod = 'stripe' | 'lightning' | 'opennode' | 'demo';
-const ALL_METHODS: PaymentMethod[] = ['stripe', 'lightning', 'opennode'];
-// The buttons always presented at checkout. Each real rail works if configured,
-// else its button leads to setup instructions; demo always works.
-const OFFERED: PaymentMethod[] = ['stripe', 'lightning', 'demo'];
+// (Bitcoin rails — Lightning and OpenNode — were removed 2026-12-15.)
+export type PaymentMethod = 'stripe' | 'demo';
+const ALL_METHODS: PaymentMethod[] = ['stripe'];
 
 export function isPaymentMethod(value: string): value is PaymentMethod {
-  return value === 'stripe' || value === 'lightning' || value === 'opennode' || value === 'demo';
+  return value === 'stripe' || value === 'demo';
 }
 
 /**
@@ -45,12 +36,6 @@ export function isMethodAvailable(
   switch (method) {
     case 'stripe':
       return has('stripe_secret_key') && has('stripe_webhook_secret');
-    case 'opennode':
-      return has('opennode_api_key');
-    case 'lightning':
-      return settings.lightningBackend === 'lnbits'
-        ? !!settings.lnbitsUrl && has('lnbits_api_key')
-        : !!settings.phoenixdUrl && has('phoenixd_password');
     case 'demo':
       return true; // demo is always usable
   }
@@ -84,32 +69,21 @@ export function enabledMethods(
 ): PaymentMethod[] {
   const off = new Set(settings.disabledPaymentMethods);
   const def = defaultMethod(settings);
-  const orderedReal =
-    def === 'demo' ? ALL_METHODS : [def, ...ALL_METHODS.filter((m) => m !== def)];
-  const real = orderedReal
-    .filter((m): m is Exclude<PaymentMethod, 'demo'> => m !== 'demo')
-    .filter((m) => isMethodAvailable(m, settings, vault))
+  const real = ALL_METHODS.filter((m) => isMethodAvailable(m, settings, vault))
     .filter((m) => !off.has(m));
   if (off.has('demo')) return real;
   return def === 'demo' ? ['demo', ...real] : [...real, 'demo'];
 }
 
 /**
- * Methods the checkout UI shows as buttons — Card, Lightning, Demo (plus any
- * other configured rail, e.g. OpenNode), minus any the admin disabled. Unlike
- * enabledMethods, this keeps UNconfigured-but-not-disabled real rails so they can
- * render a "set this up" link. May be EMPTY when the admin disables everything —
- * the cart/product pages then hide checkout entirely.
+ * Methods the checkout UI shows as buttons — Card and Demo, minus any the admin
+ * disabled. Unlike enabledMethods, this keeps an UNconfigured-but-not-disabled
+ * Stripe so it can render a "set this up" link. May be EMPTY when the admin
+ * disables everything — the cart/product pages then hide checkout entirely.
  */
-export function offeredMethods(
-  settings: StoreSettings,
-  vault = vaultReady(),
-): PaymentMethod[] {
+export function offeredMethods(settings: StoreSettings): PaymentMethod[] {
   const off = new Set(settings.disabledPaymentMethods);
-  const extra = ALL_METHODS.filter(
-    (m) => !OFFERED.includes(m) && isMethodAvailable(m, settings, vault),
-  );
-  return (['stripe', 'lightning', ...extra, 'demo'] as PaymentMethod[]).filter((m) => !off.has(m));
+  return (['stripe', 'demo'] as PaymentMethod[]).filter((m) => !off.has(m));
 }
 
 /**
@@ -121,23 +95,10 @@ export function offeredMethods(
  */
 export async function getPaymentProvider(method?: PaymentMethod): Promise<PaymentProvider> {
   const settings = await getStoreSettings(env.DB);
-  const m = method ?? settings.paymentProvider;
+  const m = method ?? defaultMethod(settings);
   if (m === 'demo') return createDemoProvider(env.DB);
-  switch (m) {
-    case 'lightning':
-      // Self-hosted Lightning (phoenixd / LNbits) behind a self-rendered pay page.
-      return createLightningProvider(env.DB, await getLightningBackend());
-    case 'opennode': {
-      const key = await getSecret(env.DB, 'opennode_api_key');
-      if (!key) throw new Error('OpenNode is not configured.');
-      return createOpenNodeProvider(env.DB, key, settings.opennodeApiUrl ?? undefined);
-    }
-    case 'stripe':
-    default: {
-      const secretKey = await getSecret(env.DB, 'stripe_secret_key');
-      const webhookSecret = await getSecret(env.DB, 'stripe_webhook_secret');
-      if (!secretKey || !webhookSecret) throw new Error('Stripe is not fully configured.');
-      return createStripeProvider(secretKey, webhookSecret);
-    }
-  }
+  const secretKey = await getSecret(env.DB, 'stripe_secret_key');
+  const webhookSecret = await getSecret(env.DB, 'stripe_webhook_secret');
+  if (!secretKey || !webhookSecret) throw new Error('Stripe is not fully configured.');
+  return createStripeProvider(secretKey, webhookSecret);
 }

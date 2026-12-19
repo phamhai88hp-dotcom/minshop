@@ -35,7 +35,8 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
 
   // Keep the slug stable on rename: the form pre-fills the current slug.
   const slugBase = parsed.data.slug || existing.slug || parsed.data.title;
-  const slug = await uniquePageSlug(env.DB, slugBase, id);
+  const articleBase = existing.slug.startsWith('bai-viet-') && !slugBase.startsWith('bai-viet-') ? `bai-viet-${slugBase}` : slugBase;
+  const slug = await uniquePageSlug(env.DB, articleBase, id);
 
   const result = await savePageBody(
     env.DB,

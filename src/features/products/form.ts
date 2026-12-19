@@ -27,16 +27,16 @@ export function parseProductForm(
   const { unit = 'g', requireWeight = false } = options;
 
   const name = String(form.get('name') ?? '').trim();
-  if (!name) return { error: 'Name is required.' };
+  if (!name) return { error: 'Vui lòng nhập tên sản phẩm.' };
 
   const price = Number(String(form.get('price') ?? '').trim());
   if (!Number.isFinite(price) || price < 0) {
-    return { error: 'Price must be a non-negative number.' };
+    return { error: 'Giá bán cần là số lớn hơn hoặc bằng 0.' };
   }
 
   const stock = Number(String(form.get('stock') ?? '0').trim());
   if (!Number.isInteger(stock) || stock < 0) {
-    return { error: 'Stock must be a non-negative whole number.' };
+    return { error: 'Số lượng tồn cần là số nguyên không âm.' };
   }
 
   const currency = String(form.get('currency') ?? 'usd').trim().toLowerCase() || 'usd';
@@ -56,8 +56,7 @@ export function parseProductForm(
   } else if (requireWeight && requires_shipping === 1 && active === 1) {
     return {
       error:
-        'This product needs a shipping weight: every shipping zone prices by weight, ' +
-        'so without one it cannot be purchased.',
+        'Sản phẩm cần có khối lượng đóng gói vì các khu vực giao hàng đang tính phí theo khối lượng.',
     };
   }
 
@@ -72,12 +71,12 @@ function weightFieldError(
 ): string {
   switch (reason) {
     case 'negative':
-      return 'Weight cannot be negative.';
+      return 'Khối lượng không được nhỏ hơn 0.';
     case 'precision':
       return `Weight has too many decimal places for ${unit}.`;
     case 'over_limit':
       return 'Weight is too heavy for parcel shipping.';
     default:
-      return 'Weight must be a number.';
+      return 'Khối lượng cần là số hợp lệ.';
   }
 }

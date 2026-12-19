@@ -1,7 +1,12 @@
 ---
 export const prerender = false;
+import { env } from 'cloudflare:workers';
+import { revokeSession } from '../../features/auth/sessionGuard';
 // Clears the admin session cookie and returns to the login form. Reached only
 // when already authenticated (it's under the protected /admin/* path).
+// The cookie is also revoked server-side, so a copy of it (stolen phone, shared
+// computer) stops working too, not just this browser's.
+await revokeSession(env.DB, Astro.cookies.get('admin_session')?.value, Date.now() / 1000);
 Astro.cookies.delete('admin_session', { path: '/' });
-return Astro.redirect('/admin/login', 303);
+return Astro.redirect('/login', 303);
 ---

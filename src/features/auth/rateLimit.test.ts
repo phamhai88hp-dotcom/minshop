@@ -7,11 +7,11 @@ import {
 } from './rateLimit';
 
 describe('rateLimitBucket', () => {
-  it.each(['/admin/login', '/account/login'])('limits auth POST %s', (path) => {
+  it.each(['/login', '/admin/login', '/account/login'])('limits auth POST %s', (path) => {
     expect(rateLimitBucket('POST', path)).toBe('auth');
   });
 
-  it.each(['/api/checkout', '/checkout', '/pay/order-token'])('limits checkout POST %s', (path) => {
+  it.each(['/api/checkout', '/checkout', '/pay/order-token', '/dat-hang', '/api/chat'])('limits checkout POST %s', (path) => {
     expect(rateLimitBucket('POST', path)).toBe('checkout');
   });
 
@@ -46,7 +46,8 @@ it('passes the scoped key to the Cloudflare binding and honors its decision', as
   });
 
   await expect(checkRateLimit(limiter, request, '/admin/login')).resolves.toBe(false);
-  expect(limit).toHaveBeenCalledWith({ key: 'shop.example:/admin/login:203.0.113.8' });
+  expect(limit).toHaveBeenCalledWith({ key: 'shop.example:/login:203.0.113.8' });
+  expect(anonymousRateLimitKey(request, '/login')).toBe(anonymousRateLimitKey(request, '/admin/login'));
   await expect(checkRateLimit(undefined, request, '/admin/login')).resolves.toBe(true);
 });
 
@@ -56,7 +57,7 @@ it('returns a non-cacheable 429 with retry guidance', async () => {
   expect(response.headers.get('retry-after')).toBe('60');
   expect(response.headers.get('cache-control')).toBe('no-store');
   expect(response.headers.get('access-control-allow-origin')).toBe('*');
-  await expect(response.json()).resolves.toEqual({ error: 'Too many requests. Try again shortly.' });
+  await expect(response.json()).resolves.toEqual({ error: 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.' });
 });
 
 it('keeps catalog search 429s readable cross-origin', () => {

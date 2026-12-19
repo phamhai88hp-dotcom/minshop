@@ -1,0 +1,57 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listDrafts, loadFacts } from '../../features/integrations/nt-content';
+import { mediaReadiness } from '../../features/integrations/nt-media';
+const {results:items}=await env.DB.prepare("SELECT s.item_id,s.sku,CASE WHEN s.kind='variant' THEN p.name||' / '||v.label ELSE p.name END name FROM nt_skus s JOIN products p ON p.public_id=s.product_id LEFT JOIN product_variants v ON v.public_id=s.item_id AND v.product_id=p.id WHERE s.kind='product' OR v.public_id IS NOT NULL ORDER BY s.sku LIMIT 500").all<{item_id:string;sku:string;name:string}>();
+const selected=Astro.url.searchParams.get('item')??'';
+const facts=selected?await loadFacts(selected):null;
+const drafts=await listDrafts();
+const draft=drafts.find(d=>d.item_id===selected&&(d.state==='ready'||d.state==='queued'))??null;
+const parse=(s:string|null|undefined)=>{try{return JSON.parse(s??'')}catch{return null}};
+const missing:string[]=parse(draft?.missing)??[];
+const flags:string[]=parse(draft?.flags)??[];
+const readiness=await mediaReadiness().catch(()=>({gemini:false}));
+const stateLabel:Record<string,string>={queued:'Đang chờ AI',ready:'Chờ duyệt',approved:'Đã lên web',rejected:'Đã bỏ',failed:'Lỗi'};
+---
+<AdminLayout title="Mô tả & bài đăng" active="content">
+ <h1 class="font-serif text-2xl">Mô tả sản phẩm & bài đăng</h1>
+ <p class="mt-2 text-sm text-muted">Up ảnh trước ở <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a>, rồi gõ mô tả tự do ở đây (lộn xộn, thiếu cũng được). AI đọc ghi chú và ảnh, lấy thông số, viết lại mô tả web và caption từng kênh. Bài AI viết không có điểm đáng ngờ sẽ tự cập nhật mô tả trên web; bài có điểm cần kiểm tra (số đo lạ, nhắc giá, khuyến mãi…) chờ bạn duyệt ở đây. Bạn vẫn sửa lại được bất cứ lúc nào. AI không đụng tới giá, tồn kho hay đơn hàng.</p>
+ {!readiness.gemini&&<p class="my-3 rounded border p-3 text-sm">Chưa có Gemini API key: hệ thống chỉ dùng AI dự phòng của Cloudflare (không xem được ảnh). Nhập key miễn phí ở trang <a class="underline" href="/admin/media-intake">Nạp ảnh gốc → Thiết lập kết nối</a>.</p>}
+ <form method="GET" class="my-4 flex flex-wrap items-end gap-2">
+  <label class="grow">SKU<select name="item" class="block w-full rounded border p-2" onchange="this.form.submit()"><option value="">Chọn sản phẩm</option>{items.map(x=><option value={x.item_id} selected={x.item_id===selected}>{x.sku} — {x.name}</option>)}</select></label>
+  <noscript><button class="rounded border p-2">Mở</button></noscript>
+ </form>
+ {facts&&Astro.url.searchParams.get('created')==='1'&&<p class="my-3 rounded border p-3 text-sm">Đã lưu sản phẩm. Nếu có ảnh/video, file gốc đã lên Google Drive và ảnh web sẽ có sau khoảng 5–10 phút ở mục <a class="underline" href={'/admin/media-intake?item='+encodeURIComponent(selected)}>Nạp ảnh gốc</a> để bạn duyệt. {facts.notes?.trim()&&!draft?'AI đang viết lại mô tả từ ghi chú của bạn…':'Gõ mô tả bên dưới và bấm "Lưu & soạn bằng AI".'}</p>}
+ {facts&&<section class="my-4 rounded border border-line p-4">
+  <h2 class="text-lg">{facts.sku} — {facts.name}</h2>
+  {facts.image_key?<img src={'/images/'+facts.image_key} alt="Ảnh chính" class="my-2 max-w-[200px] rounded"/>:<p class="my-2 text-sm">Chưa có ảnh đã duyệt. AI vẫn soạn được từ ghi chú, nhưng nên duyệt ảnh trước.</p>}
+  <form id="nt-compose" data-item={selected} data-auto={Astro.url.searchParams.get('created')==='1'&&!draft&&facts.notes?.trim()?'1':undefined} class="grid gap-2">
+   <label>Ghi chú mô tả (gõ tự do)<textarea name="notes" rows="6" maxlength="4000" class="block w-full rounded border p-2" placeholder="vd: binh hut loc men lam cao 30 phan, mieng 12, than to 20, vuot tay, nang ~1.2kg">{facts.notes??''}</textarea></label>
+   <button class="w-fit rounded bg-brand px-4 py-2 text-white">Lưu & soạn bằng AI</button>
+  </form>
+ </section>}
+ {draft&&<section id="nt-draft" data-id={draft.id} data-state={draft.state} class="my-4 rounded border border-line p-4">
+  <h2 class="text-lg">Bản nháp #{draft.id} · {stateLabel[draft.state]??draft.state} · {draft.provider??''}</h2>
+  {draft.state==='queued'&&<p class="text-sm">{draft.error_code?'Lần trước AI chưa soạn được. Hệ thống tự thử lại mỗi 5 phút; sau 3 lần sẽ tạo bản nháp từ ghi chú để bạn sửa tay.':'AI đang soạn, trang tự cập nhật khi xong.'}</p>}
+  {draft.stale&&<p class="my-2 rounded border p-2 text-sm">Thông số hoặc ghi chú đã thay đổi sau khi soạn. Nên bấm "Lưu & soạn bằng AI" lại.</p>}
+  {missing.length>0&&<div class="my-2 text-sm"><strong>Cần bổ sung:</strong><ul class="list-disc pl-5">{missing.map(x=><li>{x}</li>)}</ul></div>}
+  {flags.length>0&&<div class="my-2 text-sm"><strong>Cần kiểm tra:</strong><ul class="list-disc pl-5">{flags.map(x=><li>{x}</li>)}</ul></div>}
+  {draft.state==='ready'&&<form id="nt-approve" class="grid gap-3">
+   <label>Mô tả trên web (Markdown)<textarea name="description" rows="12" class="block w-full rounded border p-2 font-mono text-sm">{draft.description}</textarea></label>
+   {(['facebook','tiktok','zalo'] as const).map(k=><label>{k==='facebook'?'Facebook':k==='tiktok'?'TikTok':'Zalo'}<textarea name={k} rows={k==='facebook'?6:3} class="block w-full rounded border p-2 text-sm">{draft[k]}</textarea><button type="button" data-copy={k} class="mt-1 rounded border px-2 py-1 text-xs">Sao chép</button></label>)}
+   <div class="flex flex-wrap gap-2">
+    <button class="rounded bg-brand px-4 py-2 text-white">Duyệt và cập nhật mô tả trên web</button>
+    <button type="button" id="nt-reject" class="rounded border px-4 py-2">Bỏ bản nháp</button>
+   </div>
+   <p class="text-xs text-muted">Duyệt chỉ ghi phần mô tả. Tên, giá, tồn kho, trạng thái bán giữ nguyên. Caption giữ ở đây để bạn sao chép khi đăng Facebook/TikTok/Zalo.</p>
+  </form>}
+ </section>}
+ <p id="nt-msg" aria-live="polite" class="my-2 text-sm"></p>
+ <section class="my-6"><h2 class="text-lg">Bản nháp gần đây</h2>
+  <table class="w-full text-sm"><thead><tr><th class="text-left">SKU</th><th class="text-left">Sản phẩm</th><th class="text-left">Trạng thái</th><th class="text-left">Cập nhật</th></tr></thead><tbody>
+  {drafts.map(d=><tr><td><a class="underline" href={'?item='+encodeURIComponent(d.item_id)}>{d.sku}</a></td><td>{d.name}</td><td>{stateLabel[d.state]??d.state}{d.stale?' · cũ':''}</td><td>{d.updated_at}</td></tr>)}
+  </tbody></table>
+ </section>
+ <script is:inline type="module" src="/nt-media/content.mjs"></script>
+</AdminLayout>

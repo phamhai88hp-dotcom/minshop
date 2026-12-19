@@ -9,32 +9,32 @@ import {
   productCounts,
 } from '../../../features/categories/db';
 
-const rows = flattenTree(buildTree(await listCategories(env.DB)));
-const counts = await productCounts(env.DB);
+const [allCategories, counts] = await Promise.all([listCategories(env.DB), productCounts(env.DB)]);
+const rows = flattenTree(buildTree(allCategories));
 // Categories have no draft state, so deletion is the ONLY way one becomes
 // unavailable — which makes this the easiest broken link to create silently.
 const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.id));
 ---
 
-<AdminLayout title="Categories" active="categories">
+<AdminLayout title="Danh mục" active="categories">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Categories</h1>
+    <h1 class="nt-h1">Danh mục</h1>
     <a
       href="/admin/categories/new"
-      class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
+      class="nt-btn"
     >
-      New category
+      Thêm danh mục
     </a>
   </div>
 
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">Name</th>
-        <th class="py-3 pr-4 font-normal">Slug</th>
-        <th class="py-3 pr-4 font-normal">Products</th>
-        <th class="py-3 text-right font-normal">Actions</th>
+      <tr class="border-b border-line text-xs text-gray-400">
+        <th class="py-3 pr-4 font-normal">Tên</th>
+        <th class="py-3 pr-4 font-normal">Đường dẫn</th>
+        <th class="py-3 pr-4 font-normal">Sản phẩm</th>
+        <th class="py-3 text-right font-normal">Thao tác</th>
       </tr>
     </thead>
     <tbody>
@@ -51,25 +51,25 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
                 {c.name}
               </a>
             </td>
-            <td data-label="Slug" class="py-3 pr-4 text-gray-500">{c.slug}</td>
-            <td data-label="Products" class="py-3 pr-4 tabular-nums text-gray-500">{counts.get(c.id) ?? 0}</td>
+            <td data-label="Đường dẫn" class="py-3 pr-4 text-gray-500">{c.slug}</td>
+            <td data-label="Sản phẩm" class="py-3 pr-4 tabular-nums text-gray-500">{counts.get(c.id) ?? 0}</td>
             <td data-label="" class="py-3 text-right">
-              <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
+              <div class="flex justify-end gap-4 text-xs">
                 <a href={`/admin/categories/${c.public_id}/edit`} class="text-accent hover:underline">
-                  Edit
+                  Sửa
                 </a>
                 <form
                   method="POST"
                   action={`/api/admin/categories/${c.public_id}`}
                   onsubmit={`return confirm('${
                     menuRefs.has(c.id)
-                      ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
-                      : 'Delete this category? Sub-categories move up to its parent.'
+                      ? 'Danh mục này đang có trong menu web. Xoá sẽ ẩn liên kết đó trên cửa hàng; danh mục con chuyển lên danh mục cha. Tiếp tục?'
+                      : 'Xoá danh mục này? Danh mục con sẽ chuyển lên danh mục cha.'
                   }')`}
                 >
                   <input type="hidden" name="_action" value="delete" />
                   <button type="submit" class="text-red-600 hover:underline">
-                    Delete
+                    Xóa
                   </button>
                 </form>
               </div>
@@ -81,7 +81,7 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
         rows.length === 0 && (
           <tr>
             <td colspan="4" class="py-8 text-center text-gray-400">
-              No categories yet.
+              Chưa có danh mục.
             </td>
           </tr>
         )

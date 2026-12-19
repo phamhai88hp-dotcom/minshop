@@ -1,0 +1,72 @@
+# Bộ 6b – tấn công giả lập (3 vòng bảo mật Hải yêu cầu 15/12/2026). Trên PR chỉ
+# chạy khi PR đụng đăng nhập, quyền, giá vốn, đơn hàng, tải file, API hay CSDL
+# (e2e/ux-audit/chon.mjs quyết định, Hải 18/12/2026); chạy đủ mỗi sáng cùng lượt
+# kiểm tra 6:40 (daily-web-check.yml gọi) và khi bấm tay. Hoàn toàn cách ly: web chạy trong máy CI bằng
+# `wrangler dev` với D1 cục bộ tạo mới; không cần secrets, không chạm web thật.
+# Kiểm: ma trận quyền mọi trang/API × 11 vai, chiếm phiên, leo quyền, giá vốn,
+# CSRF, SQLi, XSS (trình duyệt thật), spam/quá tải, AI, dò mật khẩu 1 IP + nhiều IP,
+# tải file độc (HTML/SVG/.exe đội lốt ảnh, tên file độc, bằng chứng đơn ngoài).
+name: Bảo mật – tấn công giả lập (bộ 6b)
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    branches: [demo-vnd-ceramics]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+permissions:
+  contents: read
+concurrency:
+  group: bao-mat-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  chon:
+    name: Có cần tấn công giả lập không
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      attack: ${{ steps.chon.outputs.attack }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - id: chon
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            node e2e/ux-audit/chon.mjs --base-ref origin/${{ github.base_ref }} --summary /dev/null
+          else echo "attack=true" >> "$GITHUB_OUTPUT"; fi
+          grep -q '^attack=true' "$GITHUB_OUTPUT" || echo "### Bỏ qua 6b: PR không đụng đăng nhập, quyền, giá vốn, đơn hàng, tải file, API hay CSDL" >> "$GITHUB_STEP_SUMMARY"
+  attack:
+    needs: chon
+    if: needs.chon.outputs.attack == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install and build
+        run: |
+          npm ci
+          npm run build
+      - name: Install browser
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Attacks on the isolated local store
+        run: bash e2e/security/run.sh /tmp/bao-mat
+      - name: Scores
+        if: always()
+        run: |
+          if [ -f /tmp/bao-mat/bao-mat.md ]; then cat /tmp/bao-mat/bao-mat.md >> "$GITHUB_STEP_SUMMARY"
+          else echo "### ❌ Bộ tấn công giả lập không chạy hết, xem nhật ký." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi

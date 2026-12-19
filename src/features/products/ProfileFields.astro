@@ -1,0 +1,29 @@
+---
+interface Props { profile?: Record<string,string|number|null> | null }
+const {profile}=Astro.props;
+const choices=[['unknown','Chưa xác nhận'],['relief','Vuốt đắp nổi'],['wheel-painted','Vuốt vẽ tay'],['mold-painted','Khuôn vẽ tay'],['rustic','Gốm mộc']];
+const field=(key:string)=>String(profile?.[key]??'');
+// Cost + supplier only render for the "Giá vốn & nguồn nhập" area; leaving the
+// inputs out makes saves keep the stored values (features/products/profile.ts).
+const user=Astro.locals.adminUser;
+const showCost=!user||user.owner||user.permissions.has('cost');
+---
+<fieldset class="grid gap-4 rounded border border-line p-4">
+  <legend class="px-2 font-semibold">2. Thông tin và thông số sản phẩm</legend>
+  <label>Kỹ thuật làm gốm
+    <select name="technique" class="mt-1 block w-full rounded border border-line p-2">
+      {choices.map(([key,label])=><option value={key} selected={key===(profile?.technique??'unknown')}>{label}</option>)}
+    </select>
+  </label>
+  <div class="grid gap-3 sm:grid-cols-3">
+    { [['height_mm','Chiều cao (mm)'],['mouth_mm','Đường kính miệng (mm)'],['body_mm','Đường kính thân (mm)']].map(([key,label])=><label>{label}<input type="number" min="1" max="100000" name={key} value={field(key)} class="mt-1 block w-full rounded border border-line p-2"/></label>)}
+  </div>
+  { [['glaze','Màu men'],...(showCost?[['supplier','Nguồn nhập']]:[])].map(([key,label])=><label>{label}<input name={key} value={field(key)} maxlength="120" class="mt-1 block w-full rounded border border-line p-2"/></label>)}
+  <details class="rounded border border-line p-3">
+    <summary class="cursor-pointer font-medium">Thông tin nội bộ chỉ quản trị xem</summary>
+    {showCost&&<label class="mt-3 block">Giá vốn (VNĐ)<input name="cost_vnd" type="number" min="0" max="1000000000" value={field('cost_vnd')} class="mt-1 block w-full rounded border border-line p-2"/></label>}
+    {showCost&&<p class="mt-1 text-xs text-muted">Lưu trong hồ sơ nội bộ. Không xuất ra cửa hàng hay danh sách sản phẩm công khai.</p>}
+    <label class="mt-3 block">Ghi chú nội bộ<textarea name="notes" rows="4" maxlength="2000" class="mt-1 block w-full rounded border border-line p-2">{field('notes')}</textarea></label>
+  </details>
+  <label class="flex gap-2"><input type="checkbox" name="verified" checked={profile?.verified===1}/> Đã kiểm tra thông số với sản phẩm thật</label>
+</fieldset>

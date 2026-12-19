@@ -72,3 +72,57 @@ export async function verifySession(
   const expected = await hmacHex(signingKey, `${PREFIX}.${expStr}.${tag}`);
   return constantTimeEqual(sig, expected);
 }
+
+/**
+ * Staff session (one per admin_users row):
+ *   `v2.<exp>.<uid>.<credTag>.<sigHex>`
+ *   credTag = credentialTag(signingKey, "staff:<uid>:<password_hash>")
+ * Binding to the row's password hash means a password reset signs that user out
+ * everywhere; deactivation is enforced by the per-request row lookup instead.
+ * Owner sessions stay on the v1 format above, so existing logins survive.
+ */
+const STAFF_PREFIX = 'v2';
+
+const staffCredential = (uid: number, passwordHash: string) => `staff:${uid}:${passwordHash}`;
+
+export async function signStaffSession(
+  signingKey: string,
+  uid: number,
+  passwordHash: string,
+  ttlSeconds: number,
+  nowSeconds: number,
+): Promise<string> {
+  const exp = Math.floor(nowSeconds) + ttlSeconds;
+  const tag = await credentialTag(signingKey, staffCredential(uid, passwordHash));
+  const payload = `${STAFF_PREFIX}.${exp}.${uid}.${tag}`;
+  return `${payload}.${await hmacHex(signingKey, payload)}`;
+}
+
+/** The user id a staff token claims, or null if it isn't a well-formed v2 token.
+ *  Claim only — call verifyStaffSession with that user's hash before trusting it. */
+export function staffSessionUid(token: string | null | undefined): number | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 5 || parts[0] !== STAFF_PREFIX) return null;
+  const uid = Number(parts[2]);
+  return Number.isSafeInteger(uid) && uid > 0 ? uid : null;
+}
+
+export async function verifyStaffSession(
+  token: string | null | undefined,
+  signingKey: string,
+  uid: number,
+  passwordHash: string,
+  nowSeconds: number,
+): Promise<boolean> {
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 5) return false;
+  const [prefix, expStr, uidStr, tag, sig] = parts;
+  if (prefix !== STAFF_PREFIX || uidStr !== String(uid)) return false;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp <= Math.floor(nowSeconds)) return false;
+  if (!constantTimeEqual(tag, await credentialTag(signingKey, staffCredential(uid, passwordHash)))) return false;
+  const expected = await hmacHex(signingKey, `${STAFF_PREFIX}.${expStr}.${uidStr}.${tag}`);
+  return constantTimeEqual(sig, expected);
+}

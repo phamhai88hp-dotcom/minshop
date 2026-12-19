@@ -51,10 +51,10 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   const settings = await getStoreSettings(env.DB);
   const provider = settings.searchProvider ?? getConfig().search.provider;
   if (provider !== 'vector') {
-    return fail('Semantic search is off — enable it in Settings first.');
+    return fail('Tìm kiếm theo ý nghĩa đang tắt — bật trong Cài đặt trước.');
   }
   if (!env.AI || !env.VECTORIZE) {
-    return fail('Semantic search is unavailable — add the AI and VECTORIZE bindings first.');
+    return fail('Chưa dùng được tìm kiếm theo ý nghĩa — cần gắn AI và VECTORIZE trước.');
   }
 
   const form = await request.formData();

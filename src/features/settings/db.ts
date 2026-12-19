@@ -42,17 +42,17 @@ export type SettingKey =
   | 'home_page' // what / renders: 'page:<id>' | 'product:<id>'; absent = the catalog list
   | 'announcement' // storefront announcement bar text; absent/empty = bar hidden
   | 'announcement_href' // optional link for the announcement bar
+  | 'contact_zalo' // shop Zalo phone for the floating contact buttons; absent = button hidden
+  | 'contact_facebook' // Fanpage URL for the floating contact buttons; absent = button hidden
+  | 'nt_bank' // JSON {bin, account, holder}: the account customers transfer to (owner-only page Admin → Tài khoản nhận tiền)
+  | 'nt_chat_on' // '1' once the web chat's Telegram is linked (features/chat); absent = no chat button
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
   | 'email_from_name' // sender display name; absent = store name
   | 'email_notify_to' // owner "new order" alert recipient; absent = store.config.ts notifyTo
   | 'turnstile_enabled' // '1' = bot challenge on (admin login + customer sign-in); absent = off
   | 'turnstile_site_key' // Turnstile public sitekey
-  | 'payment_provider' // 'stripe' | 'lightning' | 'opennode' | 'demo'; absent = stripe
-  | 'lightning_backend' // 'phoenixd' | 'lnbits'; absent = phoenixd
-  | 'lnbits_url' // LNbits node URL (the invoice/read key is in the vault)
-  | 'phoenixd_url' // phoenixd node URL (the password is in the vault)
-  | 'opennode_api_url' // OpenNode API base override (testnet); absent = live default
+  | 'payment_provider' // 'stripe' | 'demo'; absent (or a removed rail) = stripe
   | `enc:${string}`; // AES-GCM-encrypted secret (see features/secrets/store.ts), e.g. 'enc:stripe_secret_key'. Never loaded as plaintext into locals.
 
 /** The storefront features that can be flipped at runtime (default on). */
@@ -97,6 +97,11 @@ export interface StoreSettings {
   announcement: string | null;
   /** Optional destination making the whole announcement bar clickable. */
   announcementHref: string | null;
+  /** Floating contact buttons (storefront). Each button shows only when set. */
+  contactZalo: string | null;
+  contactFacebook: string | null;
+  /** Web chat button shown (Telegram linked). */
+  chatEnabled: boolean;
   emailFrom: string | null;
   emailFromName: string | null;
   emailNotifyTo: string | null;
@@ -121,14 +126,7 @@ export interface StoreSettings {
   /** Turnstile public sitekey, or null. (The secret lives in the vault.) */
   turnstileSiteKey: string | null;
   /** Default payment rail (Settings → Payments). Default 'stripe'. */
-  paymentProvider: 'stripe' | 'lightning' | 'opennode' | 'demo';
-  /** Self-hosted Lightning node (when provider/rail is lightning). Default 'phoenixd'. */
-  lightningBackend: 'phoenixd' | 'lnbits';
-  /** Lightning node URLs, or null. (The key/password live in the vault.) */
-  lnbitsUrl: string | null;
-  phoenixdUrl: string | null;
-  /** OpenNode API base override (testnet), or null for the live default. */
-  opennodeApiUrl: string | null;
+  paymentProvider: 'stripe' | 'demo';
 }
 
 /** One setting value, or null if unset. */
@@ -200,6 +198,9 @@ export function parseStoreSettings(
     homePage: map.get('home_page') ?? null,
     announcement: map.get('announcement') ?? null,
     announcementHref: map.get('announcement_href') ?? null,
+    contactZalo: map.get('contact_zalo') ?? null,
+    contactFacebook: map.get('contact_facebook') ?? null,
+    chatEnabled: map.get('nt_chat_on') === '1',
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,
     emailNotifyTo: map.get('email_notify_to') ?? null,
@@ -217,15 +218,7 @@ export function parseStoreSettings(
       : defaultWeightUnit(normalizeTimeZone(map.get('time_zone'))),
     turnstileEnabled: map.get('turnstile_enabled') === '1',
     turnstileSiteKey: map.get('turnstile_site_key') ?? null,
-    paymentProvider:
-      map.get('payment_provider') === 'lightning' ? 'lightning'
-      : map.get('payment_provider') === 'opennode' ? 'opennode'
-      : map.get('payment_provider') === 'demo' ? 'demo'
-      : 'stripe',
-    lightningBackend: map.get('lightning_backend') === 'lnbits' ? 'lnbits' : 'phoenixd',
-    lnbitsUrl: map.get('lnbits_url') ?? null,
-    phoenixdUrl: map.get('phoenixd_url') ?? null,
-    opennodeApiUrl: map.get('opennode_api_url') ?? null,
+    paymentProvider: map.get('payment_provider') === 'demo' ? 'demo' : 'stripe',
   };
 }
 

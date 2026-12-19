@@ -1,0 +1,149 @@
+name: Bộ đánh giá tự chấm (7 bộ)
+# Self-scoring evaluation of the whole project (e2e/ux-audit): phone, aesthetics,
+# desktop, real tasks, code efficiency, security, bugs. Scores go to the run
+# summary only (the repo is public: no screenshots, no full report uploaded).
+#
+# - PR to demo-vnd-ceramics: only the parts the PR touches (Hải 2026-12-18
+#   "sửa gì thì chạy phần tương ứng"). e2e/ux-audit/chon.mjs reads the changed
+#   files and picks the suites, the pages and the real tasks; the choice and the
+#   reason per file are at the top of the run summary. Still on a not-live
+#   preview with real data, BEFORE asking Hải to merge (Hải 2026-12-15).
+# - Every morning (called by daily-web-check.yml, 6:40 VN) and by hand: all 7
+#   suites on the live shop.
+# Real tasks only touch QA-marked test data ([QA tự động], QA-E2E-*, not for sale)
+# and remove it at the end, like the deploy gate does.
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    branches: [demo-vnd-ceramics]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+permissions:
+  contents: read
+# A new push to the same PR replaces its older run.
+concurrency:
+  group: danh-gia-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  chon:
+    name: Chọn phần cần kiểm
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      suites: ${{ steps.chon.outputs.suites }}
+      browser: ${{ steps.chon.outputs.browser }}
+      code: ${{ steps.chon.outputs.code }}
+      write: ${{ steps.chon.outputs.write }}
+      pages: ${{ steps.chon.outputs.pages }}
+      tasks: ${{ steps.chon.outputs.tasks }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Self-test of the chooser (Hải's examples)
+        run: node --test e2e/ux-audit/chon.test.mjs
+      - id: chon
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            node e2e/ux-audit/chon.mjs --base-ref origin/${{ github.base_ref }}
+          else
+            echo "### Chạy đủ 7 bộ trên web thật" >> "$GITHUB_STEP_SUMMARY"
+            printf 'suites=phone,aesthetic,desktop,function,security,bugs\nbrowser=true\ncode=true\nwrite=true\npages=\ntasks=\n' >> "$GITHUB_OUTPUT"
+          fi
+
+  audit:
+    name: Chấm điểm
+    needs: chon
+    if: needs.chon.outputs.browser == 'true' || needs.chon.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    # Runs that write QA data or try wrong logins share the live D1 and the test
+    # account, so they wait for each other. NOT the deploy group: GitHub keeps one
+    # pending run per group, so a queued eval used to replace (cancel) a queued
+    # deploy (#46–#48 at 08:16 UTC 2026-12-18). Read-only runs don't wait.
+    concurrency:
+      group: ${{ needs.chon.outputs.write == 'true' && 'minshop-danh-gia-ghi' || format('danh-gia-doc-{0}', github.run_id) }}
+      cancel-in-progress: false
+    env:
+      LIVE_URL: https://minshop.eng4kid.workers.dev
+      # Rendering the Worker config reads the account's resource ids (read-only).
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BROWSER: ${{ needs.chon.outputs.browser }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # code suite compares with the base branch
+      - name: Check test account
+        if: env.BROWSER == 'true'
+        env:
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+        run: |
+          [ -n "$QA_ADMIN_USER" ] && [ -n "$QA_ADMIN_PASSWORD" ] || { echo "::error::Thiếu GitHub secrets QA_ADMIN_USER / QA_ADMIN_PASSWORD (tài khoản kiemtra)."; exit 1; }
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install and build
+        run: |
+          npm ci
+          python3 scripts/render-wrangler-config.py
+          npm run build
+      # Each PR gets its own preview address, so two PRs never overwrite each other.
+      - name: Put the PR on a preview (not live)
+        id: preview
+        if: github.event_name == 'pull_request' && env.BROWSER == 'true'
+        run: |
+          npx --no-install wrangler versions upload --preview-alias "danhgia-pr${{ github.event.pull_request.number }}" --message "Danh gia PR ${GITHUB_SHA::7}" 2>&1 | tee /tmp/upload.log
+          url=$(grep -oE 'Version Preview Alias URL: https://[^ ]+' /tmp/upload.log | head -1 | sed 's/^Version Preview Alias URL: //')
+          [ -n "$url" ] || url=$(grep -oE 'Version Preview URL: https://[^ ]+' /tmp/upload.log | head -1 | sed 's/^Version Preview URL: //')
+          [ -n "$url" ] || { echo "::error::Không lấy được địa chỉ bản xem trước"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Code checks on the source (suite 5 + static half of 6, 7)
+        if: needs.chon.outputs.code == 'true'
+        run: npm run theme:sync && node e2e/ux-audit/code.mjs --out /tmp/danh-gia --base-ref origin/demo-vnd-ceramics
+      - name: Install browser
+        working-directory: e2e
+        run: npm ci && { [ "$BROWSER" != true ] || npx playwright install --with-deps chromium; }
+      - name: Browser checks (only the chosen suites and pages)
+        working-directory: e2e
+        env:
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          BASE_URL: ${{ steps.preview.outputs.url || env.LIVE_URL }}
+          SUITES: ${{ needs.chon.outputs.suites || 'none' }}
+          PAGES: ${{ needs.chon.outputs.pages }}
+          TASKS: ${{ needs.chon.outputs.tasks }}
+          WRITE: ${{ needs.chon.outputs.write }}
+        run: |
+          node ux-audit/audit.mjs --base "$BASE_URL" --out /tmp/danh-gia --user "$QA_ADMIN_USER" --password-env QA_ADMIN_PASSWORD \
+            --suites "$SUITES" --pages "$PAGES" --tasks "$TASKS" $([ "$WRITE" = true ] && echo --write)
+      - name: Scores
+        if: always()
+        run: |
+          if [ -f /tmp/danh-gia/summary.md ]; then cat /tmp/danh-gia/summary.md >> "$GITHUB_STEP_SUMMARY"; cat /tmp/danh-gia/summary.md
+          else echo "### ❌ Bộ đánh giá không chạy hết, xem nhật ký." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+      # Morning/hand run on the live shop: a suite under 90 or a failed real task
+      # turns the run red, so GitHub emails Hải ("có lỗi thì báo anh").
+      - name: Red when something is wrong on the live shop
+        if: github.event_name != 'pull_request'
+        run: |
+          node -e "
+            const r = JSON.parse(require('fs').readFileSync('/tmp/danh-gia/danh-gia.json', 'utf8'));
+            const low = r.suites.filter((x) => x.score != null && x.score < 90).map((x) => x.name + ': ' + x.score);
+            const failed = r.tasks.filter((t) => t.ok === false).map((t) => 'Việc thật hỏng: ' + t.title);
+            const bad = [...low, ...failed];
+            if (bad.length) { console.log('::error::' + bad.join(' | ')); process.exit(1); }
+            console.log('Mọi bộ ≥ 90, mọi việc thật xong.');
+          "

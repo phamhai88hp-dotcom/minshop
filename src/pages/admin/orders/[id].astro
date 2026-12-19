@@ -25,6 +25,11 @@ import { shouldSendCustomerOrderEmail } from '../../../features/email/orderPolic
 import RefundPanel from '../../../features/refunds/RefundPanel.astro';
 import { formatWeight } from '../../../features/shipping/weight';
 import { parseOrderOrLegacyPublicId } from '../../../features/ids/publicId';
+import { externalSource } from '../../../features/orders/external';
+import { CHANNEL_LABELS, type Channel } from '../../../features/orders/external-core';
+import { renderSVG } from 'uqr';
+import { bankName, parseBank, transferNote, vietQrPayload } from '../../../features/payments/vietqr';
+import { toMajorUnits } from '../../../money';
 
 // The route param is the order public ID — ord_ or a preserved legacy shape
 // (hex32/UUID). Numeric row ids are not accepted.
@@ -43,11 +48,25 @@ const PAYMENT_LABELS: Record<string, string> = {
   lightning: 'Lightning',
   opennode: 'Bitcoin (OpenNode)',
   demo: 'Demo (no charge)',
+  external: 'Đơn ngoài web',
 };
 const paymentLabel = order.payment_method
   ? (PAYMENT_LABELS[order.payment_method] ?? order.payment_method)
   : '—';
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
+// Orders entered from Facebook/Zalo/the shop: where from, the evidence, phone.
+const OUTCOME_LABELS: Record<string, string> = { done: 'Hoàn thành', canceled: 'Khách huỷ (đã trả hàng về kho)', returned: 'Khách trả hàng (đã trả hàng về kho)', broken: 'Hỏng/vỡ khi giao (không trả về kho)' };
+const external = order.payment_method === 'external' ? await externalSource(order.id) : null;
+const externalContact = external && order.ship_address ? (JSON.parse(order.ship_address) as { phone?: string | null }) : null;
+// Nguyệt Thư: bank-transfer QR for an unpaid order entered here (owner sets the
+// account at /admin/thanh-toan). Exact amount + "NT <order code>" so the money
+// can be matched by eye; receipt is still confirmed with "Đã nhận tiền".
+const ntBank = external && order.status === 'pending' && order.currency === 'vnd' ? parseBank(await getSetting(env.DB, 'nt_bank')) : null;
+const ntAmount = Math.round(toMajorUnits(order.amount_total_cents, order.currency));
+const ntNote = transferNote(num);
+const ntQr = ntBank && ntAmount > 0 ? renderSVG(vietQrPayload(ntBank, ntAmount, ntNote), { border: 2 }) : '';
+const ntTransferText = ntBank ? `Chuyển khoản cho Nguyệt Thư\nNgân hàng: ${bankName(ntBank.bin)}\nSố tài khoản: ${ntBank.account}\nChủ tài khoản: ${ntBank.holder}\nSố tiền: ${ntAmount.toLocaleString('vi-VN')}đ\nNội dung: ${ntNote}` : '';
+const SOURCE_LABELS: Record<string, string> = { text: 'tin nhắn', image: 'ảnh chụp', sheet: 'file Excel/CSV', manual: 'nhập tay' };
 const items = await listOrderItemsWithImages(env.DB, order.id);
 const inventoryExceptions = await listOrderInventoryExceptions(env.DB, order.id);
 const fulfilled = order.fulfillment_status === 'fulfilled';
@@ -151,18 +170,62 @@ const willEmailCustomer =
   !!(await getEmailProvider(Astro.locals.settings ?? (await getStoreSettings(env.DB))));
 ---
 
-<AdminLayout title={`Order #${num}`} active="orders">
+<AdminLayout title={`Đơn hàng #${num}`} active="orders">
   <a
     href="/admin/orders"
-    class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+    class="text-xs text-gray-400 hover:text-brand"
   >
-    &larr; Back to orders
+    &larr; Quay lại danh sách đơn
   </a>
   {/* Refund controls all live in the Refunds panel below, so the one button
       that moves money can't sit next to bookkeeping ones that don't. */}
   <div class="mt-4 mb-8">
-    <h1 class="font-serif text-3xl tracking-tight">Order #{num}</h1>
+    <h1 class="nt-h1">Order #{num}</h1>
   </div>
+
+  {
+    external && (
+      <section id="nt-external" data-public-id={order.public_id} class="mb-8 rounded-md border border-line p-4 text-sm">
+        <h2 class="mb-2 font-medium">Đơn ngoài web · {CHANNEL_LABELS[external.channel as Channel] ?? external.channel}</h2>
+        <p>
+          Nhập từ {SOURCE_LABELS[external.source_kind] ?? external.source_kind}
+          {external.ai_provider && <span> (AI đọc: {external.ai_provider})</span>}
+          {external.created_by && <span> · người nhập: {external.created_by}</span>}
+        </p>
+        {externalContact?.phone && <p class="mt-1">SĐT khách: <a class="underline" href={`tel:${externalContact.phone}`}>{externalContact.phone}</a></p>}
+        {external.note && <p class="mt-1">Ghi chú: {external.note}</p>}
+        {external.evidence_key ? (
+          <p class="mt-1">
+            Bằng chứng: <a class="underline" target="_blank" rel="noopener" href={`/api/admin/orders/external/evidence?key=${encodeURIComponent(external.evidence_key)}`}>{external.evidence_name ?? 'xem'}</a>
+            {external.drive_file_id ? <span> · đã chép vào Drive Don_hang/Bang_chung</span> : <span class="text-muted"> · đang chờ chép vào Drive</span>}
+          </p>
+        ) : <p class="mt-1 text-muted">Không có bằng chứng kèm theo (nhập tay).</p>}
+        <div class="mt-3 flex flex-wrap gap-2">
+          {order.status === 'pending' && <button type="button" data-nt-action="paid" class="rounded bg-brand px-4 py-2 text-white">Đã nhận tiền</button>}
+          {order.status !== 'canceled' && !external.outcome && <button type="button" data-nt-action="done" class="rounded border border-green-600 px-4 py-2 text-green-800">Hoàn thành</button>}
+          {order.status !== 'canceled' && !external.outcome && <button type="button" data-nt-action="cancel" class="rounded border border-red-300 px-4 py-2 text-red-700">Khách huỷ</button>}
+          {order.status !== 'canceled' && <button type="button" data-nt-action="returned" class="rounded border border-red-300 px-4 py-2 text-red-700">Khách trả hàng</button>}
+          {order.status !== 'canceled' && <button type="button" data-nt-action="broken" class="rounded border border-red-300 px-4 py-2 text-red-700">Hỏng/vỡ khi giao</button>}
+        </div>
+        {external.outcome && <p class="mt-2 font-medium">Kết quả: {OUTCOME_LABELS[external.outcome] ?? external.outcome}</p>}
+        {!external.outcome && order.status === 'canceled' && <p class="mt-2 text-red-700">Đơn đã huỷ.</p>}
+        <p id="nt-external-msg" class="mt-2" role="status" aria-live="polite"></p>
+        {order.status === 'pending' && order.currency === 'vnd' && (
+          ntQr ? (
+            <details class="mt-4 rounded border border-line p-3">
+              <summary class="cursor-pointer font-medium">Mã QR chuyển khoản ({ntAmount.toLocaleString('vi-VN')}đ)</summary>
+              <p class="mt-2 text-muted">Chụp mã hoặc sao chép thông tin rồi gửi khách qua Zalo/Messenger. Khi thấy tiền vào app ngân hàng với nội dung <strong>{ntNote}</strong>, bấm "Đã nhận tiền".</p>
+              <div class="mt-3 w-56 bg-white" set:html={ntQr} />
+              <textarea id="nt-transfer-text" readonly rows="6" class="nt-field mt-3 text-sm">{ntTransferText}</textarea>
+              <button type="button" id="nt-transfer-copy" class="mt-2 rounded border border-line px-4 py-2">Sao chép thông tin chuyển khoản</button>
+            </details>
+          ) : (
+            <p class="mt-4 text-muted">{ntAmount > 0 ? 'Chưa có mã QR chuyển khoản: chủ cửa hàng cần nhập tài khoản ở Hệ thống → Tài khoản nhận tiền.' : 'Đơn 0đ, không cần chuyển khoản.'}</p>
+          )
+        )}
+      </section>
+    )
+  }
 
   {
     error && (
@@ -181,15 +244,15 @@ const willEmailCustomer =
   {
     inventoryExceptions.some((entry) => !entry.resolved_at) && (
       <section class="mb-8 rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-        <h2 class="font-semibold">Inventory reconciliation required</h2>
-        <p class="mt-1">Payment arrived after the stock hold ended. The order remains paid, but these quantities could not be deducted automatically.</p>
+        <h2 class="font-semibold">Cần đối soát tồn kho</h2>
+        <p class="mt-1">Thanh toán đến sau khi hết thời gian giữ hàng. Đơn vẫn đã thanh toán nhưng chưa thể tự động trừ các số lượng này.</p>
         <div class="mt-4 space-y-3">
           {inventoryExceptions.filter((entry) => !entry.resolved_at).map((entry) => (
             <form method="post" action={`/api/admin/orders/${publicId}`} class="flex flex-wrap items-center justify-between gap-3 rounded border border-red-200 bg-white/60 p-3">
               <span><strong>{items.find((item) => item.product_id === entry.product_id && item.variant_id === entry.variant_id)?.name ?? 'Order item'}</strong>: ordered {entry.requested_qty}, only {entry.consumed_qty} available at settlement ({entry.shortfall_qty} oversold).</span>
               <input type="hidden" name="_action" value="resolve_inventory_exception" />
               <input type="hidden" name="exception_id" value={entry.public_id} />
-              <button class="rounded border border-red-400 px-3 py-1.5 font-medium hover:bg-red-100">Mark reconciled</button>
+              <button class="rounded border border-red-400 px-3 py-1.5 font-medium hover:bg-red-100">Đánh dấu đã đối soát</button>
             </form>
           ))}
         </div>
@@ -199,19 +262,19 @@ const willEmailCustomer =
 
   <dl class="mb-8 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:max-w-lg">
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Status</dt>
+      <dt class="text-xs text-gray-400">Trạng thái</dt>
       <dd class="font-medium">{order.status}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Placed</dt>
+      <dt class="text-xs text-gray-400">Ngày đặt</dt>
       <dd>{formatDate(order.created_at, undefined, timeZone)}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Email</dt>
+      <dt class="text-xs text-gray-400">Email</dt>
       <dd>{order.email ?? '—'}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Shipping</dt>
+      <dt class="text-xs text-gray-400">Vận chuyển</dt>
       <dd>
         {formatPrice(order.shipping_cents, order.currency)}
         {/* The snapshot taken when this order was paid. Never recomputed from the
@@ -227,7 +290,7 @@ const willEmailCustomer =
     {
       order.discount_cents > 0 && (
         <div>
-          <dt class="text-xs uppercase tracking-widest text-gray-400">Discount</dt>
+          <dt class="text-xs text-gray-400">Giảm giá</dt>
           <dd>&minus;{formatPrice(order.discount_cents, order.currency)}</dd>
         </div>
       )
@@ -235,19 +298,19 @@ const willEmailCustomer =
     {
       order.tax_cents > 0 && (
         <div>
-          <dt class="text-xs uppercase tracking-widest text-gray-400">Tax</dt>
+          <dt class="text-xs text-gray-400">Thuế</dt>
           <dd>{formatPrice(order.tax_cents, order.currency)}</dd>
         </div>
       )
     }
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Total</dt>
+      <dt class="text-xs text-gray-400">Tổng cộng</dt>
       <dd class="font-medium">{formatPrice(order.amount_total_cents, order.currency)}</dd>
     </div>
     {
       ship && (
         <div class="col-span-2">
-          <dt class="text-xs uppercase tracking-widest text-gray-400">Ship to</dt>
+          <dt class="text-xs text-gray-400">Giao đến</dt>
           <dd class="whitespace-pre-line">
             {[
               ship.name,
@@ -263,11 +326,11 @@ const willEmailCustomer =
       )
     }
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Payment method</dt>
+      <dt class="text-xs text-gray-400">Phương thức thanh toán</dt>
       <dd>{paymentLabel}</dd>
     </div>
     <div class="col-span-2">
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Payment reference</dt>
+      <dt class="text-xs text-gray-400">Mã giao dịch</dt>
       <dd class="font-mono text-xs break-all">{order.provider_session_id ?? '—'}</dd>
     </div>
   </dl>
@@ -275,11 +338,11 @@ const willEmailCustomer =
   <RefundPanel order={order} timeZone={timeZone} />
 
   <div class="mb-8 rounded-lg border border-line p-5">
-    <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">Fulfillment</h2>
+    <h2 class="mb-3 text-xs text-gray-400">Xử lý đơn</h2>
     {
       labelUnreconciled && labelRecord && (
         <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p class="mb-2 font-medium">A purchased label is not reflected on this order</p>
+          <p class="mb-2 font-medium">Có nhãn vận chuyển đã mua nhưng chưa gắn vào đơn này</p>
           <p class="mb-2">
             {labelRecord.provider} {labelRecord.service}
             {labelRecord.amount_cents != null && <> · {formatPrice(labelRecord.amount_cents)}</>}
@@ -287,13 +350,11 @@ const willEmailCustomer =
             {' '}· Shippo transaction <code class="text-xs">{labelRecord.transaction_id}</code>
           </p>
           <p class="mb-2">
-            The order changed state (refunded or fulfilled another way) while this label was being
-            bought, so its tracking was not applied. The charge is real — void the label in Shippo
-            if it won’t be used.
+            Đơn đã đổi trạng thái (đã hoàn tiền hoặc giao cách khác) trong lúc mua nhãn, nên mã vận đơn chưa được gắn. Tiền nhãn đã bị trừ thật — nếu không dùng, hãy huỷ nhãn trong Shippo.
           </p>
           {labelRecord.label_url && (
             <a href={labelRecord.label_url} target="_blank" rel="noopener" class="font-medium underline">
-              Label PDF
+              Nhãn vận chuyển PDF
             </a>
           )}
         </div>
@@ -303,28 +364,24 @@ const willEmailCustomer =
       !canLabel && labelUncertain && labelRecord && (
         <div class="mb-4 space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <p>
-            A label purchase for this order did not complete cleanly
-            {labelRecord.error && <> ({labelRecord.error})</>} — it <strong>may</strong> have been
-            charged (Shippo order reference <code class="text-xs">{order.public_id}</code>).
+            Lần mua nhãn vận chuyển cho đơn này chưa hoàn tất
+            {labelRecord.error && <> ({labelRecord.error})</>} — <strong>có thể</strong> đã bị trừ tiền (mã tham chiếu Shippo <code class="text-xs">{order.public_id}</code>).
           </p>
           <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
             <input type="hidden" name="_action" value="label_reconcile" />
-            <button type="submit" class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-              Reconcile with Shippo
+            <button type="submit" class="nt-btn">
+              Đối soát với Shippo
             </button>
           </form>
           <details class="text-xs text-amber-900/80">
-            <summary class="cursor-pointer">The request never reached Shippo? (risk-bearing override)</summary>
+            <summary class="cursor-pointer">Yêu cầu chưa tới được Shippo? (bỏ qua, tự chịu rủi ro)</summary>
             <p class="mt-2">
-              Force-discarding abandons the single-purchase guarantee for this order: if the
-              lost request did reach Shippo and completes later, that label will exist only
-              in your Shippo dashboard and will not be recorded here. Reconcile first when
-              in doubt.
+              Bỏ qua nghĩa là không còn bảo đảm chỉ mua một nhãn cho đơn này: nếu yêu cầu thật ra đã tới Shippo và hoàn tất sau, nhãn đó chỉ có trong trang Shippo, không ghi ở đây. Chưa chắc thì hãy đối soát trước.
             </p>
             <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
               <input type="hidden" name="_action" value="label_force_discard" />
-              <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium uppercase tracking-wider hover:bg-amber-100">
-                I accept the risk — force discard
+              <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium hover:bg-amber-100">
+                Tôi chấp nhận rủi ro — bỏ qua
               </button>
             </form>
           </details>
@@ -335,7 +392,7 @@ const willEmailCustomer =
       fulfilled ? (
         <div class="space-y-2 text-sm">
           <p>
-            <span class="font-medium text-green-700">Fulfilled</span>
+            <span class="font-medium text-green-700">Đã xử lý</span>
             {order.fulfilled_at && <span class="text-gray-400"> · {formatDate(order.fulfilled_at, undefined, timeZone)}</span>}
           </p>
           {order.tracking_number && (
@@ -353,14 +410,14 @@ const willEmailCustomer =
           {order.label_url && (
             <p>
               <a href={order.label_url} target="_blank" rel="noopener" class="text-accent hover:underline">
-                Shipping label (PDF)
+                Nhãn vận chuyển (PDF)
               </a>
             </p>
           )}
           <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
             <input type="hidden" name="_action" value="unfulfill" />
-            <button type="submit" class="text-xs uppercase tracking-widest text-gray-400 hover:text-red-600">
-              Mark unfulfilled
+            <button type="submit" class="text-xs text-gray-400 hover:text-red-600">
+              Đánh dấu chưa xử lý
             </button>
           </form>
         </div>
@@ -368,38 +425,32 @@ const willEmailCustomer =
         <div class="space-y-6">
           {canLabel && (
             <div class="rounded-md border border-line bg-white/60 p-4 text-sm">
-              <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">Buy shipping label</p>
+              <p class="mb-3 text-xs text-gray-400">Mua nhãn vận chuyển</p>
               {labelInFlight ? (
                 <p class="rounded-md border border-line bg-paper px-3 py-2 text-gray-600">
-                  A label purchase is in progress for this order. Refresh in a moment — if it
-                  doesn’t complete within a couple of minutes it can be reconciled here.
+                  Đang mua nhãn vận chuyển cho đơn này. Tải lại trang sau ít phút — nếu vài phút vẫn chưa xong thì đối soát tại đây.
                 </p>
               ) : labelUncertain ? (
                 <div class="space-y-3">
                   <p class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
-                    A label purchase for this order did not complete cleanly
-                    {labelRecord?.error && <> ({labelRecord.error})</>} — it <strong>may</strong> have
-                    been charged. Reconciling asks Shippo directly: a found label is recorded here
-                    and the order fulfilled; a confirmed no-purchase reopens rate fetching.
+                    Lần mua nhãn vận chuyển cho đơn này chưa hoàn tất
+                    {labelRecord?.error && <> ({labelRecord.error})</>} — <strong>có thể</strong> đã bị trừ tiền. Bấm đối soát để hỏi thẳng Shippo: nếu có nhãn thì ghi vào đây và đánh dấu đã giao; nếu chắc chắn chưa mua thì được lấy giá cước lại.
                   </p>
                   <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
                     <input type="hidden" name="_action" value="label_reconcile" />
-                    <button type="submit" class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-                      Reconcile with Shippo
+                    <button type="submit" class="nt-btn">
+                      Đối soát với Shippo
                     </button>
                   </form>
                   <details class="text-xs text-amber-900/80">
-                    <summary class="cursor-pointer">The request never reached Shippo? (risk-bearing override)</summary>
+                    <summary class="cursor-pointer">Yêu cầu chưa tới được Shippo? (bỏ qua, tự chịu rủi ro)</summary>
                     <p class="mt-2">
-                      Force-discarding abandons the single-purchase guarantee for this order: if the
-                      lost request did reach Shippo and completes later, that label will exist only
-                      in your Shippo dashboard and will not be recorded here. Reconcile first when
-                      in doubt.
+                      Bỏ qua nghĩa là không còn bảo đảm chỉ mua một nhãn cho đơn này: nếu yêu cầu thật ra đã tới Shippo và hoàn tất sau, nhãn đó chỉ có trong trang Shippo, không ghi ở đây. Chưa chắc thì hãy đối soát trước.
                     </p>
                     <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
                       <input type="hidden" name="_action" value="label_force_discard" />
-                      <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium uppercase tracking-wider hover:bg-amber-100">
-                        I accept the risk — force discard
+                      <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium hover:bg-amber-100">
+                        Tôi chấp nhận rủi ro — bỏ qua
                       </button>
                     </form>
                   </details>
@@ -409,7 +460,7 @@ const willEmailCustomer =
                   Label purchased ({labelRecord.provider} {labelRecord.service}).{' '}
                   {labelRecord.label_url && (
                     <a href={labelRecord.label_url} target="_blank" rel="noopener" class="text-accent hover:underline">
-                      Label PDF
+                      Nhãn vận chuyển PDF
                     </a>
                   )}
                 </p>
@@ -446,14 +497,14 @@ const willEmailCustomer =
                       type="submit"
                       class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
                     >
-                      Buy label
+                      Mua nhãn
                     </button>
                     <button
                       type="submit"
                       form="label-discard"
-                      class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+                      class="text-xs text-gray-400 hover:text-brand"
                     >
-                      Start over
+                      Bắt đầu lại
                     </button>
                   </div>
                   <p class="text-xs text-gray-500">
@@ -472,43 +523,43 @@ const willEmailCustomer =
                   <input type="hidden" name="_action" value="label_rates" />
                   <div class="grid gap-3 sm:grid-cols-3">
                     <label class="block sm:col-span-3">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Ship from — name</span>
+                      <span class="block text-xs text-gray-400">Tên người gửi</span>
                       <input name="from_name" value={shipFrom.name ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block sm:col-span-3">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Street</span>
+                      <span class="block text-xs text-gray-400">Địa chỉ đường</span>
                       <input name="from_street1" value={shipFrom.street1 ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">City</span>
+                      <span class="block text-xs text-gray-400">Thành phố</span>
                       <input name="from_city" value={shipFrom.city ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">State</span>
+                      <span class="block text-xs text-gray-400">Tỉnh / Thành phố</span>
                       <input name="from_state" value={shipFrom.state ?? ''} class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Postal code</span>
+                      <span class="block text-xs text-gray-400">Mã bưu chính</span>
                       <input name="from_zip" value={shipFrom.zip ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Country</span>
+                      <span class="block text-xs text-gray-400">Quốc gia</span>
                       <input name="from_country" value={shipFrom.country ?? 'US'} required maxlength="2" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2 uppercase" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Length ({dimUnit})</span>
+                      <span class="block text-xs text-gray-400">Length ({dimUnit})</span>
                       <input name="parcel_length" value={parcelDefault.length ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Width ({dimUnit})</span>
+                      <span class="block text-xs text-gray-400">Width ({dimUnit})</span>
                       <input name="parcel_width" value={parcelDefault.width ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Height ({dimUnit})</span>
+                      <span class="block text-xs text-gray-400">Height ({dimUnit})</span>
                       <input name="parcel_height" value={parcelDefault.height ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Packed weight ({weightUnit})</span>
+                      <span class="block text-xs text-gray-400">Packed weight ({weightUnit})</span>
                       <input name="parcel_weight" value={parcelWeightValue} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                   </div>
@@ -516,11 +567,10 @@ const willEmailCustomer =
                     type="submit"
                     class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
                   >
-                    Get rates
+                    Xem mức phí
                   </button>
                   <p class="text-xs text-gray-500">
-                    Address and box size are remembered for the next label. Weight is prefilled
-                    from the order’s recorded shipment weight when there is one.
+                    Địa chỉ và cỡ thùng được nhớ cho lần sau. Cân nặng lấy sẵn từ cân nặng đã ghi của đơn (nếu có).
                   </p>
                 </form>
               )}
@@ -535,7 +585,7 @@ const willEmailCustomer =
         >
           <input type="hidden" name="_action" value="fulfill" />
           <label class="block">
-            <span class="block text-xs uppercase tracking-widest text-gray-400">Carrier</span>
+            <span class="block text-xs text-gray-400">Đơn vị vận chuyển</span>
             <select name="carrier" class="mt-1 rounded-md border border-line bg-paper px-3 py-2">
               {CARRIERS.map((c) => (
                 <option value={c.code}>{c.name}</option>
@@ -543,7 +593,7 @@ const willEmailCustomer =
             </select>
           </label>
           <label class="block">
-            <span class="block text-xs uppercase tracking-widest text-gray-400">Tracking #</span>
+            <span class="block text-xs text-gray-400">Mã vận đơn</span>
             <input
               name="tracking_number"
               type="text"
@@ -554,7 +604,7 @@ const willEmailCustomer =
             type="submit"
             class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
           >
-            Mark as fulfilled
+            Đánh dấu đã xử lý
           </button>
         </form>
         </div>
@@ -563,7 +613,7 @@ const willEmailCustomer =
     {
       labelAttempts.length > 0 && (
         <details class="mt-5 border-t border-line pt-4">
-          <summary class="cursor-pointer text-xs uppercase tracking-widest text-gray-500">
+          <summary class="cursor-pointer text-xs text-gray-500">
             Label history ({labelAttempts.length})
           </summary>
           <ol class="mt-3 space-y-3">
@@ -600,7 +650,7 @@ const willEmailCustomer =
                       rel="noopener"
                       class="text-accent hover:underline"
                     >
-                      Label PDF
+                      Nhãn vận chuyển PDF
                     </a>
                   </p>
                 )}
@@ -615,7 +665,7 @@ const willEmailCustomer =
   {
     canReissue && (
       <div class="mb-8 rounded-lg border border-line p-5">
-        <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">Customer link</h2>
+        <h2 class="mb-3 text-xs text-gray-400">Liên kết khách hàng</h2>
         {/* Support remedy for a forwarded or leaked guest link: rotates the
             stored access token and emails the customer the replacement. The
             token is never shown here — the email is the only delivery path. */}
@@ -627,28 +677,27 @@ const willEmailCustomer =
           <input type="hidden" name="_action" value="reissue_link" />
           <button
             type="submit"
-            class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+            class="rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
           >
-            Email a new order link
+            Gửi email liên kết đơn hàng mới
           </button>
           <p class="mt-2 text-xs text-gray-500">
-            Use this if the customer reports a forwarded or leaked link. The old links stop
-            working the moment the new one is issued.
+            Dùng khi khách báo link xem đơn bị chuyển cho người khác hoặc bị lộ. Link cũ hết hiệu lực ngay khi cấp link mới.
           </p>
         </form>
       </div>
     )
   }
 
-  <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">Items</h2>
+  <h2 class="mb-3 text-xs text-gray-400">Sản phẩm trong đơn</h2>
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[34rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">Product</th>
-        <th class="py-3 pr-4 font-normal">Unit price</th>
-        <th class="py-3 pr-4 font-normal">Qty</th>
-        <th class="py-3 text-right font-normal">Line total</th>
+      <tr class="border-b border-line text-xs text-gray-400">
+        <th class="py-3 pr-4 font-normal">Sản phẩm</th>
+        <th class="py-3 pr-4 font-normal">Đơn giá</th>
+        <th class="py-3 pr-4 font-normal">SL</th>
+        <th class="py-3 text-right font-normal">Thành tiền</th>
       </tr>
     </thead>
     <tbody>
@@ -664,9 +713,9 @@ const willEmailCustomer =
                 it.name
               )}
             </td>
-            <td data-label="Unit price" class="py-3 pr-4 tabular-nums">{formatPrice(it.price_cents, order.currency)}</td>
-            <td data-label="Qty" class="py-3 pr-4 tabular-nums">{it.quantity}</td>
-            <td data-label="Line total" class="py-3 text-right tabular-nums">
+            <td data-label="Đơn giá" class="py-3 pr-4 tabular-nums">{formatPrice(it.price_cents, order.currency)}</td>
+            <td data-label="SL" class="py-3 pr-4 tabular-nums">{it.quantity}</td>
+            <td data-label="Thành tiền" class="py-3 text-right tabular-nums">
               {formatPrice(it.price_cents * it.quantity, order.currency)}
             </td>
           </tr>
@@ -676,7 +725,7 @@ const willEmailCustomer =
         items.length === 0 && (
           <tr>
             <td colspan="4" class="py-8 text-center text-gray-400">
-              No line items recorded for this order.
+              Đơn chưa có dòng sản phẩm.
             </td>
           </tr>
         )
@@ -694,3 +743,36 @@ const willEmailCustomer =
     )
   }
 </AdminLayout>
+
+<script>
+  // Đơn ngoài web: payment received, finished, cancelled, returned, broken (features/orders/external.ts).
+  const box = document.getElementById('nt-external');
+  if (box) {
+    for (const b of box.querySelectorAll<HTMLButtonElement>('[data-nt-action]')) {
+      b.addEventListener('click', async () => {
+        const action = b.dataset.ntAction;
+        const ask = {
+          cancel: 'Khách huỷ đơn này? Hàng được trả về kho, đơn không tính vào doanh thu.',
+          returned: 'Khách trả hàng? Hàng được trả về kho, đơn không tính vào doanh thu.',
+          broken: 'Hàng hỏng/vỡ khi giao? Đơn không tính vào doanh thu, hàng KHÔNG trả về kho.',
+          done: 'Đánh dấu đơn đã hoàn thành?',
+        }[action ?? ''];
+        if (ask && !window.confirm(ask)) return;
+        b.disabled = true;
+        const msg = document.getElementById('nt-external-msg')!;
+        const r = await fetch('/api/admin/orders/external/update', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ public_id: box.dataset.publicId, action }) });
+        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        if (r.ok) location.reload();
+        else { msg.textContent = d.error || 'Có lỗi, thử lại.'; b.disabled = false; }
+      });
+    }
+  }
+  // Copy the bank-transfer text for the customer (QR panel above).
+  document.getElementById('nt-transfer-copy')?.addEventListener('click', async (e) => {
+    const area = document.getElementById('nt-transfer-text') as HTMLTextAreaElement | null;
+    const btn = e.currentTarget as HTMLButtonElement;
+    if (!area) return;
+    try { await navigator.clipboard.writeText(area.value); btn.textContent = 'Đã sao chép'; }
+    catch { area.select(); btn.textContent = 'Chưa sao chép được: chữ đã được bôi đen, bấm giữ để sao chép'; }
+  });
+</script>

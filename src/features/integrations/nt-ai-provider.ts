@@ -1,0 +1,138 @@
+// Free-tier AI for Nguyet Thu: a chain of free providers (see nt-ai-chain.ts
+// for the order). The first one that answers with something the caller can
+// use wins.
+//
+// Rules this module enforces for every caller:
+//  - JSON in, JSON out, validated by the caller. Nothing here writes data.
+//  - No customer data ever reaches a prompt: callers pass catalog facts only.
+//  - A 429 parks only that provider/model for an hour, so the others keep
+//    working while one free quota is exhausted.
+import { env } from 'cloudflare:workers';
+import { buildSlots, cooldownKey, parseJsonText, schemaInstruction, type AiKeys, type Slot } from './nt-ai-chain';
+
+export { DEFAULT_GEMINI_MODEL, type AiKeys } from './nt-ai-chain';
+
+const COOLDOWN_MS = 60 * 60 * 1000;
+const CALL_TIMEOUT_MS = 25_000;
+
+export interface AiRequest {
+  system: string;
+  prompt: string;
+  /** JSON schema (OpenAPI subset accepted by the providers). */
+  schema: Record<string, unknown>;
+  /** Optional small JPEG/WebP for vision tasks, base64 without a data: prefix. */
+  image?: { mime: string; base64: string };
+  /** Caller's check of the answer; a rejected answer moves on to the next provider. */
+  accept?: (data: unknown) => boolean;
+}
+export interface AiResult { provider: string; data: unknown }
+type Fetcher = typeof fetch;
+
+export class AiUnavailable extends Error {
+  constructor(readonly code: string) { super(code); }
+}
+
+async function runtimeGet(key: string): Promise<string | null> {
+  const row = await env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind(key).first<{ value: string }>();
+  return row?.value ?? null;
+}
+async function runtimeSet(key: string, value: string): Promise<void> {
+  await env.DB.prepare("INSERT INTO nt_ai_runtime(key,value,updated_at) VALUES(?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind(key, value).run();
+}
+async function slotCooling(slot: Slot, now = Date.now()): Promise<boolean> {
+  const until = Number(await runtimeGet(cooldownKey(slot.id)).catch(() => null));
+  return Number.isFinite(until) && until > now;
+}
+
+/** True when a request of this kind has no provider left to try right now
+ * (none configured, or all parked after a 429). The cron then waits instead
+ * of spending job attempts. */
+export async function aiCoolingDown(keys: AiKeys, vision: boolean, now = Date.now()): Promise<boolean> {
+  const slots = buildSlots(keys, vision, Boolean(env.AI));
+  for (const slot of slots) if (!(await slotCooling(slot, now))) return false;
+  return true;
+}
+
+/** At least one provider that can judge photos is configured. */
+export function hasVisionProvider(keys: AiKeys): boolean {
+  return buildSlots(keys, true, false).length > 0;
+}
+
+async function callGemini(slot: Extract<Slot, { kind: 'gemini' }>, req: AiRequest, fetcher: Fetcher): Promise<unknown> {
+  const parts: unknown[] = [];
+  if (req.image) parts.push({ inlineData: { mimeType: req.image.mime, data: req.image.base64 } });
+  parts.push({ text: req.prompt });
+  const r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${slot.model}:generateContent`, {
+    method: 'POST',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': slot.key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents: [{ role: 'user', parts }],
+      generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: req.schema },
+    }),
+  });
+  if (r.status === 429) throw new AiUnavailable('quota');
+  if (!r.ok) throw new AiUnavailable('http_' + r.status);
+  const body = (await r.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+  return parseJsonText(body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '');
+}
+
+async function callGroq(slot: Extract<Slot, { kind: 'groq' }>, req: AiRequest, fetcher: Fetcher): Promise<unknown> {
+  const user: unknown = req.image
+    ? [{ type: 'text', text: req.prompt }, { type: 'image_url', image_url: { url: `data:${req.image.mime};base64,${req.image.base64}` } }]
+    : req.prompt;
+  const r = await fetcher('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + slot.key },
+    body: JSON.stringify({
+      model: slot.model,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: req.system + '\n\n' + schemaInstruction(req.schema) }, { role: 'user', content: user }],
+    }),
+  });
+  if (r.status === 429) throw new AiUnavailable('quota');
+  if (!r.ok) throw new AiUnavailable('http_' + r.status);
+  const body = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
+  return parseJsonText(body.choices?.[0]?.message?.content ?? '');
+}
+
+async function callWorkersAi(slot: Extract<Slot, { kind: 'workers-ai' }>, req: AiRequest): Promise<unknown> {
+  const ai = env.AI as unknown as { run(model: string, input: unknown): Promise<{ response?: unknown }> } | undefined;
+  if (!ai) throw new AiUnavailable('not_bound');
+  const out = await ai.run(slot.model, {
+    messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.prompt }],
+    response_format: { type: 'json_schema', json_schema: req.schema },
+    temperature: 0.2,
+    max_tokens: 4000,
+  });
+  return parseJsonText(out.response);
+}
+
+/** Try each free provider in turn. Throws AiUnavailable('ai_all_failed') (or
+ * 'ai_all_cooldown') when none gave a usable answer; the log lists each try. */
+export async function generateJson(req: AiRequest, keys: AiKeys, fetcher: Fetcher = fetch): Promise<AiResult> {
+  const slots = buildSlots(keys, Boolean(req.image), Boolean(env.AI));
+  if (!slots.length) throw new AiUnavailable(req.image ? 'ai_no_vision_provider' : 'ai_not_configured');
+  const tried: string[] = [];
+  for (const slot of slots) {
+    if (await slotCooling(slot)) { tried.push(slot.id + '=cooldown'); continue; }
+    try {
+      const data = slot.kind === 'gemini' ? await callGemini(slot, req, fetcher)
+        : slot.kind === 'groq' ? await callGroq(slot, req, fetcher)
+        : await callWorkersAi(slot, req);
+      if (req.accept && !req.accept(data)) { tried.push(slot.id + '=bad_shape'); continue; }
+      return { provider: slot.id, data };
+    } catch (err) {
+      const code = err instanceof AiUnavailable ? err.code : err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : err instanceof SyntaxError ? 'bad_json' : 'error';
+      if (code === 'quota') await runtimeSet(cooldownKey(slot.id), String(Date.now() + COOLDOWN_MS)).catch(() => {});
+      tried.push(slot.id + '=' + code);
+    }
+  }
+  console.error(JSON.stringify({ event: 'nt_ai_all_failed', tried }));
+  throw new AiUnavailable(tried.every((t) => t.endsWith('=cooldown')) ? 'ai_all_cooldown' : 'ai_all_failed');
+}

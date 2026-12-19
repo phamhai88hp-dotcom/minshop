@@ -110,29 +110,11 @@ export interface SiteConfig {
   };
   /**
    * Payment method. The checkout + webhook routes depend on the PaymentProvider
-   * port (features/payments), so this just selects which adapter is active:
-   * - 'stripe'    — hosted card checkout (default).
-   * - 'lightning' — Bitcoin Lightning via a self-hosted node (phoenixd / LNbits);
-   *                 minshop mints a BOLT11 invoice and renders its own /pay page.
-   * - 'opennode'  — hosted Lightning checkout (OpenNode; custodial processor).
-   * Overridable per-environment via the PAYMENT_PROVIDER var (wrangler.jsonc).
-   * NOTE: the Lightning flows are total-of-line-items only — shipping address,
-   * Stripe Tax, and promo codes are Stripe-Checkout features and are skipped.
+   * port (features/payments); 'stripe' (hosted card checkout) is the only real
+   * rail. Admin → Settings → Payments overlays the choice at runtime.
    */
   payments: {
-    provider: 'stripe' | 'lightning' | 'opennode';
-    lightning: {
-      /** Which self-hosted node mints invoices when provider is 'lightning'. */
-      backend: 'phoenixd' | 'lnbits';
-      /** Minutes a Lightning invoice (and its /pay page) stays valid. */
-      invoiceExpiryMinutes: number;
-      /**
-       * BTC spot-price source for fiat→sats conversion (Lightning invoices are
-       * denominated in sats). `{currency}` is substituted with the store currency.
-       * Default is Coinbase spot — no API key, supports the major fiat currencies.
-       */
-      rateUrl: string;
-    };
+    provider: 'stripe';
   };
   /**
    * Order-confirmation / login email — configured at runtime in Admin → Settings →
@@ -187,7 +169,7 @@ function deepMerge<T>(base: T, override: DeepPartial<T>): T {
 /** Upstream defaults. Don't edit these per-store — override in `store.config.ts`. */
 function defaultConfig(): SiteConfig {
   return {
-    storeName: env.STORE_NAME ?? 'My Shop',
+    storeName: env.STORE_NAME ?? 'Nguyệt Thư - Gốm & Decor',
     currency: 'usd', // store-wide currency (ISO 4217, lowercase)
     timeZone: env.TIME_ZONE ?? 'UTC', // setup/admin settings can override this at runtime
     features: {
@@ -236,21 +218,14 @@ function defaultConfig(): SiteConfig {
       topK: 20,
     },
     payments: {
-      // Build-time defaults; Admin → Settings → Payments overlays the rail + node
-      // choice at runtime (payment_provider / lightning_backend in D1).
-      provider: 'stripe', // 'stripe' (cards) | 'lightning' (self-hosted BTC) | 'opennode'
-      lightning: {
-        backend: 'phoenixd', // 'phoenixd' | 'lnbits'
-        invoiceExpiryMinutes: 15,
-        rateUrl: 'https://api.coinbase.com/v2/prices/BTC-{currency}/spot',
-      },
+      provider: 'stripe',
     },
     email: {
       // Defaults; Admin → Settings → Email overlays enabled/provider/from at runtime.
       enabled: true, // sends once a provider key is configured (else no-op)
       provider: 'resend', // 'resend' (free-plan friendly) | 'cloudflare' (paid plan)
       from: 'onboarding@resend.dev', // Resend test sender; set a verified domain in admin for real customers
-      fromName: env.STORE_NAME ?? 'My Shop',
+      fromName: env.STORE_NAME ?? 'Nguyệt Thư - Gốm & Decor',
       notifyTo: '', // owner "new order" notification — set yours in store.config.ts ('' = off)
     },
   };
@@ -305,9 +280,9 @@ export function formatDate(
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return value;
   try {
-    return new Intl.DateTimeFormat('en-US', { timeZone, ...opts }).format(d);
+    return new Intl.DateTimeFormat('vi-VN', { timeZone, ...opts }).format(d);
   } catch {
     // A bad deployment override should never break an order/admin page.
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...opts }).format(d);
+    return new Intl.DateTimeFormat('vi-VN', { timeZone: 'UTC', ...opts }).format(d);
   }
 }

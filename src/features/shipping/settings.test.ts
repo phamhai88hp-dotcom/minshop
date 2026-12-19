@@ -184,7 +184,7 @@ describe('effectiveShippingConfig', () => {
       enabled: true,
       zones: [{ countries: ['US'], rates: [], freeOverCents: null }],
     };
-    expect(validateBuildTimeShipping(empty)).toMatch(/at least one shipping rate/i);
+    expect(validateBuildTimeShipping(empty)).toMatch(/ít nhất một biểu phí giao hàng/i);
   });
   it('accepts an ordinary build-time configuration', () => {
     expect(validateBuildTimeShipping(buildTime)).toBeNull();
@@ -203,7 +203,7 @@ describe('validateShippingDocument', () => {
   });
   it('requires a zone and rate before enabling', () => {
     expect(messages(doc({ zones: [] }))).toContain(
-      'Add at least one zone with one rate before turning shipping on.',
+      'Thêm ít nhất một vùng có một biểu phí trước khi bật giao hàng.',
     );
   });
   it('rejects a country appearing in two zones', () => {
@@ -213,7 +213,7 @@ describe('validateShippingDocument', () => {
         { ...doc().zones[0]!, name: 'B' },
       ],
     });
-    expect(messages(two).some((m) => /already in another zone/.test(m))).toBe(true);
+    expect(messages(two).some((m) => /đã nằm trong vùng khác/.test(m))).toBe(true);
   });
   it('rejects duplicate zone names case-insensitively', () => {
     const two = doc({
@@ -222,7 +222,7 @@ describe('validateShippingDocument', () => {
         { ...doc().zones[0]!, name: 'HOME', countries: ['CA'] },
       ],
     });
-    expect(messages(two)).toContain('Another zone already uses this name.');
+    expect(messages(two)).toContain('Đã có vùng khác dùng tên này.');
   });
   it('rejects an unknown country code', () => {
     expect(messages(doc({ zones: [{ ...doc().zones[0]!, countries: ['ZZ'] }] }))).toContain(
@@ -231,14 +231,14 @@ describe('validateShippingDocument', () => {
   });
   it('keeps the catch-all alone and last', () => {
     const mixed = doc({ zones: [{ ...doc().zones[0]!, countries: ['*', 'US'] }] });
-    expect(messages(mixed)).toContain('Rest of world cannot be combined with specific countries.');
+    expect(messages(mixed)).toContain('"Các nước còn lại" không đi chung với quốc gia cụ thể.');
     const notLast = doc({
       zones: [
         { ...doc().zones[0]!, name: 'World', countries: ['*'] },
         { ...doc().zones[0]!, name: 'US', countries: ['US'] },
       ],
     });
-    expect(messages(notLast)).toContain('Rest of world must be the last zone.');
+    expect(messages(notLast)).toContain('"Các nước còn lại" phải là vùng cuối cùng.');
   });
   it('rejects duplicate rate labels within a zone', () => {
     const dupe = doc({
@@ -252,7 +252,7 @@ describe('validateShippingDocument', () => {
         },
       ],
     });
-    expect(messages(dupe)).toContain('Another rate in this zone uses this label.');
+    expect(messages(dupe)).toContain('Vùng này đã có biểu phí khác cùng tên.');
   });
   it('reserves the free-shipping label while a threshold is set', () => {
     const collide = doc({
@@ -295,7 +295,7 @@ describe('validateShippingDocument', () => {
         },
       ],
     });
-    expect(messages(bands)).toContain('Each band must be heavier than the one above it.');
+    expect(messages(bands)).toContain('Mỗi mức phải nặng hơn mức phía trên.');
   });
   it('allows no maximum only on the final band', () => {
     const bands = doc({
@@ -317,7 +317,7 @@ describe('validateShippingDocument', () => {
         },
       ],
     });
-    expect(messages(bands)).toContain('Only the last band can have no maximum.');
+    expect(messages(bands)).toContain('Chỉ mức cuối cùng được để trống khối lượng tối đa.');
   });
   it('accepts a pickup rate and validates its fee like a flat price', () => {
     const pickup = doc({
@@ -337,7 +337,7 @@ describe('validateShippingDocument', () => {
         },
       ],
     });
-    expect(messages(bad)).toContain('Enter a price.');
+    expect(messages(bad)).toContain('Nhập giá.');
   });
   it('requires at least one band on a weight rate', () => {
     const empty = doc({
@@ -348,20 +348,20 @@ describe('validateShippingDocument', () => {
         },
       ],
     });
-    expect(messages(empty)).toContain('Add at least one weight band.');
+    expect(messages(empty)).toContain('Thêm ít nhất một mức khối lượng.');
   });
 });
 
 describe('legacy migration', () => {
   it('names zones deterministically', () => {
-    expect(legacyZoneName(['US'], 0)).toBe('United States');
-    expect(legacyZoneName(['*'], 1)).toBe('Rest of world');
-    expect(legacyZoneName(['US', 'CA'], 2)).toBe('Zone 3');
+    expect(legacyZoneName(['US'], 0)).toBe('Hoa Kỳ');
+    expect(legacyZoneName(['*'], 1)).toBe('Các nước còn lại');
+    expect(legacyZoneName(['US', 'CA'], 2)).toBe('Vùng 3');
   });
   it('builds an editable candidate from raw build-time values', () => {
     const model = migrationCandidate(buildTime, null, 'usd');
     expect(model.revision).toBe(0);
-    expect(model.zones[0]!.name).toBe('United States');
+    expect(model.zones[0]!.name).toBe('Hoa Kỳ');
     expect(model.zones[0]!.rates.map((r) => r.amountValue)).toEqual(['5', '15']);
     expect(model.zones[0]!.freeOverValue).toBe('50');
   });
@@ -448,7 +448,7 @@ describe('parseShippingForm', () => {
       .set('zone[z_a][rate][r_2][band][b_2][no_max]', '1')
       .set('zone[z_a][rate][r_2][band][b_2][amount]', '25')
       .set('zone[z_a][free_over]', '50')
-      .set('zone[z_b][name]', 'Rest of world')
+      .set('zone[z_b][name]', 'Các nước còn lại')
       .set('zone[z_b][countries][]', '*')
       .set('zone[z_b][rate_order]', 'r_3')
       .set('zone[z_b][rate][r_3][label]', 'International')
@@ -478,7 +478,7 @@ describe('parseShippingForm', () => {
   it('preserves order and ignores unreferenced rows', () => {
     const form = submitted().set('zone[z_ghost][name]', 'Nowhere');
     const { document } = parseShippingForm(form, { currency: 'usd', unit: 'g' });
-    expect(document.zones.map((z) => z.name)).toEqual(['United States', 'Rest of world']);
+    expect(document.zones.map((z) => z.name)).toEqual(['United States', 'Các nước còn lại']);
   });
   it('parses a pickup rate from the editor', () => {
     const form = new TestForm()

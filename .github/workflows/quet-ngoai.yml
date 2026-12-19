@@ -1,0 +1,60 @@
+# Quét từ bên ngoài vào WEB THẬT (Hải yêu cầu 18/12/2026, mục 4): OWASP ZAP
+# "baseline" — CHỈ ĐỌC. Nó đi theo các liên kết như một khách lạ (chỉ GET, không
+# gửi form, không đăng nhập, không đặt hàng), rồi soi cấu hình: header bảo mật,
+# cookie, lộ thông tin máy chủ, trang lỗi, nội dung trộn http/https…
+# Chạy chậm: 1 luồng, tối đa 3 phút dò, để web thật không bị chậm.
+# Chạy khi sửa chính file này (để chạy thử trong PR) hoặc bấm tay (Run workflow).
+name: Bảo mật – quét ngoài web thật (ZAP, chỉ đọc)
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [demo-vnd-ceramics]
+    paths: ['.github/workflows/quet-ngoai.yml', '.zap/**']
+permissions:
+  contents: read
+concurrency:
+  group: quet-ngoai
+  cancel-in-progress: false
+jobs:
+  zap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LIVE_URL: https://minshop.eng4kid.workers.dev
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: ZAP baseline (passive, read-only) on the live site
+        run: |
+          mkdir -p zap && chmod 777 zap
+          cp .zap/rules.tsv zap/rules.tsv
+          set +e
+          docker run --rm -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t "$LIVE_URL" -m 3 -c rules.tsv -I \
+            -r bao-cao.html -w bao-cao.md -J bao-cao.json \
+            -z "-config spider.threadPerHost=1 -config spider.maxDuration=3 -config connection.timeoutInSecs=30"
+          echo "ZAP exit $?"
+          ls -la zap
+      - name: Summary
+        if: always()
+        run: |
+          if [ ! -f zap/bao-cao.json ]; then echo "### ❌ ZAP không chạy hết, xem nhật ký." >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          {
+            echo "### Quét ngoài web thật (ZAP baseline, chỉ đọc): $LIVE_URL"
+            echo
+            echo "| Mức | Cảnh báo | Số URL |"
+            echo "|---|---|---|"
+            jq -r '.site[].alerts[] | "| \(.riskdesc) | \(.name) (\(.pluginid)) | \(.count) |"' zap/bao-cao.json
+            echo
+            echo "#### Chi tiết (tối đa 8 URL mỗi cảnh báo)"
+            jq -r '.site[].alerts[] | "- **\(.name) (\(.pluginid))**", (.instances[:8][] | "  - \(.method) \(.uri) \(if .param != "" then "· " + .param else "" end) \(if .evidence != "" then "· `" + (.evidence[:100]) + "`" else "" end)")' zap/bao-cao.json
+            echo
+            echo "Số URL đã đi qua: $(jq '[.site[].alerts[].instances[].uri] | unique | length' zap/bao-cao.json) (trong các cảnh báo)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zap-bao-cao
+          path: zap/
+          retention-days: 30

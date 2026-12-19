@@ -63,6 +63,8 @@ export interface ProductCardOptions extends StorefrontImageOptions {
    * pass the store's configured currency.
    */
   currency: string;
+  /** Product codes by public id (productSkus); a product without one shows none. */
+  skus?: Map<string, string>;
 }
 
 /**
@@ -85,5 +87,6 @@ export function buildProductCard(
     // Availability only — never the count. `stockState` is the authoritative
     // classification; re-deriving `stock > 0` here would fork that rule.
     inStock: stockState(product.stock) !== 'out',
+    sku: (product.public_id && options.skus?.get(product.public_id)) || null,
   };
 }
