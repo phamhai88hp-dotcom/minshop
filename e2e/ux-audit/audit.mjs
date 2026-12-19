@@ -839,6 +839,10 @@ async function auditPages(page, devName, kind, results, adminLinks) {
       }
       if (resp && resp.status() >= 400) throw new Error(`HTTP ${resp.status()}`);
       m.loadMs = Date.now() - t0;
+      // The shop fades sections in (.reveal, 0.55 s). Measured mid-fade, text is
+      // half transparent and axe reports low contrast that no visitor sees
+      // (2026-12-18: "color-contrast ×32" on the shop, 0 once the fade ends).
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch {} })).catch(() => {});
       Object.assign(m, await page.evaluate(measure));
       if (SUITES.has('aesthetic')) m.aesthetic = await page.evaluate(measureAesthetic).catch(() => null);
       if (kind === 'desktop') {

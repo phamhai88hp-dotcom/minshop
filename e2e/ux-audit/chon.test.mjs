@@ -14,7 +14,7 @@ const KHO = 'src/pages/admin/inventory.astro';
 
 test('đổi tên cột → chỉ điện thoại + máy tính, chỉ trang Sản phẩm', () => {
   const before = read(LIST);
-  const after = before.replaceAll('Tồn kho', 'Còn trong kho').replaceAll('Thao tác', 'Sửa');
+  const after = before.replaceAll('Thao tác', 'Sửa'); // column header text only
   assert.notEqual(before, after);
   const r = pick([{ path: LIST, before, after }]);
   assert.equal(r.list, 'desktop,phone');
@@ -53,6 +53,6 @@ test('đụng đăng nhập / API / CSDL → có 6b tấn công giả lập', ()
 test('sửa chính bộ kiểm thử → chạy đủ; mô tả PR chỉ được thêm', () => {
   assert.equal(pick([{ path: 'e2e/ux-audit/audit.mjs', before: 'a', after: 'b' }]).pages, null);
   const before = read(LIST);
-  const r = pick([{ path: LIST, before, after: before.replaceAll('Tồn kho', 'Còn trong kho') }], 'Kiểm thử thêm: thẩm mỹ');
+  const r = pick([{ path: LIST, before, after: before.replaceAll('Thao tác', 'Sửa') }], 'Kiểm thử thêm: thẩm mỹ');
   assert.equal(r.list, 'aesthetic,desktop,phone');
 });

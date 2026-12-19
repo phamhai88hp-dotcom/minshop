@@ -35,7 +35,7 @@ const { model } = Astro.props;
       {model.categories.map((category) => (
         <a
           href={category.href}
-          class="border-b border-transparent pb-0.5 hover:border-brand hover:text-brand"
+          class="-mx-2 -my-3.5 px-2 py-3.5 decoration-brand underline-offset-4 hover:text-brand hover:underline"
         >
           {category.text}
         </a>

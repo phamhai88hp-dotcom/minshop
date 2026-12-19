@@ -29,8 +29,9 @@ permissions:
   contents: write # screenshots go to the kiem-tra-anh branch
   issues: write
 concurrency:
-  # A PR run uploads a preview version, so it waits for deploys and backups.
-  group: ${{ github.event_name == 'pull_request' && 'minshop-cloudflare-maintenance' || 'minshop-daily-web-check' }}
+  # Not the deploy group: one pending run per group, so a queued check would
+  # cancel a queued deploy. A preview upload does not touch the live version.
+  group: ${{ github.event_name == 'pull_request' && 'minshop-daily-web-check-pr' || 'minshop-daily-web-check' }}
   cancel-in-progress: false
 jobs:
   check:
