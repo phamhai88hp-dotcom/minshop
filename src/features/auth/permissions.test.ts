@@ -31,7 +31,7 @@ describe('permissions', () => {
   });
 
   it('staff: every signed-in account gets dashboard/logout/account', () => {
-    for (const p of ['/admin', '/admin/', '/admin/logout', '/admin/account']) {
+    for (const p of ['/admin', '/admin/', '/admin/logout', '/admin/account', '/admin/inventory', '/api/admin/inventory']) {
       expect(allowed(staff(), routeNeed(p, 'GET'))).toBe(true);
     }
   });
@@ -50,7 +50,6 @@ describe('permissions', () => {
     ['/api/admin/products/prod_abc/images', 'products'],
     ['/admin/categories/new', 'products'],
     ['/api/admin/product-profile', 'products'],
-    ['/admin/inventory', 'inventory'],
     ['/api/admin/inventory-count', 'inventory'],
     ['/admin/media-intake', 'media'],
     ['/api/admin/nt-media/connect', 'media'],
