@@ -27,6 +27,13 @@ export function facebookLink(raw: string | null | undefined): string | null {
   }
 }
 
+/** TikTok channel: "@ten", "tiktok.com/@ten" or a full link → https://www.tiktok.com/@ten. */
+export function tiktokLink(raw: string | null | undefined): string | null {
+  const s = String(raw ?? '').trim();
+  const m = /^(?:(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/)?@([A-Za-z0-9_.]{2,24})\/?(?:\?.*)?$/.exec(s);
+  return m ? `https://www.tiktok.com/@${m[1]}` : null;
+}
+
 /** Pages where the buttons would cover the order/pay/send buttons. */
 export function hideContactOn(pathname: string): boolean {
   return /^\/(cart|checkout|pay|dat-hang)(\/|$)/.test(pathname);
