@@ -1,0 +1,60 @@
+---
+// Trang liên hệ cho mã QR trên sticker thùng hàng: một mã dẫn tới đây, các nút
+// lấy từ Admin › Cài đặt (Zalo, Facebook, TikTok, số gọi, Google Maps, địa chỉ),
+// nên đổi số hay link không phải in lại sticker. Ô nào trống thì nút đó ẩn.
+import Layout from '../layouts/Layout.astro';
+import { facebookLink, mapsLink, phoneLink, tiktokLink, zaloLink } from '../features/storefront/contact';
+
+const s = Astro.locals.settings;
+const phone = phoneLink(s?.contactPhone);
+const zalo = zaloLink(s?.contactZalo);
+const spaced = (link: string | null, prefix: string) =>
+  link ? link.slice(prefix.length).replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3') : '';
+const links = [
+  { href: '/', label: 'Xem sản phẩm', note: 'Gốm đang bán trên web', icon: 'bag', external: false },
+  { href: facebookLink(s?.contactFacebook), label: 'Facebook', note: 'Nguyệt Thư - Gốm & Decor', icon: 'fb', external: true },
+  { href: tiktokLink(s?.contactTiktok), label: 'TikTok', note: tiktokLink(s?.contactTiktok)?.replace('https://www.tiktok.com/', '') ?? '', icon: 'tt', external: true },
+  { href: zalo, label: 'Nhắn Zalo', note: spaced(zalo, 'https://zalo.me/'), icon: 'zalo', external: true },
+  { href: phone, label: 'Gọi điện', note: spaced(phone, 'tel:'), icon: 'phone', external: false },
+  { href: mapsLink(s?.contactMaps), label: 'Chỉ đường đến cửa hàng', note: s?.contactAddress ?? 'Mở Google Maps', icon: 'pin', external: true },
+].filter((l) => l.href);
+---
+<Layout title="Liên hệ" description="Liên hệ Nguyệt Thư - Gốm & Decor: Zalo, gọi điện, Facebook, TikTok và chỉ đường đến cửa hàng.">
+  <section class="mx-auto max-w-md py-6 sm:py-10">
+    <div class="flex flex-col items-center text-center">
+      <img src="/brand/nguyet-thu-logo.jpg" alt="Logo Nguyệt Thư - Gốm & Decor" width="112" height="112" class="h-28 w-28 rounded-full border border-line object-cover" />
+      <h1 class="mt-4 font-serif text-4xl tracking-tight">Nguyệt Thư</h1>
+      <p class="mt-1 text-sm uppercase tracking-[0.22em] text-muted">Gốm &amp; Decor</p>
+    </div>
+    <ul class="mt-8 flex flex-col gap-3">
+      {links.map((l) => (
+        <li>
+          <a
+            href={l.href}
+            {...(l.external ? { target: '_blank', rel: 'noopener' } : {})}
+            class="flex min-h-16 items-center gap-4 rounded-2xl border border-line px-4 py-3 hover:border-brand"
+          >
+            <span class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-brand text-white" aria-hidden="true">
+              {l.icon === 'zalo' ? (
+                <b class="text-xs font-bold">Zalo</b>
+              ) : (
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  {l.icon === 'bag' && <path d="M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2" />}
+                  {l.icon === 'fb' && <path d="M14 21v-7.5h2.5l.4-3H14V8.6c0-.9.3-1.5 1.5-1.5H17V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.4-3.8 3.9v2.3H8.5v3H11V21" />}
+                  {l.icon === 'tt' && <path d="M14 4c.4 2.2 1.8 3.6 4 3.9v2.8a7 7 0 0 1-4-1.2v5.8a5 5 0 1 1-5-5v2.8a2.2 2.2 0 1 0 2.2 2.2V4H14z" />}
+                  {l.icon === 'phone' && <path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z" />}
+                  {l.icon === 'pin' && <><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></>}
+                </svg>
+              )}
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-lg font-medium leading-snug">{l.label}</span>
+              {l.note && <span class="block text-sm text-muted">{l.note}</span>}
+            </span>
+            <span class="text-xl text-muted" aria-hidden="true">›</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Layout>
