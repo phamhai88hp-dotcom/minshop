@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { facebookLink, hideContactOn, tiktokLink, zaloLink } from './contact';
+import { facebookLink, hideContactOn, mapsLink, phoneLink, tiktokLink, zaloLink } from './contact';
 
 describe('zaloLink', () => {
   it('accepts common phone spellings', () => {
@@ -49,5 +49,35 @@ describe('tiktokLink', () => {
     expect(tiktokLink('https://tiktok.com.evil.example/@x')).toBeNull();
     expect(tiktokLink('nguyetthugom')).toBeNull();
     expect(tiktokLink('')).toBeNull();
+  });
+});
+
+describe('phoneLink', () => {
+  it('turns a phone into tel:', () => {
+    expect(phoneLink('0327 009 992')).toBe('tel:0327009992');
+    expect(phoneLink('+84 327 009 992')).toBe('tel:0327009992');
+  });
+  it('rejects non-phones', () => {
+    expect(phoneLink('')).toBeNull();
+    expect(phoneLink('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('mapsLink', () => {
+  it('keeps Google Maps links and drops share tracking', () => {
+    expect(mapsLink('https://maps.app.goo.gl/jqmDgxgn5m2cc45h9?g_st=com.x')).toBe('https://maps.app.goo.gl/jqmDgxgn5m2cc45h9');
+    expect(mapsLink('google.com/maps/place/Gom')).toBe('https://google.com/maps/place/Gom');
+  });
+  it('rejects other hosts and non-map Google pages', () => {
+    expect(mapsLink('https://evil.example/maps')).toBeNull();
+    expect(mapsLink('https://maps.app.goo.gl.evil.example/x')).toBeNull();
+    expect(mapsLink('https://www.google.com/search?q=x')).toBeNull();
+    expect(mapsLink('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('hideContactOn lien-he', () => {
+  it('hides the floating buttons on the contact page itself', () => {
+    expect(hideContactOn('/lien-he')).toBe(true);
   });
 });
