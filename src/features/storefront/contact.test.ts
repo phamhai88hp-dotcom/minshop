@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { facebookLink, hideContactOn, zaloLink } from './contact';
+import { facebookLink, hideContactOn, tiktokLink, zaloLink } from './contact';
 
 describe('zaloLink', () => {
   it('accepts common phone spellings', () => {
@@ -35,5 +35,19 @@ describe('hideContactOn', () => {
     expect(hideContactOn('/')).toBe(false);
     expect(hideContactOn('/products/binh')).toBe(false);
     expect(hideContactOn('/cartoon')).toBe(false);
+  });
+});
+
+describe('tiktokLink', () => {
+  it('accepts a handle or a channel link', () => {
+    expect(tiktokLink('@nguyetthugom')).toBe('https://www.tiktok.com/@nguyetthugom');
+    expect(tiktokLink('tiktok.com/@nguyetthugom')).toBe('https://www.tiktok.com/@nguyetthugom');
+    expect(tiktokLink('https://www.tiktok.com/@nguyetthugom?lang=vi')).toBe('https://www.tiktok.com/@nguyetthugom');
+  });
+  it('rejects other links', () => {
+    expect(tiktokLink('https://evil.example/@x')).toBeNull();
+    expect(tiktokLink('https://tiktok.com.evil.example/@x')).toBeNull();
+    expect(tiktokLink('nguyetthugom')).toBeNull();
+    expect(tiktokLink('')).toBeNull();
   });
 });

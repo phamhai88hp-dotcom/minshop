@@ -77,6 +77,8 @@ export interface StorefrontShellModel {
   announcement: { text: string; href: string | null } | null;
   headerLinks: StorefrontLink[];
   footerLinks: StorefrontLink[];
+  /** Shop channels shown as icons in the footer (already validated links). */
+  social: Array<{ network: 'facebook' | 'tiktok'; href: string; label: string }>;
   /** Form action plus the current query, so the field repopulates on /search. */
   search: { action: string; query: string };
   cart: { enabled: boolean; href: string };

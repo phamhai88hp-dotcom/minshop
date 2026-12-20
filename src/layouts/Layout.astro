@@ -86,6 +86,8 @@ const shell = buildShellModel({
   searchQuery: query,
   cartEnabled,
   accountsEnabled: accountsOn,
+  contactFacebook: Astro.locals.settings?.contactFacebook,
+  contactTiktok: Astro.locals.settings?.contactTiktok,
 });
 ---
 
