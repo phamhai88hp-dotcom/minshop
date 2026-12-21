@@ -28,6 +28,7 @@ on:
 permissions:
   contents: write # screenshots go to the kiem-tra-anh branch
   issues: write
+  actions: read # the called danh-gia.yml waits for earlier QA-writing runs
 concurrency:
   # Not the deploy group: one pending run per group, so a queued check would
   # cancel a queued deploy. A preview upload does not touch the live version.

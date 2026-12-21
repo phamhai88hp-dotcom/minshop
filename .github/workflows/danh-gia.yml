@@ -22,6 +22,7 @@ on:
       - '**/*.md'
 permissions:
   contents: read
+  actions: read # the audit job looks for earlier runs that write QA data
 # A new push to the same PR replaces its older run.
 concurrency:
   group: danh-gia-${{ github.event.pull_request.number || github.run_id }}
@@ -61,21 +62,19 @@ jobs:
           fi
 
   audit:
-    name: Chấm điểm
+    # "(ghi)" marks a run that writes QA data / tries wrong logins; the wait step
+    # below looks for this name.
+    name: Chấm điểm${{ needs.chon.outputs.write == 'true' && ' (ghi)' || '' }}
     needs: chon
     if: needs.chon.outputs.browser == 'true' || needs.chon.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    # Runs that write QA data or try wrong logins share the live D1 and the test
-    # account, so they wait for each other. NOT the deploy group: GitHub keeps one
-    # pending run per group, so a queued eval used to replace (cancel) a queued
-    # deploy (#46–#48 at 08:16 UTC 2026-12-18). Read-only runs don't wait.
-    # The full run on the live shop (morning / by hand) has its own group, or a
-    # PR eval queued behind it replaces it the same way (run 50708002940 was
-    # cancelled like that on 2026-12-21).
-    concurrency:
-      group: ${{ github.event_name != 'pull_request' && 'minshop-danh-gia-web-that' || needs.chon.outputs.write == 'true' && 'minshop-danh-gia-ghi' || format('danh-gia-doc-{0}', github.run_id) }}
-      cancel-in-progress: false
+    timeout-minutes: 110 # up to 60 waiting for earlier runs + 50 checking
+    # No concurrency group: GitHub keeps only ONE pending run per group and
+    # cancels the older one, which threw away deploys (#46–#48, 2026-12-18), the
+    # live run 50708002940 and PR evals (2026-12-21). Runs that write QA data or
+    # try wrong logins share the live D1 and the test account, so instead each
+    # one waits (first step) until every earlier "(ghi)" run has finished: a
+    # first-come queue that never cancels anyone. Read-only runs don't wait.
     env:
       LIVE_URL: https://minshop.eng4kid.workers.dev
       # Rendering the Worker config reads the account's resource ids (read-only).
@@ -87,6 +86,22 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # code suite compares with the base branch
+      - name: Wait for earlier runs that write QA data
+        if: needs.chon.outputs.write == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 120); do
+            busy=""
+            for wf in danh-gia.yml daily-web-check.yml; do
+              for r in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$wf/runs?status=in_progress&per_page=50" --jq ".workflow_runs[] | select(.id < $GITHUB_RUN_ID) | .id"); do
+                busy="$busy$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/jobs" --jq '.jobs[] | select((.name | endswith("Chấm điểm (ghi)")) and .status == "in_progress") | " \(.run_id)"')"
+              done
+            done
+            [ -z "$busy" ] && { echo "Không còn lượt ghi nào chạy trước, bắt đầu."; exit 0; }
+            echo "Chờ lượt chạy trước xong:$busy"; sleep 30
+          done
+          echo "::error::Đã chờ 60 phút mà lượt trước chưa xong"; exit 1
       - name: Check test account
         if: env.BROWSER == 'true'
         env:
