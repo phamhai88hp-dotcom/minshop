@@ -23,6 +23,7 @@ type Section =
   | 'requests'
   | 'reports'
   | 'pricing'
+  | 'print'
   | 'replies'
   | 'chat'
   | 'customers'
@@ -82,6 +83,7 @@ const allGroups: { title: string; items: NavItem[] }[] = [
       { key: 'categories', label: 'Danh mục', href: '/admin/categories', icon: 'folder', need: 'products' },
       { key: 'profiles', label: 'Hồ sơ SKU', href: '/admin/product-profiles', icon: 'tag', need: 'products' },
       // Minimum price reveals cost, so the calculator sits with the cost area.
+      { key: 'print', label: 'Catalogue & báo giá', href: '/admin/in', icon: 'doc', need: 'products' },
       { key: 'pricing', label: 'Tính giá bán', href: '/admin/tinh-gia', icon: 'tag', need: 'cost' },
       { key: 'content', label: 'Mô tả & bài đăng', href: '/admin/content-drafts', icon: 'pen', need: 'products' },
     ],

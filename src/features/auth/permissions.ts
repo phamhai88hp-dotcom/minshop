@@ -105,6 +105,8 @@ const PREFIX: Array<[string, RouteNeed]> = [
   ['/admin/products', ['products']],
   ['/api/admin/products', ['products']],
   ['/admin/categories', ['products']],
+  // Catalogue & báo giá: read-only print views of products (no cost shown).
+  ['/admin/in', ['products']],
   ['/api/admin/categories', ['products']],
   // Reindex is a Settings button, but it only rebuilds the product search index.
   ['/api/admin/search', ['settings', 'products']],
