@@ -65,6 +65,17 @@ const nv = (await login('nv', PW, ip())).cookie;
     const leak = /Vốn nằm trong kho|Lãi gộp|Chưa nhập giá vốn/.test(kb.text);
     rec('quyền', 'Báo cáo: nhân viên Kho xem được tồn kho nhưng KHÔNG thấy vốn/lãi/giá vốn', kb.status === 200 && kb.text.includes('Tồn kho và vốn') && !leak, `mã ${kb.status}${leak ? ', lộ số giá vốn' : ''}`);
     rec('quyền', 'Báo cáo: người có quyền Giá vốn thấy "Vốn nằm trong kho"', gb.status === 200 && gb.text.includes('Vốn nằm trong kho'), `mã ${gb.status}`);
+    // Tính giá bán: the minimum price gives the cost away, so only the Giá vốn area.
+    const priceBefore = JSON.stringify(d1(`SELECT value FROM settings WHERE key='nt_pricing'`));
+    const tgKho = await req('/admin/tinh-gia', { cookie: khoC });
+    const tgSp = await req('/admin/tinh-gia', { cookie: sp });
+    rec('quyền', 'Tính giá bán: nhân viên Kho và Sản phẩm (không có quyền Giá vốn) không mở được', tgKho.status !== 200 && tgSp.status !== 200 && !/tối thiểu/.test(tgKho.text + tgSp.text), `mã ${tgKho.status}, ${tgSp.status}`);
+    const tgPost = await req('/admin/tinh-gia', { method:'POST', cookie: sp, form: { 'web.marginPct': '0', 'web.feePct': '0' } });
+    rec('quyền', 'Tính giá bán: nhân viên không có quyền Giá vốn không sửa được bảng phí', tgPost.status !== 303 && JSON.stringify(d1(`SELECT value FROM settings WHERE key='nt_pricing'`)) === priceBefore, `mã ${tgPost.status}`);
+    const spEdit = await req(`/admin/products/${pr.id}/edit`, { cookie: sp });
+    rec('quyền', 'Trang sửa sản phẩm: nhân viên Sản phẩm không thấy giá tối thiểu/gợi ý (lộ giá vốn)', spEdit.status === 200 && !spEdit.text.includes('nt-price-hint') && !/tối thiểu \d/.test(spEdit.text), `mã ${spEdit.status}`);
+    const tgGv = await req('/admin/tinh-gia', { cookie: gvC });
+    rec('quyền', 'Tính giá bán: người có quyền Giá vốn mở được', tgGv.status === 200 && tgGv.text.includes('Phí theo kênh'), `mã ${tgGv.status}`);
   } else rec('quyền', 'Thử xoá giá vốn (cần sản phẩm SECXSS1 — chạy lần 2)', false, 'chưa có sản phẩm thử');
   // QA cleanup / health với người không có quyền
   rec('quyền', 'API dọn dữ liệu kiểm thử từ chối người không có quyền Sản phẩm', (await req('/api/admin/qa/cleanup', { method:'POST', cookie: nv })).status === 403);

@@ -1,0 +1,27 @@
+---
+// Under "Giá vốn" on the product form (rendered only for the 'cost' area, see
+// ProfileFields.astro): minimum and suggested price per channel from the fee
+// table on Admin → Tính giá bán, and a red line when the price is below a minimum.
+// Shows the SAVED price and cost; it never changes either.
+import { env } from 'cloudflare:workers';
+import { getSetting } from '../settings/db';
+import { CHANNELS, parseFees, quote } from './price-core';
+
+interface Props { cost: number; price: number | null }
+const { cost, price } = Astro.props;
+const fees = cost > 0 ? parseFees(await getSetting(env.DB, 'nt_pricing').catch(() => null)) : null;
+const q = fees ? CHANNELS.map((c) => ({ ...c, ...quote(cost, fees[c.key]) })) : [];
+const low = price ? q.filter((x) => price < x.minimum) : [];
+const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+---
+{cost > 0 && (
+  <div class="mt-2 text-xs" id="nt-price-hint">
+    {!fees && <p class="text-muted">Điền bảng phí ở <a href="/admin/tinh-gia" class="underline">Tính giá bán</a> để xem giá gợi ý theo từng kênh.</p>}
+    {low.length > 0 && <p class="mb-1 rounded border border-red-600 bg-red-50 p-2 text-red-900" role="alert">Giá bán {vnd(price!)} đang dưới giá tối thiểu ở: {low.map((x) => x.label).join(', ')}. Bán ở kênh này là lỗ.</p>}
+    {q.length > 0 && (
+      <ul class="grid gap-1 text-muted">
+        {q.map((x) => <li>{x.label}: tối thiểu {vnd(x.minimum)} · gợi ý <strong class="text-ink">{vnd(x.suggested)}</strong></li>)}
+      </ul>
+    )}
+  </div>
+)}

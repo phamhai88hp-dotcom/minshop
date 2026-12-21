@@ -86,6 +86,8 @@ const EXACT: Record<string, RouteNeed> = {
   '/api/admin/inventory': 'any',
   // Báo cáo: sales need 'orders', stock needs 'inventory'/'products'; cost figures need 'cost' (checked in the page).
   '/admin/bao-cao': ['orders', 'inventory', 'products'],
+  // Tính giá bán: the minimum price gives the cost away, so 'cost' only.
+  '/admin/tinh-gia': ['cost'],
   '/api/admin/inventory-count': ['inventory'],
   '/admin/product-profiles': ['products'],
   '/api/admin/product-profile': ['products'],
