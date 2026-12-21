@@ -70,8 +70,11 @@ jobs:
     # account, so they wait for each other. NOT the deploy group: GitHub keeps one
     # pending run per group, so a queued eval used to replace (cancel) a queued
     # deploy (#46–#48 at 08:16 UTC 2026-12-18). Read-only runs don't wait.
+    # The full run on the live shop (morning / by hand) has its own group, or a
+    # PR eval queued behind it replaces it the same way (run 50708002940 was
+    # cancelled like that on 2026-12-21).
     concurrency:
-      group: ${{ needs.chon.outputs.write == 'true' && 'minshop-danh-gia-ghi' || format('danh-gia-doc-{0}', github.run_id) }}
+      group: ${{ github.event_name != 'pull_request' && 'minshop-danh-gia-web-that' || needs.chon.outputs.write == 'true' && 'minshop-danh-gia-ghi' || format('danh-gia-doc-{0}', github.run_id) }}
       cancel-in-progress: false
     env:
       LIVE_URL: https://minshop.eng4kid.workers.dev
