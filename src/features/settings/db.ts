@@ -49,6 +49,7 @@ export type SettingKey =
   | 'contact_maps' // Google Maps link for "Chỉ đường" on /lien-he; absent = button hidden
   | 'contact_address' // shop address line on /lien-he; absent = hidden
   | 'nt_bank' // JSON {bin, account, holder}: the account customers transfer to (owner-only page Admin → Tài khoản nhận tiền)
+  | 'nt_pricing' // JSON fee table per sales channel (features/pricing/price-core.ts); page Admin → Tính giá bán ('cost' area)
   | 'nt_chat_on' // '1' once the web chat's Telegram is linked (features/chat); absent = no chat button
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links

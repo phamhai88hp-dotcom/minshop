@@ -1,0 +1,124 @@
+---
+// Admin → Tính giá bán (mục 13). Only the 'cost' area opens it (permissions.ts):
+// the minimum price would give the cost away. The calculator SUGGESTS prices;
+// it never changes one. Saves go to Lịch sử (the middleware audits Admin POSTs).
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSetting, setSetting } from '../../features/settings/db';
+import { getConfig, toMajorUnits } from '../../config';
+import { CHANNELS, FEE_FIELDS, parseFees, quote, validateFees, type FeeTable } from '../../features/pricing/price-core';
+
+export const prerender = false;
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+let error = '';
+let saved = Astro.url.searchParams.get('saved') === '1';
+let draft: FeeTable | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const checked = form ? validateFees((k) => form.get(k)) : { error: 'Không đọc được dữ liệu gửi lên, vui lòng tải lại trang.' };
+  if ('ok' in checked) {
+    await setSetting(env.DB, 'nt_pricing', JSON.stringify(checked.ok));
+    return Astro.redirect('/admin/tinh-gia?saved=1', 303);
+  }
+  error = checked.error;
+  Astro.response.status = 400;
+  saved = false;
+  draft = parseFees(JSON.stringify(Object.fromEntries(CHANNELS.map((c) => [c.key, Object.fromEntries(FEE_FIELDS.map((f) => [f.key, form?.get(`${c.key}.${f.key}`)]))]))));
+}
+
+const fees = parseFees(await getSetting(env.DB, 'nt_pricing'));
+const shown = draft ?? fees;
+const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+
+// "Thử một giá vốn": a quick check for an item not entered yet.
+const tryCost = Math.min(Math.max(Math.round(Number(Astro.url.searchParams.get('gv') ?? 0)) || 0, 0), 1_000_000_000);
+
+const rows = fees
+  ? ((
+      await env.DB.prepare(
+        `SELECT p.public_id AS id, p.name, p.price_cents, s.sku, f.cost_vnd AS cost
+           FROM products p JOIN nt_profiles f ON f.product_id = p.public_id
+           LEFT JOIN nt_skus s ON s.product_id = p.public_id AND s.kind = 'product'
+          WHERE p.active = 1 AND f.cost_vnd > 0 AND COALESCE(s.sku, '') NOT LIKE 'QA-%'
+          ORDER BY s.sku LIMIT 500`,
+      ).all<{ id: string; name: string; price_cents: number; sku: string | null; cost: number }>()
+    ).results ?? [])
+      .map((r) => {
+        const price = Math.round(toMajorUnits(r.price_cents, getConfig().currency));
+        const q = CHANNELS.map((c) => ({ ...c, ...quote(r.cost, fees[c.key]) }));
+        return { ...r, price, q, low: q.filter((x) => price < x.minimum) };
+      })
+      .sort((a, b) => b.low.length - a.low.length)
+  : [];
+const lowCount = rows.filter((r) => r.low.length).length;
+---
+<AdminLayout title="Tính giá bán" active="pricing">
+  <h1 class="nt-h1">Tính giá bán</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">Giá tối thiểu = giá vốn + bao bì + ship shop chịu + dự phòng vỡ, đã trừ phí sàn (bán dưới mức này là lỗ). Giá gợi ý có thêm phần lãi mong muốn. Trang này chỉ gợi ý, không tự đổi giá bán.</p>
+
+  {saved && <p class="mt-4 rounded border border-green-600 bg-green-50 p-3 text-sm text-green-900" role="status">Đã lưu.</p>}
+  {error && <p class="mt-4 rounded border border-red-600 bg-red-50 p-3 text-sm text-red-900" role="alert">{error}</p>}
+
+  {fees ? (
+    <>
+      <form method="GET" class="mt-6 flex max-w-md flex-wrap items-end gap-3 text-sm">
+        <label class="grow">Thử một giá vốn (đ)
+          <input name="gv" type="number" min="0" max="1000000000" step="1" inputmode="numeric" value={tryCost || ''} class="nt-field" />
+        </label>
+        <button type="submit" class="rounded border border-line px-4 py-2">Tính</button>
+      </form>
+      {tryCost > 0 && (
+        <table class="mt-3 w-full max-w-md text-sm">
+          <thead><tr class="text-left text-muted"><th class="py-1">Kênh</th><th class="text-right">Tối thiểu</th><th class="text-right">Gợi ý</th></tr></thead>
+          <tbody>{CHANNELS.map((c) => { const q = quote(tryCost, fees[c.key]); return <tr class="border-t border-line"><td class="py-2">{c.label}</td><td class="text-right">{vnd(q.minimum)}</td><td class="text-right font-medium">{vnd(q.suggested)}</td></tr>; })}</tbody>
+        </table>
+      )}
+
+      <h2 class="mt-8 font-medium">Sản phẩm đã có giá vốn ({rows.length})</h2>
+      {lowCount > 0
+        ? <p class="mt-2 rounded border border-red-600 bg-red-50 p-3 text-sm text-red-900" role="alert">{lowCount} sản phẩm đang bán dưới giá tối thiểu ở ít nhất một kênh.</p>
+        : rows.length > 0 && <p class="mt-2 text-sm text-muted">Không sản phẩm nào bán dưới giá tối thiểu.</p>}
+      {rows.length === 0 && <p class="mt-2 text-sm text-muted">Chưa có sản phẩm nào nhập giá vốn. Nhập giá vốn trong trang sửa sản phẩm, mục "Thông tin nội bộ".</p>}
+      <ul class="mt-3 grid gap-3 lg:grid-cols-2">
+        {rows.map((r) => (
+          <li class={`rounded border p-3 text-sm ${r.low.length ? 'border-red-600' : 'border-line'}`}>
+            <a href={`/admin/products/${r.id}/edit`} class="font-medium underline">{r.sku ? `${r.sku} · ` : ''}{r.name}</a>
+            <p class="mt-1 text-muted">Giá vốn {vnd(r.cost)} · đang bán <strong class="text-ink">{vnd(r.price)}</strong></p>
+            <table class="mt-2 w-full">
+              <tbody>{r.q.map((x) => (
+                <tr class="border-t border-line">
+                  <td class="py-1">{x.label}</td>
+                  <td class={`pl-2 text-right ${r.price < x.minimum ? 'font-medium text-red-700' : ''}`}>{r.price < x.minimum ? 'Lỗ · ' : ''}tối thiểu {vnd(x.minimum)}</td>
+                  <td class="pl-2 text-right">gợi ý {vnd(x.suggested)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </li>
+        ))}
+      </ul>
+    </>
+  ) : (
+    <p class="mt-6 rounded border border-amber-500 bg-amber-50 p-3 text-sm">Chưa có bảng phí. Anh/chị điền phí cho từng kênh bên dưới rồi bấm Lưu; ô để trống tính là 0.</p>
+  )}
+
+  <form method="POST" class="mt-10 grid max-w-3xl gap-4">
+    <h2 class="font-medium">Phí theo kênh</h2>
+    <p class="text-xs text-muted">Bao bì và ship tính theo một món. Phí sàn, thanh toán và lãi tính theo % giá bán. Phí Shopee, TikTok Shop thay đổi theo thời gian: anh/chị xem mức hiện tại trong trang người bán của sàn.</p>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {CHANNELS.map((c) => (
+        <fieldset class="grid grid-cols-2 gap-3 rounded border border-line p-3 text-sm">
+          <legend class="px-1 font-medium">{c.label}</legend>
+          {FEE_FIELDS.map((f) => (
+            <label>{f.label}
+              <input name={`${c.key}.${f.key}`} type="number" min="0" max={f.max} step={f.key.endsWith('Pct') ? '0.1' : '1'} inputmode="decimal" value={shown ? String(shown[c.key][f.key]) : ''} class="nt-field" />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+    </div>
+    <button type="submit" class="justify-self-start rounded bg-brand px-6 py-3 text-white">Lưu bảng phí</button>
+    <p class="text-xs text-muted">Chỉ tài khoản có quyền "Giá vốn &amp; nguồn nhập" thấy trang này. Mỗi lần lưu được ghi vào Lịch sử.</p>
+  </form>
+</AdminLayout>
