@@ -76,6 +76,13 @@ const nv = (await login('nv', PW, ip())).cookie;
     rec('quyền', 'Trang sửa sản phẩm: nhân viên Sản phẩm không thấy giá tối thiểu/gợi ý (lộ giá vốn)', spEdit.status === 200 && !spEdit.text.includes('nt-price-hint') && !/tối thiểu \d/.test(spEdit.text), `mã ${spEdit.status}`);
     const tgGv = await req('/admin/tinh-gia', { cookie: gvC });
     rec('quyền', 'Tính giá bán: người có quyền Giá vốn mở được', tgGv.status === 200 && tgGv.text.includes('Phí theo kênh'), `mã ${tgGv.status}`);
+    // Catalogue & báo giá: products staff only; customer name and title are text, never HTML.
+    const inKho = await req('/admin/in/xem?sp=' + pr.id, { cookie: khoC });
+    rec('quyền', 'Catalogue & báo giá: nhân viên không có quyền Sản phẩm không mở được', inKho.status !== 200, `mã ${inKho.status}`);
+    const evil = encodeURIComponent('<img src=x onerror=alert(1)>');
+    const inSp = await req(`/admin/in/xem?loai=bao-gia&sp=${pr.id}&khach=${evil}&tieu_de=${evil}`, { cookie: sp });
+    const inRaw = inSp.text.includes('<img src=x onerror'), inCost = inSp.text.includes('500.000');
+    rec('xss', 'Báo giá: tên khách chứa mã độc được hiển thị an toàn, không lộ giá vốn', inSp.status === 200 && !inRaw && !inCost, `mã ${inSp.status}${inRaw ? ', mã độc chạy được' : ''}${inCost ? ', lộ giá vốn' : ''}`);
   } else rec('quyền', 'Thử xoá giá vốn (cần sản phẩm SECXSS1 — chạy lần 2)', false, 'chưa có sản phẩm thử');
   // QA cleanup / health với người không có quyền
   rec('quyền', 'API dọn dữ liệu kiểm thử từ chối người không có quyền Sản phẩm', (await req('/api/admin/qa/cleanup', { method:'POST', cookie: nv })).status === 403);

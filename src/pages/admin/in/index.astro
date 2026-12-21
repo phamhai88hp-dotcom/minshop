@@ -1,0 +1,71 @@
+---
+// Admin → Catalogue & báo giá (mục 9). Pick products, pick a template, open the
+// A4 view and "Xuất file PDF" (the browser's Save as PDF). Read-only: a GET form,
+// nothing is saved. Prices shown are the selling prices already on the web.
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { pickerProducts } from '../../../features/print/data';
+import { MAX_DISCOUNT, MAX_ITEMS, TEMPLATES } from '../../../features/print/print-core';
+
+export const prerender = false;
+Astro.response.headers.set('cache-control', 'private, no-store');
+const quote = Astro.url.searchParams.get('loai') === 'bao-gia';
+const list = await pickerProducts();
+const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+---
+<AdminLayout title="Catalogue & báo giá" active="print">
+  <h1 class="nt-h1">Catalogue &amp; báo giá</h1>
+  <nav class="mt-4 flex gap-2 text-sm" aria-label="Loại tài liệu">
+    <a href="/admin/in" class={`rounded border px-4 py-2 ${quote ? 'border-line' : 'border-brand bg-brand text-white'}`} aria-current={quote ? undefined : 'page'}>Catalogue</a>
+    <a href="/admin/in?loai=bao-gia" class={`rounded border px-4 py-2 ${quote ? 'border-brand bg-brand text-white' : 'border-line'}`} aria-current={quote ? 'page' : undefined}>Báo giá</a>
+  </nav>
+
+  <form method="GET" action="/admin/in/xem" class="mt-6 grid max-w-3xl gap-5" id="nt-print-form">
+    <input type="hidden" name="loai" value={quote ? 'bao-gia' : 'catalogue'} />
+    {quote ? (
+      <div class="grid gap-3 sm:grid-cols-3">
+        <label class="text-sm sm:col-span-3">Tên khách (không bắt buộc)
+          <input name="khach" maxlength="80" autocomplete="off" class="nt-field" />
+        </label>
+        <label class="text-sm">Giảm giá (%)
+          <input name="giam" type="number" min="0" max={MAX_DISCOUNT} step="0.5" inputmode="decimal" value="0" class="nt-field" />
+        </label>
+        <label class="text-sm">Hiệu lực (ngày)
+          <input name="hieu_luc" type="number" min="1" max="90" value="7" inputmode="numeric" class="nt-field" />
+        </label>
+      </div>
+    ) : (
+      <div class="grid gap-3">
+        <fieldset class="grid gap-2 text-sm">
+          <legend class="font-medium">Mẫu</legend>
+          {TEMPLATES.map((t, i) => <label class="flex items-center gap-2"><input type="radio" name="mau" value={t.key} checked={i === 1} class="h-5 w-5" /> {t.label}</label>)}
+        </fieldset>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="gia" value="1" class="h-5 w-5" /> Hiện giá bán lẻ</label>
+        <label class="text-sm">Tiêu đề (không bắt buộc)
+          <input name="tieu_de" maxlength="80" placeholder="Ví dụ: Bộ sưu tập Tết 2027" class="nt-field" />
+        </label>
+      </div>
+    )}
+
+    <fieldset class="grid gap-2">
+      <legend class="font-medium">Chọn sản phẩm <span class="text-sm font-normal text-muted">(tối đa {MAX_ITEMS})</span></legend>
+      <input type="search" id="nt-print-filter" placeholder="Tìm theo tên hoặc mã" aria-label="Tìm sản phẩm" class="nt-field" />
+      <p class="text-sm text-muted"><span id="nt-print-count">0</span> sản phẩm đã chọn</p>
+      <ul class="grid gap-2 sm:grid-cols-2" id="nt-print-list">
+        {list.map((p) => (
+          <li data-q={`${p.sku ?? ''} ${p.name}`.toLowerCase()}>
+            <label class="flex items-center gap-3 rounded border border-line p-2 text-sm">
+              <input type="checkbox" name="sp" value={p.id} class="h-5 w-5 shrink-0" />
+              <img src={p.thumb} alt="" width="48" height="48" loading="lazy" class="h-12 w-12 shrink-0 rounded object-cover" />
+              <span class="min-w-0 grow"><span class="block truncate">{p.name}</span><span class="text-xs text-muted">{p.sku ?? 'chưa có mã'} · {vnd(p.price)}</span></span>
+              {quote && <input name={`sl_${p.id}`} type="number" min="1" max="9999" value="1" inputmode="numeric" aria-label={`Số lượng ${p.name}`} class="w-16 shrink-0 rounded border border-line p-2 text-base" />}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {list.length === 0 && <p class="text-sm text-muted">Chưa có sản phẩm nào đang bán.</p>}
+    </fieldset>
+    <p id="nt-print-msg" class="text-sm text-red-700" role="alert"></p>
+    <button type="submit" class="justify-self-start rounded bg-brand px-6 py-3 text-white">Xem bản in</button>
+  </form>
+  <script>import '../../../features/print/picker';</script>
+</AdminLayout>

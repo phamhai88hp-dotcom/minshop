@@ -1,0 +1,190 @@
+---
+// A4 print view for /admin/in. "Xuất file PDF" = the browser's print → Save as PDF
+// (no PDF library on the server, Vietnamese fonts render as on screen).
+// Photos are never edited: the script picks, per frame, the product photo whose
+// shape fits best and shows it whole (object-fit: contain), so nothing is cut off.
+import { pages, parseSelection, quoteTotals, shortDescription, specs, TEMPLATES } from '../../../features/print/print-core';
+import { printProducts } from '../../../features/print/data';
+import { getConfig } from '../../../config';
+
+export const prerender = false;
+Astro.response.headers.set('cache-control', 'private, no-store');
+Astro.response.headers.set('x-robots-tag', 'noindex');
+
+const sel = parseSelection(Astro.url.searchParams);
+const items = await printProducts(sel.items.map((i) => i.id));
+const qty = new Map(sel.items.map((i) => [i.id, i.qty]));
+const s = Astro.locals.settings;
+const store = s?.storeName ?? getConfig().storeName;
+const contact = [s?.contactPhone && `ĐT/Zalo ${s.contactPhone}`, s?.contactAddress, Astro.url.host].filter(Boolean).join(' · ');
+const vnd = (n: number) => n.toLocaleString('vi-VN') + 'đ';
+const today = new Date();
+const dateVN = (d: Date) => d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
+const until = new Date(today.getTime() + sel.validDays * 86400_000);
+
+const per = sel.kind === 'quote' ? 8 : TEMPLATES.find((t) => t.key === sel.template)!.perPage;
+const sheets = pages(items, per);
+const lines = items.map((p) => ({ ...p, qty: qty.get(p.id) ?? 1 }));
+const totals = quoteTotals(lines, sel.discountPct);
+const back = sel.kind === 'quote' ? '/admin/in?loai=bao-gia' : '/admin/in';
+const docTitle = sel.kind === 'quote' ? `Báo giá ${sel.customer || ''} ${dateVN(today)}`.replace(/\s+/g, ' ') : sel.title || `Catalogue ${store}`;
+const photos = (p: { images: string[] }) => JSON.stringify(p.images);
+---
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>{docTitle}</title>
+  <style is:inline>
+    :root { --ink: #2b2723; --muted: #6f665d; --clay: #9a4f2c; --line: #e4dcd2; --ivory: #faf6f0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; color: var(--ink); font: 10.5pt/1.5 "Be Vietnam Pro", "Segoe UI", Roboto, Arial, sans-serif; }
+    body { background: #d9d3cb; }
+    .serif { font-family: "Noto Serif", "Cormorant Garamond", Georgia, "Times New Roman", serif; }
+    .bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: #fff; border-bottom: 1px solid var(--line); font-size: 16px; }
+    .bar a, .bar button { min-height: 44px; padding: 10px 16px; border-radius: 6px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; text-decoration: none; }
+    .bar button { background: var(--clay); border-color: var(--clay); color: #fff; }
+    .bar span { color: var(--muted); font-size: 14px; }
+    .paper { padding: 16px 0; overflow-x: auto; } /* keeps the phone viewport at device width; the script then zooms the sheets to fit */
+    .sheet { width: 210mm; height: 297mm; margin: 0 auto 16px; padding: 14mm 14mm 12mm; background: #fff; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+    .head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--clay); padding-bottom: 3mm; margin-bottom: 6mm; }
+    .brand { font-size: 17pt; color: var(--clay); letter-spacing: .02em; }
+    .doc { font-size: 9pt; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+    .body { flex: 1; min-height: 0; }
+    .foot { margin-top: 4mm; padding-top: 2.5mm; border-top: 1px solid var(--line); font-size: 8pt; color: var(--muted); display: flex; justify-content: space-between; gap: 8mm; }
+    .ph { background: var(--ivory); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .ph img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .name { font-size: 13pt; margin: 0; }
+    .code { color: var(--muted); font-size: 8.5pt; letter-spacing: .08em; }
+    .price { color: var(--clay); font-weight: 600; }
+    .note { color: var(--muted); font-size: 8.5pt; }
+    /* Chi tiết: 1 per page */
+    .one { display: flex; flex-direction: column; height: 100%; }
+    .one .ph { height: 165mm; }
+    .one .name { font-size: 20pt; margin-top: 6mm; }
+    .one .desc { margin: 3mm 0; }
+    .one table { border-collapse: collapse; font-size: 10pt; }
+    .one td { padding: 1mm 6mm 1mm 0; }
+    .one td:first-child { color: var(--muted); }
+    .one .price { font-size: 15pt; margin-top: 3mm; }
+    /* Lưới: 2 × 2 */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 7mm; height: 100%; }
+    .cell { display: flex; flex-direction: column; min-height: 0; }
+    .cell .ph { flex: 1; min-height: 0; }
+    .cell .name { font-size: 11.5pt; margin-top: 2.5mm; }
+    .cell p { margin: .5mm 0 0; font-size: 9pt; }
+    /* Báo giá */
+    .meta { display: flex; justify-content: space-between; gap: 6mm; margin-bottom: 5mm; font-size: 10pt; }
+    .meta h1 { font-size: 20pt; margin: 0 0 1mm; color: var(--clay); font-weight: 500; }
+    table.q { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+    table.q th { text-align: left; font-weight: 600; font-size: 8.5pt; color: var(--muted); border-bottom: 1px solid var(--clay); padding: 1.5mm 1.5mm; }
+    table.q td { border-bottom: 1px solid var(--line); padding: 1.5mm; vertical-align: middle; }
+    table.q .ph { width: 22mm; height: 22mm; }
+    table.q .r { text-align: right; white-space: nowrap; }
+    .sum { margin-left: auto; margin-top: 4mm; width: 75mm; font-size: 10pt; }
+    .sum div { display: flex; justify-content: space-between; padding: 1mm 0; }
+    .sum .total { border-top: 1px solid var(--clay); margin-top: 1mm; padding-top: 2mm; font-size: 13pt; }
+    .empty { max-width: 640px; margin: 40px auto; padding: 0 16px; font-size: 16px; }
+    @page { size: A4; margin: 0; }
+    @media print {
+      body { background: #fff; }
+      .bar { display: none; }
+      .paper { padding: 0; overflow: visible; }
+      .sheet { margin: 0; box-shadow: none; break-after: page; zoom: 1 !important; }
+      .sheet:last-child { break-after: auto; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a href={back}>← Chọn lại</a>
+    {items.length > 0 && <button type="button" id="nt-print">Xuất file PDF</button>}
+    {items.length > 0 && <span>{sheets.length} trang A4 · bấm Xuất rồi chọn "Lưu thành PDF"</span>}
+  </div>
+  {items.length === 0 ? (
+    <p class="empty">Chưa chọn sản phẩm nào (hoặc sản phẩm đã ẩn). <a href={back}>Quay lại chọn sản phẩm</a>.</p>
+  ) : (
+    <main class="paper">
+      {sheets.map((group, n) => (
+        <section class="sheet">
+          <header class="head">
+            <span class="brand serif">{store}</span>
+            <span class="doc">{sel.kind === 'quote' ? 'Báo giá' : sel.title || 'Catalogue'}</span>
+          </header>
+          <div class="body">
+            {sel.kind === 'quote' ? (
+              <>
+                {n === 0 && (
+                  <div class="meta">
+                    <div>
+                      <h1 class="serif">Báo giá</h1>
+                      {sel.customer && <div>Kính gửi: <strong>{sel.customer}</strong></div>}
+                    </div>
+                    <div style="text-align:right">
+                      <div>Ngày: {dateVN(today)}</div>
+                      <div>Hiệu lực đến: {dateVN(until)}</div>
+                    </div>
+                  </div>
+                )}
+                <table class="q">
+                  <thead><tr><th>#</th><th>Ảnh</th><th>Sản phẩm</th><th class="r">Đơn giá</th><th class="r">SL</th><th class="r">Thành tiền</th></tr></thead>
+                  <tbody>
+                    {group.map((p, k) => { const l = lines.find((x) => x.id === p.id)!; return (
+                      <tr>
+                        <td>{n * per + k + 1}</td>
+                        <td><div class="ph" data-photos={photos(p)} data-ratio="1"><img alt="" src={p.images[0] ?? '/placeholder.png'} /></div></td>
+                        <td><strong>{p.name}</strong><br /><span class="code">{p.sku}</span>{specs(p).length > 0 && <span class="note"> · {specs(p).slice(0, 3).map(([k2, v]) => `${k2} ${v}`).join(', ')}</span>}</td>
+                        <td class="r">{vnd(p.price)}</td>
+                        <td class="r">{l.qty}</td>
+                        <td class="r">{vnd(p.price * l.qty)}</td>
+                      </tr>
+                    ); })}
+                  </tbody>
+                </table>
+                {n === sheets.length - 1 && (
+                  <div class="sum">
+                    <div><span>Cộng</span><span>{vnd(totals.subtotal)}</span></div>
+                    {sel.discountPct > 0 && <div><span>Giảm giá {sel.discountPct.toLocaleString('vi-VN')}%</span><span>−{vnd(totals.discount)}</span></div>}
+                    <div class="total serif"><span>Tổng cộng</span><span class="price">{vnd(totals.total)}</span></div>
+                    <p class="note">Giá đã gồm hàng hoá, chưa gồm phí vận chuyển. Giá sỉ: liên hệ.</p>
+                  </div>
+                )}
+              </>
+            ) : sel.template === 'chi-tiet' ? (
+              group.map((p) => (
+                <article class="one">
+                  <div class="ph" data-photos={photos(p)} data-ratio="1.1"><img alt="" src={p.images[0] ?? '/placeholder.png'} /></div>
+                  <h2 class="name serif">{p.name}</h2>
+                  {p.sku && <div class="code">{p.sku}</div>}
+                  <p class="desc">{shortDescription(p.description, 420)}</p>
+                  {specs(p).length > 0 && <table>{specs(p).map(([k2, v]) => <tr><td>{k2}</td><td>{v}</td></tr>)}</table>}
+                  {sel.showPrice && <div class="price">Giá lẻ {vnd(p.price)} <span class="note">· Giá sỉ: liên hệ</span></div>}
+                </article>
+              ))
+            ) : (
+              <div class="grid">
+                {group.map((p) => (
+                  <article class="cell">
+                    <div class="ph" data-photos={photos(p)} data-ratio="0.95"><img alt="" src={p.images[0] ?? '/placeholder.png'} /></div>
+                    <h2 class="name serif">{p.name}</h2>
+                    <p><span class="code">{p.sku}</span>{specs(p).length > 0 && <span class="note"> · {specs(p).slice(0, 2).map(([k2, v]) => `${k2} ${v}`).join(', ')}</span>}</p>
+                    {sel.showPrice && <p class="price">{vnd(p.price)}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+          <footer class="foot">
+            <span>{contact}</span>
+            <span>{sel.showPrice && sel.kind === 'catalogue' ? 'Giá sỉ: liên hệ · ' : ''}Trang {n + 1}/{sheets.length}</span>
+          </footer>
+        </section>
+      ))}
+    </main>
+  )}
+  <script>import '../../../features/print/sheet';</script>
+</body>
+</html>
