@@ -23,9 +23,12 @@ interface Props {
   /** Which home-screen app this page installs as: the shop (default) or the
    *  Admin app — the Admin login renders through this layout. */
   app?: 'shop' | 'admin';
+  /** Standalone page (the /lien-he QR landing): no header, footer, floating
+   *  contact buttons or cart drawer — just the page content. */
+  bare?: boolean;
 }
 
-const { title, description, image, canonical: canonicalOverride, app = 'shop' } = Astro.props;
+const { title, description, image, canonical: canonicalOverride, app = 'shop', bare = false } = Astro.props;
 const config = getConfig();
 const { features } = config;
 // Runtime override (set by the setup wizard) wins over the build-time default.
@@ -147,18 +150,28 @@ const shell = buildShellModel({
     </script>
   </head>
   <body class="flex min-h-screen flex-col bg-paper text-ink antialiased">
-    <StoreHeader model={shell} />
+    {bare ? (
+      <main class="flex flex-1 flex-col">
+        <slot />
+      </main>
+    ) : (
+      <>
+        <StoreHeader model={shell} />
 
-    <main class="page-shell">
-      <slot />
-    </main>
+        <main class="page-shell">
+          <slot />
+        </main>
 
-    <StoreFooter model={shell} />
+        <StoreFooter model={shell} />
 
-    {app === 'shop' && <ContactButtons />}
+        {app === 'shop' && <ContactButtons />}
+      </>
+    )}
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS
-        opens it; the /cart page and plain form posts are the no-JS baseline. */}
+        opens it; the /cart page and plain form posts are the no-JS baseline.
+        Left out of bare pages; the script below finds no drawer and does nothing. */}
+    {!bare && (
     <div
       data-cart-drawer
       class="invisible pointer-events-none fixed inset-0 z-40"
@@ -190,6 +203,7 @@ const shell = buildShellModel({
         <div data-cart-body class="flex-1 overflow-y-auto px-6 py-5"></div>
       </aside>
     </div>
+    )}
 
     <script>
       // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
