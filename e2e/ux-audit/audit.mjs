@@ -102,6 +102,7 @@ const PAGES = [
   ['/search?q=binh', 'Web: tìm kiếm'],
   ['/bai-viet', 'Web: bài viết'],
   ['/cart', 'Web: giỏ hàng'],
+  ['/lien-he', 'Web: liên hệ (mã QR)'],  // 2026-12-21: trang của mã QR, trước đây không được chấm
 ];
 
 const DEVICES = [
