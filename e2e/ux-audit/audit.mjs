@@ -102,6 +102,7 @@ const PAGES = [
   ['/search?q=binh', 'Web: tìm kiếm'],
   ['/bai-viet', 'Web: bài viết'],
   ['/cart', 'Web: giỏ hàng'],
+  ['/lien-he', 'Web: liên hệ (mã QR)'],  // 2026-12-21: trang của mã QR, trước đây không được chấm
 ];
 
 const DEVICES = [
@@ -489,10 +490,10 @@ async function runTasks(page) {
   await task('Nhập kho 1 sản phẩm', { taps: 5, screens: 2, seconds: 15 }, true, {
     prepare: () => page.goto(BASE + '/admin/inventory'),
     run: async () => {
-      const form = page.locator('form:has(select[name="operation"])').first();
+      const form = page.locator('form[action="/api/admin/inventory"]').first();
+      await r.tap(form.locator('label:has(input[name="type"][value="in"])'));
       const value = await form.locator('select[name="item"] option', { hasText: sku }).first().getAttribute('value');
       await r.pick(form.locator('select[name="item"]'), value);
-      await r.pick(form.locator('select[name="operation"]'), 'receive');
       await r.type(form.locator('input[name="qty"]'), '1');
       await r.type(form.locator('input[name="note"]'), 'Kiểm tra tự động');
       await r.tap(form.locator('button[type=submit]'));
@@ -500,6 +501,23 @@ async function runTasks(page) {
       const msg = (await page.locator('[role=status], [role=alert], .bg-green-50, .bg-red-50').first().innerText({ timeout: 2000 }).catch(() => '')).trim();
       if (/lỗi|không/i.test(msg) && !/thành công|đã/i.test(msg)) throw new Error(msg);
       return { message: msg || undefined };
+    },
+  });
+
+  await task('Xuất kho 1 sản phẩm (bán lẻ)', { taps: 5, screens: 2, seconds: 15 }, true, {
+    prepare: () => page.goto(BASE + '/admin/inventory'),
+    run: async () => {
+      const form = page.locator('form[action="/api/admin/inventory"]').first();
+      await r.tap(form.locator('label:has(input[name="type"][value="out"])'));
+      const value = await form.locator('select[name="item"] option', { hasText: sku }).first().getAttribute('value');
+      await r.pick(form.locator('select[name="item"]'), value);
+      await r.tap(form.locator('label:has(input[name="channel"][value="offline"])'));
+      await r.type(form.locator('input[name="qty"]'), '1');
+      await r.tap(form.locator('button[type=submit]'));
+      await page.waitForLoadState('networkidle');
+      const msg = (await page.locator('[role=status], [role=alert]').first().innerText({ timeout: 2000 }).catch(() => '')).trim();
+      if (!/Đã ghi phiếu xuất/.test(msg)) throw new Error(msg || 'không thấy thông báo đã ghi');
+      return { message: msg };
     },
   });
 
