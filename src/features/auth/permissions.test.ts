@@ -38,7 +38,9 @@ describe('permissions', () => {
 
   it('unmapped and owner-only paths are closed to staff (fail closed)', () => {
     const all = staff('products', 'cost', 'inventory', 'media', 'orders', 'content', 'settings', 'users');
-    for (const p of ['/admin/setup', '/admin/audit', '/admin/brand-new', '/api/admin/brand-new']) {
+    // /admin/thanh-toan: the account customers pay into — owner only, even for a staff member with every box ticked.
+    for (const p of ['/admin/setup', '/admin/audit', '/admin/thanh-toan', '/admin/brand-new', '/api/admin/brand-new']) {
+      expect(allowed(all, routeNeed(p, 'POST'))).toBe(false);
       expect(allowed(all, routeNeed(p, 'GET'))).toBe(false);
     }
   });

@@ -44,6 +44,11 @@ export type SettingKey =
   | 'announcement_href' // optional link for the announcement bar
   | 'contact_zalo' // shop Zalo phone for the floating contact buttons; absent = button hidden
   | 'contact_facebook' // Fanpage URL for the floating contact buttons; absent = button hidden
+  | 'contact_tiktok' // TikTok channel URL for the floating contact buttons; absent = button hidden
+  | 'contact_phone' // shop phone for the "Gọi điện" button on /lien-he; absent = button hidden
+  | 'contact_maps' // Google Maps link for "Chỉ đường" on /lien-he; absent = button hidden
+  | 'contact_address' // shop address line on /lien-he; absent = hidden
+  | 'nt_bank' // JSON {bin, account, holder}: the account customers transfer to (owner-only page Admin → Tài khoản nhận tiền)
   | 'nt_chat_on' // '1' once the web chat's Telegram is linked (features/chat); absent = no chat button
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
@@ -99,6 +104,11 @@ export interface StoreSettings {
   /** Floating contact buttons (storefront). Each button shows only when set. */
   contactZalo: string | null;
   contactFacebook: string | null;
+  contactTiktok: string | null;
+  /** /lien-he extras: call button, Maps directions, address line. */
+  contactPhone: string | null;
+  contactMaps: string | null;
+  contactAddress: string | null;
   /** Web chat button shown (Telegram linked). */
   chatEnabled: boolean;
   emailFrom: string | null;
@@ -199,6 +209,10 @@ export function parseStoreSettings(
     announcementHref: map.get('announcement_href') ?? null,
     contactZalo: map.get('contact_zalo') ?? null,
     contactFacebook: map.get('contact_facebook') ?? null,
+    contactTiktok: map.get('contact_tiktok') ?? null,
+    contactPhone: map.get('contact_phone') ?? null,
+    contactMaps: map.get('contact_maps') ?? null,
+    contactAddress: map.get('contact_address') ?? null,
     chatEnabled: map.get('nt_chat_on') === '1',
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,

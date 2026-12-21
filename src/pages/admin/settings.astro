@@ -38,7 +38,7 @@ import {
 } from '../../features/settings/availability';
 import { getEmailProvider } from '../../features/email';
 import { normalizeTimeZone, allTimeZones } from '../../features/settings/timeZone';
-import { facebookLink, zaloLink } from '../../features/storefront/contact';
+import { facebookLink, mapsLink, phoneLink, tiktokLink, zaloLink } from '../../features/storefront/contact';
 import { WEIGHT_UNITS, isWeightUnit } from '../../features/shipping/weight';
 import { shippingFor } from '../../features/shipping/effective';
 import SecretField from '../../components/SecretField.astro';
@@ -198,11 +198,25 @@ if (Astro.request.method === 'POST') {
     // Floating contact buttons on the web. Empty deletes the row = button hidden.
     const zalo = String(form.get('contact_zalo') ?? '').trim().slice(0, 30);
     const facebook = String(form.get('contact_facebook') ?? '').trim().slice(0, 200);
+    const tiktok = String(form.get('contact_tiktok') ?? '').trim().slice(0, 200);
+    const phone = String(form.get('contact_phone') ?? '').trim().slice(0, 30);
+    const maps = String(form.get('contact_maps') ?? '').trim().slice(0, 300);
+    const address = String(form.get('contact_address') ?? '').trim().replace(/\s+/g, ' ').slice(0, 150);
     if (zalo && !zaloLink(zalo)) {
       validationError = 'Số Zalo chưa đúng. Nhập số điện thoại 10 số, ví dụ 0944 901 616.';
     } else if (facebook && !facebookLink(facebook)) {
       validationError = 'Link Facebook chưa đúng. Ví dụ: facebook.com/tenfanpage';
+    } else if (tiktok && !tiktokLink(tiktok)) {
+      validationError = 'Kênh TikTok chưa đúng. Ví dụ: @tenkenh hoặc tiktok.com/@tenkenh';
+    } else if (phone && !phoneLink(phone)) {
+      validationError = 'Số điện thoại chưa đúng. Nhập số 10 số, ví dụ 0327 009 992.';
+    } else if (maps && !mapsLink(maps)) {
+      validationError = 'Link Google Maps chưa đúng. Mở Google Maps, bấm Chia sẻ rồi dán link vào đây.';
     } else {
+      await setSetting(env.DB, 'contact_phone', phone);
+      await setSetting(env.DB, 'contact_maps', maps ? mapsLink(maps) : '');
+      await setSetting(env.DB, 'contact_address', address);
+      await setSetting(env.DB, 'contact_tiktok', tiktok ? tiktokLink(tiktok) : '');
       await setSetting(env.DB, 'contact_zalo', zalo);
       await setSetting(env.DB, 'contact_facebook', facebook ? facebookLink(facebook) : '');
     }
@@ -365,6 +379,10 @@ const announcement = settings.announcement ?? '';
 const announcementHref = settings.announcementHref ?? '';
 const contactZalo = settings.contactZalo ?? '';
 const contactFacebook = settings.contactFacebook ?? '';
+const contactTiktok = settings.contactTiktok ?? '';
+const contactPhone = settings.contactPhone ?? '';
+const contactMaps = settings.contactMaps ?? '';
+const contactAddress = settings.contactAddress ?? '';
 const timeZones = allTimeZones();
 
 // Search backend: runtime overlay (toggle below) over the build-time default.
@@ -731,9 +749,53 @@ const sections = [
             class="w-80 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />
         </label>
+        <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          Kênh TikTok
+          <input
+            type="text"
+            name="contact_tiktok"
+            value={contactTiktok}
+            maxlength="200"
+            placeholder="Ví dụ: @tenkenh"
+            class="w-64 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          Số gọi điện
+          <input
+            type="tel"
+            name="contact_phone"
+            value={contactPhone}
+            maxlength="30"
+            placeholder="Ví dụ: 0327 009 992"
+            class="w-56 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          Link Google Maps
+          <input
+            type="text"
+            name="contact_maps"
+            value={contactMaps}
+            maxlength="300"
+            placeholder="Dán link Chia sẻ của Google Maps"
+            class="w-80 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          Địa chỉ cửa hàng
+          <input
+            type="text"
+            name="contact_address"
+            value={contactAddress}
+            maxlength="150"
+            placeholder="Ví dụ: Tân Dương, Thủy Nguyên, Hải Phòng"
+            class="w-96 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
+          />
+        </label>
       </div>
       <p class="mt-3 text-xs text-gray-400">
-        Nút liên hệ vuông ở góc phải dưới mọi trang web, đi theo khi khách cuộn. Để trống ô nào thì ẩn nút đó. Thay đổi có thể mất khoảng 1 phút để hiện ở mọi nơi.
+        Zalo và Facebook: nút vuông ở góc phải dưới, đi theo khi khách cuộn. Facebook và TikTok: icon ở chân trang. Trang liên hệ /lien-he (mã QR trên sticker) dùng tất cả các ô này. Để trống ô nào thì ẩn ô đó trên web. Thay đổi có thể mất khoảng 1 phút để hiện ở mọi nơi.
       </p>
       <button
         type="submit"

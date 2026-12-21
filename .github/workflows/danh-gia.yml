@@ -67,9 +67,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     # Runs that write QA data or try wrong logins share the live D1 and the test
-    # account, so they wait for each other and for deploys. Read-only runs don't wait.
+    # account, so they wait for each other. NOT the deploy group: GitHub keeps one
+    # pending run per group, so a queued eval used to replace (cancel) a queued
+    # deploy (#46–#48 at 08:16 UTC 2026-12-18). Read-only runs don't wait.
     concurrency:
-      group: ${{ needs.chon.outputs.write == 'true' && 'minshop-cloudflare-maintenance' || format('danh-gia-doc-{0}', github.run_id) }}
+      group: ${{ needs.chon.outputs.write == 'true' && 'minshop-danh-gia-ghi' || format('danh-gia-doc-{0}', github.run_id) }}
       cancel-in-progress: false
     env:
       LIVE_URL: https://minshop.eng4kid.workers.dev
