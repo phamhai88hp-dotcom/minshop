@@ -56,3 +56,8 @@ test('sửa chính bộ kiểm thử → chạy đủ; mô tả PR chỉ đượ
   const r = pick([{ path: LIST, before, after: before.replaceAll('Thao tác', 'Sửa') }], 'Kiểm thử thêm: thẩm mỹ');
   assert.equal(r.list, 'aesthetic,desktop,phone');
 });
+
+test('chỉ sửa bộ kiểm thử chung (dự án khác dùng) → không chấm lại shop', () => {
+  const r = pick([{ path: 'e2e/kiem-thu-chung/web.mjs', before: 'a', after: 'b' }]);
+  assert.equal(r.list, '');
+});

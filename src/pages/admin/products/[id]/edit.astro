@@ -146,7 +146,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       images.length > 0 && (
         <ul data-gallery data-action={`/api/admin/products/${product.public_id}/images`} class="mb-6">
           {imageViews.map((img) => (
-            <li data-image-id={img.public_id} class="flex items-center gap-4 py-3">
+            <li data-image-id={img.public_id} class="flex flex-wrap items-center gap-4 py-3 sm:flex-nowrap">
               {/* Drag handle — the grip icon + grab cursor signal the row is draggable. */}
               <span
                 data-handle
@@ -207,7 +207,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 data-js-action="alt"
                 method="POST"
                 action={`/api/admin/products/${product.public_id}/images`}
-                class="flex flex-1 items-center gap-2"
+                class="flex min-w-36 flex-1 items-center gap-2"
               >
                 <input type="hidden" name="_action" value="alt" />
                 <input type="hidden" name="image_id" value={img.public_id} />
@@ -227,7 +227,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 </button>
               </form>
 
-              <div class="flex shrink-0 items-center gap-3 text-xs">
+              <div class="ml-auto flex shrink-0 items-center gap-3 text-xs">
                 <form data-js-action="primary" method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="primary" />
                   <input type="hidden" name="image_id" value={img.public_id} />
