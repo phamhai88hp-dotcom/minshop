@@ -57,7 +57,7 @@ LIMITS = {
     "lufs": (-16.0, -12.0),     # integrated loudness (target -14, TikTok/Reels)
     "true_peak": -1.0,          # dBTP
     "clip_ratio": 1e-4,         # share of samples at full scale
-    "gap": 1.3,                 # longest silence inside the narration (s)
+    "gap": 1.6,                 # longest silence inside the narration (s); Edge pauses ~1 s between sentences
     "cer": 0.15,                # character error of what is heard vs the script
     "missing_run": 20,          # longest run of script letters not heard
     "extra_run": 25,            # longest run of heard letters not in the script
@@ -567,7 +567,15 @@ def transcribe(audio: Path, model_dir: str | None = None) -> str:
         if _ASR is None:
             _ASR = WhisperModel(os.environ.get("NT_ASR_MODEL", "small"), device="cpu", compute_type="int8",
                                 download_root=model_dir or os.environ.get("NT_ASR_DIR"))
-        segs, _ = _ASR.transcribe(str(audio), language="vi", beam_size=5, vad_filter=False, condition_on_previous_text=False)
+        # Hand over samples, not a file: faster-whisper's own decoder (PyAV) breaks
+        # between versions, and the gate already made a 16 kHz mono WAV.
+        import numpy as np
+        import wave
+        with wave.open(str(audio)) as wf:
+            if wf.getframerate() != 16000 or wf.getnchannels() != 1:
+                raise ValueError("expected 16 kHz mono")
+            samples = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+        segs, _ = _ASR.transcribe(samples, language="vi", beam_size=5, vad_filter=False, condition_on_previous_text=False)
         return " ".join(s.text for s in segs)
     except Exception as err:  # noqa: BLE001
         raise BuildError("Không chạy được bước nghe lại lời đọc (" + type(err).__name__ +
@@ -728,6 +736,8 @@ def build(job: Job, work: Path, out: Path, heard_override: str | None = None) ->
     try:
         return _build(job, work, out, report, heard_override)
     except BuildError as err:
+        # A stop is never a pass, even when every check done so far was fine.
+        report.add("stopped", False, "Dựng và kiểm đủ các bước", "dừng giữa chừng", "", str(err))
         err.report = report  # type: ignore[attr-defined]
         raise
 
