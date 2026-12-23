@@ -1,0 +1,55 @@
+name: Hẹn giờ dựng video sản phẩm (10 phút một lần)
+# GitHub runs schedules only from the default branch (main). The builder lives on
+# demo-vnd-ceramics (.github/workflows/dung-video.yml); this file only looks at
+# the queue in D1 and starts it when a video is waiting (or a build died), so
+# an empty queue costs one short check and no builder run.
+on:
+  schedule:
+    # Not on :00, when GitHub drops scheduled runs under load.
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: minshop-dung-video-schedule
+  cancel-in-progress: false
+jobs:
+  start:
+    if: github.repository == 'phamhai88hp-dotcom/minshop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Count waiting videos
+        id: queue
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, urllib.parse, urllib.request as u
+          base = "https://api.cloudflare.com/client/v4/accounts/" + os.environ["CLOUDFLARE_ACCOUNT_ID"]
+          h = {"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"], "Content-Type": "application/json"}
+          def call(path, body=None):
+              req = u.Request(base + path, data=json.dumps(body).encode() if body else None, headers=h, method="POST" if body else "GET")
+              with u.urlopen(req, timeout=30) as r:
+                  return json.load(r)["result"]
+          n = 0
+          try:
+              db = [d for d in call("/d1/database?" + urllib.parse.urlencode({"name": "minshop-db"})) if d["name"] == "minshop-db"][0]["uuid"]
+              rows = call(f"/d1/database/{db}/query", {"sql": "SELECT COUNT(*) n FROM nt_video_jobs WHERE state='queued' OR (state='running' AND claimed_at < datetime('now','-60 minutes'))"})
+              n = int(rows[0]["results"][0]["n"])
+          except Exception as e:  # table not deployed yet, or Cloudflare busy: try next time
+              print("Chưa kiểm được hàng chờ:", type(e).__name__)
+          print("Video đang chờ:", n)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"waiting={n}\n")
+          PY
+      - name: Start the builder on demo-vnd-ceramics
+        if: steps.queue.outputs.waiting != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # One builder at a time; it takes up to 3 videos per run.
+          busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/dung-video.yml/runs?branch=demo-vnd-ceramics&per_page=5" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          if [ "$busy" != "0" ]; then echo "Máy dựng đang chạy, đợi lần sau."; exit 0; fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/dung-video.yml/dispatches" -f ref=demo-vnd-ceramics
