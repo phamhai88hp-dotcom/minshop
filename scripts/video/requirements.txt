@@ -1,0 +1,5 @@
+# Video builder (scripts/video). Pinned: tested together on 2026-12-23.
+edge-tts==7.4.2
+faster-whisper==1.2.1
+numpy==2.5.3
+opencv-python-headless==5.1.0.95

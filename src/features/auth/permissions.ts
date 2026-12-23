@@ -113,6 +113,9 @@ const PREFIX: Array<[string, RouteNeed]> = [
   ['/admin/media', ['media']],
   ['/api/admin/nt-media', ['media']],
   ['/api/admin/nt-content', ['products']],
+  // Product videos: built from the photo library, so they sit with the Ảnh area.
+  ['/admin/video', ['media']],
+  ['/api/admin/nt-video', ['media']],
   // End-to-end check data (QA-marked hidden products only).
   ['/api/admin/qa', ['products']],
   ['/admin/orders', ['orders']],

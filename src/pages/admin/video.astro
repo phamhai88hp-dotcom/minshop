@@ -1,0 +1,135 @@
+---
+// Product videos (Hải 2026-12-23): the builder on GitHub Actions only cuts, joins,
+// mixes sound and narrates the product's own approved photos/clips; a measuring
+// gate decides what may be approved here. Nothing is posted anywhere.
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { MAX_SOURCES, parseQc, SCRIPT_MAX, STATE_LABEL, VOICES } from '../../features/video/jobs';
+import { getJob, listJobs, scriptDraftFor, videoProduct, videoProducts } from '../../features/video/store';
+
+const q = Astro.url.searchParams;
+const products = await videoProducts().catch(() => []);
+const selected = q.get('product') ?? '';
+const from = q.get('from') ? await getJob(q.get('from') ?? '') : null;
+const product = selected ? await videoProduct(selected) : null;
+const draft = product ? await scriptDraftFor(product) : null;
+const jobs = await listJobs().catch(() => []);
+const script = from && product && from.product_id === product.id ? from.script : draft?.script ?? '';
+const voice = from?.voice ?? VOICES[0].key;
+const pickedBefore = new Set<string>((() => { try { return (JSON.parse(from?.sources ?? '[]') as Array<{ key: string }>).map((s) => s.key); } catch { return []; } })());
+const media = product ? [...product.images.slice(0, 1), ...product.clips, ...product.images.slice(1)] : [];
+const isClip = (k: string) => k.endsWith('.mp4');
+const checked = (k: string, i: number) => (pickedBefore.size ? pickedBefore.has(k) : MAX_SOURCES > i);
+const busy = jobs.some((j) => j.state === 'queued' || j.state === 'running');
+const doneText: Record<string, string> = { approve: 'Đã duyệt video. Bấm Tải về để đăng.', discard: 'Đã bỏ video.', retry: 'Đã đưa video vào hàng chờ dựng lại.' };
+const fileUrl = (pub: string, kind = '') => '/api/admin/nt-video/file?id=' + encodeURIComponent(pub) + (kind ? '&kind=' + kind : '');
+---
+<AdminLayout title="Video sản phẩm" active="video">
+ <h1 class="font-serif text-2xl">Video sản phẩm</h1>
+ <p class="mt-2 text-sm text-muted">Máy dựng video dọc 9:16 từ chính ảnh và clip đã duyệt của sản phẩm: cắt, ghép, chèn lời đọc và nhạc. Không vẽ hay tạo hình mới. Mỗi video phải qua cổng kiểm đo độ nét, độ sáng, khung hình, âm lượng, tiếng vỡ và nghe lại lời đọc; chỉ video đạt hết mới duyệt được. Không có gì tự đăng lên mạng.</p>
+
+ {q.get('error') && <p role="alert" class="my-3 rounded border border-red-300 bg-red-50 p-3 text-sm">{q.get('error')}</p>}
+ {q.get('created') && <p class="my-3 rounded border p-3 text-sm">Đã xếp video vào hàng chờ. Máy xem hàng chờ mỗi 10 phút rồi dựng trong vài phút; trang này tự tải lại khi đang chờ.</p>}
+ {q.get('done') && doneText[q.get('done') ?? ''] && <p class="my-3 rounded border p-3 text-sm">{doneText[q.get('done') ?? '']}</p>}
+
+ <section class="my-4 rounded border border-line p-4">
+  <h2 class="text-lg">Tạo video mới</h2>
+  <form method="GET" class="my-3">
+   <label class="block">Sản phẩm
+    <select name="product" class="block w-full rounded border p-2" onchange="this.form.submit()">
+     <option value="">Chọn sản phẩm</option>
+     {products.map((p) => <option value={p.public_id} selected={p.public_id === selected}>{p.sku} — {p.name} · {p.images} ảnh, {p.clips} clip</option>)}
+    </select>
+   </label>
+   <noscript><button class="mt-2 rounded border p-2">Mở</button></noscript>
+  </form>
+
+  {selected && !product && <p class="text-sm">Không tìm thấy sản phẩm này.</p>}
+  {product && media.length === 0 && <p class="text-sm">Sản phẩm chưa có ảnh hay clip đã duyệt. Nạp ảnh ở <a class="underline" href="/admin/media-intake">Nạp ảnh gốc</a> trước.</p>}
+  {product && media.length > 0 && (
+   <form id="nt-video-create" method="POST" action="/api/admin/nt-video/create" enctype="multipart/form-data" class="grid gap-3">
+    <input type="hidden" name="product" value={product.public_id} />
+    <fieldset>
+     <legend class="text-sm">Ảnh và clip (theo thứ tự xuất hiện, tối đa {MAX_SOURCES})</legend>
+     <div class="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+      {media.map((k, i) => (
+       <label class="block rounded border p-1 text-xs">
+        {isClip(k)
+         ? <video src={'/images/' + k} muted playsinline preload="metadata" class="aspect-[9/16] w-full rounded object-cover"></video>
+         : <img src={'/images/' + k} alt="" loading="lazy" class="aspect-[9/16] w-full rounded object-cover" />}
+        <span class="mt-1 flex items-center gap-1"><input type="checkbox" name="source" value={k} checked={checked(k, i)} /> {isClip(k) ? 'Clip' : 'Ảnh'}</span>
+       </label>
+      ))}
+     </div>
+    </fieldset>
+    {draft && !draft.verified && <p class="rounded border p-2 text-sm">Thông số của sản phẩm này chưa được xác nhận ở Hồ sơ SKU. Kiểm lại số đo trong lời đọc trước khi tạo video.</p>}
+    <label>Lời đọc (sửa cho đúng chuyện thật của món này; tối đa {SCRIPT_MAX} ký tự, khoảng 45 giây)
+     <textarea id="nt-video-script" name="script" rows="6" maxlength={SCRIPT_MAX} required class="block w-full rounded border p-2">{script}</textarea>
+    </label>
+    <p class="text-xs text-muted">Lời nháp chỉ ghép từ tên, hồ sơ SKU và mô tả đã có. Máy không tự thêm nguồn gốc hay câu chuyện.</p>
+    <label>Giọng đọc
+     <select name="voice" class="block w-full rounded border p-2">{VOICES.map((v) => <option value={v.key} selected={v.key === voice}>{v.label}</option>)}</select>
+    </label>
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="captions" value="1" checked={from ? from.captions === 1 : true} /> Hiện phụ đề trên video</label>
+    <details class="rounded border p-2 text-sm">
+     <summary>Tuỳ chọn: lời đọc tự thu, nhạc nền</summary>
+     <label class="mt-2 block">Lời đọc anh tự thu (MP3/M4A/WAV, tối đa 8 MB). Có file này thì máy dùng giọng của anh thay giọng máy, và tắt phụ đề.
+      <input type="file" name="voice_file" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/*" class="block w-full" />
+     </label>
+     <label class="mt-2 block">Nhạc nền (MP3/M4A/WAV, tối đa 8 MB). Chỉ dùng nhạc anh có quyền dùng; nhạc thịnh hành nên thêm trong app TikTok/Facebook lúc đăng.
+      <input type="file" name="music_file" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/*" class="block w-full" />
+     </label>
+    </details>
+    <p class="text-xs text-muted">Giọng đọc miễn phí là giọng của Microsoft Edge, không phải dịch vụ chính thức nên có thể ngừng bất cứ lúc nào. Khi đó dùng lời đọc tự thu.</p>
+    <button class="w-fit rounded bg-brand px-4 py-2 text-white">Tạo video</button>
+   </form>
+  )}
+ </section>
+
+ <section class="my-6">
+  <h2 class="text-lg">Video gần đây</h2>
+  {jobs.length === 0 && <p class="text-sm text-muted">Chưa có video nào.</p>}
+  <div class="grid gap-3">
+   {jobs.map((j) => {
+    const qc = parseQc(j.qc);
+    const failed = qc ? qc.checks.filter((c) => !c.ok) : [];
+    return (
+     <article id={'v-' + j.public_id} class="rounded border border-line p-3">
+      <header class="flex flex-wrap items-baseline justify-between gap-2">
+       <h3 class="font-medium">{j.sku} — {j.name}</h3>
+       <span class="text-sm">{STATE_LABEL[j.state] ?? j.state}{j.duration_ms ? ' · ' + Math.round(j.duration_ms / 1000) + ' giây' : ''}</span>
+      </header>
+      {j.message && <p class="mt-1 text-sm">{j.message}</p>}
+      {j.video_key && <video controls playsinline preload="none" poster={j.poster_key ? fileUrl(j.public_id, 'poster') : undefined} src={fileUrl(j.public_id)} class="mt-2 max-h-[480px] rounded bg-black"></video>}
+      {failed.length > 0 && <ul class="mt-2 list-disc pl-5 text-sm">{failed.map((c) => <li><strong>{c.label}</strong>: {c.value} (cần {c.limit}). {c.fix}</li>)}</ul>}
+      {qc && <details class="mt-2 text-sm"><summary>Kết quả {qc.checks.length} phép kiểm</summary>
+       <ul class="mt-1 grid gap-1">{qc.checks.map((c) => <li>{c.ok ? '✓' : '✗'} {c.label}: {c.value} <span class="text-muted">({c.limit})</span></li>)}</ul>
+       {qc.dropped && qc.dropped.length > 0 && <p class="mt-1">Không dùng vì lời đọc ngắn: {qc.dropped.join(', ')}.</p>}
+      </details>}
+      <details class="mt-2 text-sm"><summary>Lời đọc</summary><p class="mt-1 whitespace-pre-wrap">{j.script}</p></details>
+      <div class="mt-3 flex flex-wrap gap-2">
+       {j.state === 'review' && <form method="POST" action="/api/admin/nt-video/approve"><input type="hidden" name="id" value={j.public_id} /><button class="rounded bg-brand px-4 py-2 text-white">Duyệt</button></form>}
+       {j.state === 'approved' && <a class="rounded bg-brand px-4 py-2 text-white" href={fileUrl(j.public_id) + '&download=1'}>Tải về</a>}
+       {(j.state === 'qc_failed' || j.state === 'error') && <form method="POST" action="/api/admin/nt-video/retry"><input type="hidden" name="id" value={j.public_id} /><button class="rounded border px-4 py-2">Làm lại</button></form>}
+       {(j.state === 'qc_failed' || j.state === 'error' || j.state === 'review') && <a class="rounded border px-4 py-2" href={'?product=' + encodeURIComponent(j.product_public ?? '') + '&from=' + encodeURIComponent(j.public_id) + '#nt-video-create'}>Sửa lời, tạo lại</a>}
+       {(j.state === 'review' || j.state === 'qc_failed' || j.state === 'error') && <form method="POST" action="/api/admin/nt-video/discard"><input type="hidden" name="id" value={j.public_id} /><button class="rounded border px-4 py-2">Bỏ</button></form>}
+      </div>
+      <p class="mt-2 text-xs text-muted">Tạo lúc {j.created_at} (giờ UTC){j.created_by ? ' · ' + j.created_by : ''}</p>
+     </article>
+    );
+   })}
+  </div>
+ </section>
+
+ <script is:inline define:vars={{ busy }}>
+  // Keep a typed narration if the server sends the form back with an error.
+  const f = document.getElementById('nt-video-create');
+  const t = document.getElementById('nt-video-script');
+  const k = 'nt-video-script:' + (f?.querySelector('input[name=product]')?.value ?? '');
+  if (f && t) {
+   if (new URLSearchParams(location.search).get('error')) { const s = sessionStorage.getItem(k); if (s) t.value = s; }
+   f.addEventListener('submit', () => sessionStorage.setItem(k, t.value));
+  }
+  // While a video waits or builds, refresh every minute (not while a form is being filled).
+  if (busy && !f) setTimeout(() => location.reload(), 60000);
+ </script>
+</AdminLayout>
