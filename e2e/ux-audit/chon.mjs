@@ -33,7 +33,8 @@ export const TASK_AREAS = { '/admin/products': 'san-pham', '/admin/inventory': '
 const API_AREAS = [[/^src\/pages\/api\/admin\/(products|product-profile|nt-content|nt-media|media)/, 'san-pham'], [/^src\/pages\/api\/admin\/inventory/, 'kho'], [/^src\/pages\/api\/admin\/categor/, 'danh-muc'], [/^src\/pages\/api\/admin\/(orders|refunds)/, 'don-hang']];
 const FEATURE_AREAS = { products: ['san-pham', 'kho'], categories: ['danh-muc'], orders: ['don-hang', 'kho'], media: ['san-pham'] };
 
-const IGNORE = /^(docs\/|LICENSE$|\.gitignore$|.*\.md$)/;
+// kiem-thu-chung = bộ dùng cho dự án khác, có bài tự kiểm riêng (kiem-thu-chung.yml).
+const IGNORE = /^(docs\/|e2e\/kiem-thu-chung\/|\.github\/workflows\/kiem-thu-chung\.yml$|LICENSE$|\.gitignore$|.*\.md$)/;
 // Shared by every page or by the checks themselves: run everything.
 const FULL = /^(package(-lock)?\.json$|astro\.config\.|wrangler\.template\.jsonc$|theme\.config\.json$|tsconfig\.json$|src\/(middleware|worker|config|store\.config|env\.d)\.ts$|e2e\/ux-audit\/|e2e\/package(-lock)?\.json$|\.github\/workflows\/(danh-gia|bao-mat)\.yml$|scripts\/(render-wrangler-config\.py|theme-sync\.mjs|theme-css\.mjs|themes\.mjs)$)/;
 const ATTACK_FILES = /^(e2e\/security\/|migrations\/|src\/features\/(auth|orders|storage|secrets|payments|refunds|customers)\/|src\/features\/media\/upload|src\/pages\/api\/|src\/pages\/admin\/(users|account|setup|login|logout)|src\/middleware\.ts$)/;

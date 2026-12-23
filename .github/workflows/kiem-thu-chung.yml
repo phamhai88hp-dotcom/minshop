@@ -1,0 +1,27 @@
+name: Tự kiểm bộ kiểm thử chung
+# e2e/kiem-thu-chung is used by other projects (skill "kiem-thu-du-an"), so a
+# mistake here would give them wrong scores. Sample projects only: no secrets,
+# nothing touches the shop.
+on:
+  pull_request:
+    paths:
+      - 'e2e/kiem-thu-chung/**'
+      - 'e2e/ux-audit/do-trang.mjs'
+      - '.github/workflows/kiem-thu-chung.yml'
+permissions:
+  contents: read
+jobs:
+  tu-kiem:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - working-directory: e2e/kiem-thu-chung
+        run: npm ci && npm test

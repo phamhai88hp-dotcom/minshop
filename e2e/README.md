@@ -119,3 +119,9 @@ Ba vòng nghiệm thu bảo mật (15/12/2026) thành bài kiểm tự động. 
 npm run build && bash e2e/security/run.sh /tmp/bao-mat   # → /tmp/bao-mat/bao-mat.md, thoát 1 nếu có lỗi
 ```
 Workflow: `.github/workflows/bao-mat.yml`. Chỉ chạy được với `localhost` (tự chặn nếu trỏ web thật).
+
+## Bộ kiểm thử chung cho dự án khác (`kiem-thu-chung/`)
+
+Chấm được mọi web, app web, game web; soi tĩnh Unity/Android; tìm code thừa. Skill `kiem-thu-du-an` tải thư mục
+này về để chạy ở dự án khác, nên đừng đổi tên thư mục hay `chay.mjs`. Dùng chung cách đo với bộ 7 bộ
+(`ux-audit/do-trang.mjs`). Hướng dẫn: `kiem-thu-chung/README.md`.
