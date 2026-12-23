@@ -587,7 +587,7 @@ def qc_speech(audio: Path, script: str, report: Report, heard: str | None = None
     ref, hyp = normalize_speech(script), normalize_speech(heard)
     cer, miss, extra, missing = align(ref, hyp)
     where = ""
-    if missing:
+    if missing and miss > LIMITS["missing_run"] // 2:
         # Point at the sentence Hải wrote, not at the letters compared.
         for sent in re.findall(r"[^.!?…]+[.!?…]*", script):
             if missing[:12] in normalize_speech(sent):
