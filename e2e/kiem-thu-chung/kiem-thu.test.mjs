@@ -60,6 +60,12 @@ put('unity', {
   'Assets/Resources/nap.png': PNG, 'Assets/Resources/nap.png.meta': 'guid: cccccccccccccccccccccccccccccccc\n',
   'Assets/Man1.unity': 'm_Sprite: {fileID: 1, guid: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, type: 3}\n',
 });
+put('android', {
+  'app/build.gradle.kts': 'plugins { id("com.android.application") }\nandroid { buildTypes { release { isMinifyEnabled = false } } }\n',
+  'app/src/main/AndroidManifest.xml': '<manifest><application android:icon="@mipmap/ic_launcher" android:usesCleartextTraffic="true"/></manifest>\n',
+  'app/src/main/java/Man.kt': 'class Man { val a = R.drawable.co_dung }\n',
+  'app/src/main/res/drawable/co_dung.png': PNG, 'app/src/main/res/drawable-hdpi/bo_khong.png': PNG,
+});
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json' };
 const servers = [];
@@ -77,9 +83,9 @@ const check = async (dir, withUrl, ...extra) => {
   const j = JSON.parse(readFileSync(join(out, 'ket-qua.json'), 'utf8'));
   return { ...j, code: r.code ?? 0, by: Object.fromEntries(j.suites.map((s) => [s.key, s])), md: readFileSync(join(out, 'bao-cao.md'), 'utf8') };
 };
-let tot, loi, gameTot, gameLoi, unity;
+let tot, loi, gameTot, gameLoi, unity, android;
 before(async () => {
-  [tot, loi, unity] = await Promise.all([check('tot', true, '--min', '90'), check('loi', true, '--min', '90'), check('unity', false)]);
+  [tot, loi, unity, android] = await Promise.all([check('tot', true, '--min', '90'), check('loi', true, '--min', '90'), check('unity', false), check('android', false)]);
   // Đo tốc độ khung hình phải chạy một mình.
   gameTot = await check('game-tot', true, '--only', 'game', '--game-seconds', '6');
   gameLoi = await check('game-loi', true, '--only', 'game', '--game-seconds', '6');
@@ -126,4 +132,9 @@ test('Unity: nhận đúng loại, bắt Find trong Update, chỉ báo ảnh kh�
   assert.deepEqual(detect(join(root, 'unity')).types, ['unity']);
   has(unity.by.app, /Nguoi\.cs:3 Update\(\) gọi Find/);
   assert.deepEqual(unity.source.dead.taiNguyenThua.map((x) => x.file), ['Assets/thua.png']);
+});
+test('Android: chưa thu gọn bản phát hành, gửi dữ liệu không mã hoá, ảnh res không dùng', () => {
+  assert.deepEqual(android.kind.types, ['android']);
+  has(android.by.app, /minifyEnabled/); has(android.by.app, /không mã hoá/);
+  assert.deepEqual(android.source.dead.taiNguyenThua.map((x) => x.file), ['app/src/main/res/drawable-hdpi/bo_khong.png']);
 });
