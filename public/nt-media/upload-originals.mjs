@@ -16,13 +16,16 @@ export function fileType(f){
 /**
  * Upload one file (a File, or anything with name/size/type/slice). Calling again
  * with the same request_id continues the same Drive session where it stopped.
+ * onStart(true/false) brackets the call that opens that session.
  */
-export async function uploadOne(item_id,f,{request_id=crypto.randomUUID(),sha256,progress=()=>{},signal}={}){
+export async function uploadOne(item_id,f,{request_id=crypto.randomUUID(),sha256,progress=()=>{},onStart=()=>{},signal}={}){
  const mime_type=fileType(f);
  sha256??=await sha256File(f,(n,t)=>progress('Kiểm tra',n,t));
  const metadata={item_id,request_id,name:f.name,mime_type,bytes:f.size,sha256};
  const send=session=>transfer(f,session,{progress:(n,t)=>progress('Tải lên Drive',n,t),fetcher:(url,init)=>signal?.aborted?Promise.reject(Object.assign(Error('Đã dừng'),{fatal:true})):fetch(url,{...init,signal})});
+ await onStart(true);
  let v=await post('start',metadata,signal);
+ await onStart(false);
  if(v.state==='verified')return;
  try{await send(v.session);}
  catch(err){if(!err.expired)throw err;v=await post('start',{...metadata,restart_session:true},signal);if(v.state==='verified')return;await send(v.session);}

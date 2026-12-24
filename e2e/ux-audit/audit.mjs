@@ -164,6 +164,9 @@ async function runTasks(page) {
     out.push(t);
     console.log(`${t.ok ? 'xong' : 'HỎNG'}  ${title}  (${t.taps} chạm, ${t.screens} màn, ${Math.round(t.ms / 1000)} s)`);
   };
+  // Wait for the page the button leads to, not for a silent network: photos may be
+  // uploading in the background at the same time (upload-queue.mjs).
+  const submit = async (button) => { await Promise.all([page.waitForEvent('load'), r.tap(button)]); };
   const tab = (href) => page.locator(`a[href="${href}"]:visible`).first();
 
   await task('Thêm sản phẩm có ảnh', { taps: 9, screens: 3, seconds: 30 }, true, {
@@ -200,8 +203,7 @@ async function runTasks(page) {
       await page.waitForURL(/\/edit/);
       const editUrl = page.url();
       await r.type(page.locator('#price'), '1200');
-      await r.tap(page.locator('form:has(#price) button[type=submit]').last());
-      await page.waitForLoadState('networkidle');
+      await submit(page.locator('form:has(#price) button[type=submit]').last());
       const after = page.url();
       const screens = r.st.screens; // the check below is not part of the task
       const why = (await page.locator('#nt-form-msg, .text-red-700, [role=alert]').allInnerTexts()).map((x) => x.trim()).filter((x) => x && x !== 'Đăng xuất').join(' / ');
@@ -221,8 +223,7 @@ async function runTasks(page) {
       await r.pick(form.locator('select[name="item"]'), value);
       await r.type(form.locator('input[name="qty"]'), '1');
       await r.type(form.locator('input[name="note"]'), 'Kiểm tra tự động');
-      await r.tap(form.locator('button[type=submit]'));
-      await page.waitForLoadState('networkidle');
+      await submit(form.locator('button[type=submit]'));
       const msg = (await page.locator('[role=status], [role=alert], .bg-green-50, .bg-red-50').first().innerText({ timeout: 2000 }).catch(() => '')).trim();
       if (/lỗi|không/i.test(msg) && !/thành công|đã/i.test(msg)) throw new Error(msg);
       return { message: msg || undefined };
@@ -238,8 +239,7 @@ async function runTasks(page) {
       await r.pick(form.locator('select[name="item"]'), value);
       await r.tap(form.locator('label:has(input[name="channel"][value="offline"])'));
       await r.type(form.locator('input[name="qty"]'), '1');
-      await r.tap(form.locator('button[type=submit]'));
-      await page.waitForLoadState('networkidle');
+      await submit(form.locator('button[type=submit]'));
       const msg = (await page.locator('[role=status], [role=alert]').first().innerText({ timeout: 2000 }).catch(() => '')).trim();
       if (!/Đã ghi phiếu xuất/.test(msg)) throw new Error(msg || 'không thấy thông báo đã ghi');
       return { message: msg };
@@ -256,8 +256,7 @@ async function runTasks(page) {
       await page.waitForURL((u) => u.pathname === '/admin/categories');
       let asked = false;
       page.once('dialog', (d) => { asked = true; d.accept(); });
-      await r.tap(page.locator('tr').filter({ hasText: cname }).locator('form button[type=submit]').first());
-      await page.waitForLoadState('networkidle');
+      await submit(page.locator('tr').filter({ hasText: cname }).locator('form button[type=submit]').first());
       if (!asked) throw new Error('xoá không hỏi lại');
       if (await page.locator('tr').filter({ hasText: cname }).count()) throw new Error('xoá xong vẫn còn');
     },
@@ -275,8 +274,7 @@ async function runTasks(page) {
       await r.tap(tab('/admin/orders'));
       await page.waitForURL(/\/admin\/orders/);
       await r.type(page.locator('input[name="q"]'), r.code);
-      await r.tap(page.locator('form:has(input[name="q"]) button[type=submit]'));
-      await page.waitForLoadState('networkidle');
+      await submit(page.locator('form:has(input[name="q"]) button[type=submit]'));
       if (!(await page.locator(`a[href$="${r.code}"]`).count()) && !page.url().endsWith(r.code)) throw new Error('không ra đơn');
     },
   });

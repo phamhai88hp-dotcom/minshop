@@ -10,7 +10,7 @@ import {sha256File} from './sha256.mjs';
 const bar=document.getElementById('nt-upload-bar');
 const part=name=>bar.querySelector(`[data-upload-${name}]`);
 const channel='BroadcastChannel' in window?new BroadcastChannel('nt-uploads'):null;
-const DONE_MS=8000,DRAFT_MS=24*3600_000;
+const DONE_MS=8000,START_MS=8000,DRAFT_MS=24*3600_000;
 let stop=new AbortController(),chain=Promise.resolve();
 const wait=new Map(); // job id → {tries, until, why}: failed for now, tried again by itself
 
@@ -27,9 +27,9 @@ export async function enqueue(ids,item){
 function changed(){channel?.postMessage('changed');render();}
 
 // 408/429/5xx and network errors pass by themselves; the rest needs a person.
-// Drive may refuse a piece once when the previous page's last piece is still
-// landing, so its refusal only counts after a few tries.
-const permanent=(err,tries)=>err.lost||(err.fatal&&tries>=3)||(err.status>=400&&err.status<500&&![401,408,429].includes(err.status));
+// Drive may refuse a piece, or the server answer 409, while the previous page's
+// last request is still landing, so those only count after a few tries.
+const permanent=(err,tries)=>err.lost||((err.fatal||err.status===409)&&tries>=3)||(err.status>=400&&err.status<500&&![401,408,409,429].includes(err.status));
 function explain(err){
  if(err.lost)return err.message;
  if(err.status===401)return 'Phiên đăng nhập đã hết, hãy đăng nhập lại';
@@ -49,8 +49,13 @@ async function send(job,signal){
   await updateJobs([job.id],{sha256,hash:null});
  }
  signal.throwIfAborted();
+ // The previous page left while the server was still opening the Drive session:
+ // let that finish instead of opening a second one (two product folders).
+ const held=job.startedAt?job.startedAt+START_MS-Date.now():0;
+ if(held>0)await new Promise(r=>setTimeout(r,held));
+ signal.throwIfAborted();
  // The job id is the request id: asking again returns the same Drive session.
- await uploadOne(job.item,file,{request_id:job.id,sha256,signal,progress:(_,sent)=>{updateJobs([job.id],{sent}).then(changed,()=>{});}});
+ await uploadOne(job.item,file,{request_id:job.id,sha256,signal,onStart:on=>updateJobs([job.id],{startedAt:on?Date.now():0}),progress:(_,sent)=>{updateJobs([job.id],{sent}).then(changed,()=>{});}});
  await dropParts(job.id);
  await updateJobs([job.id],{state:'done',sent:job.size,doneAt:Date.now()});
  dispatchEvent(new CustomEvent('nt-upload-done',{detail:{item:job.item,name:job.name}}));
