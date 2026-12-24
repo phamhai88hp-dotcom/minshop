@@ -42,6 +42,16 @@ export async function adminApi(baseURL: string): Promise<APIRequestContext> {
   return api;
 }
 
+/** The bar's own state (AdminLayout): '' until the queue script has run on this page. */
+export const uploadState = (page: Page) => page.locator('#nt-upload-bar').getAttribute('data-state');
+
+/** Wait until every file handed to the background queue is on Drive; throws if one was refused. */
+export async function uploadsFinished(page: Page, timeout = 120_000) {
+  const bar = page.locator('#nt-upload-bar');
+  await expect.poll(() => uploadState(page), { message: 'Tải ngầm chưa xong', timeout }).toMatch(/^(done|idle|failed)$/);
+  expect(await uploadState(page), 'File tải ngầm bị lỗi: ' + (await bar.textContent())).not.toBe('failed');
+}
+
 export interface QaItem { public_id: string; slug: string; name: string; sku: string; active: number }
 
 export async function qaItems(api: APIRequestContext): Promise<QaItem[]> {
