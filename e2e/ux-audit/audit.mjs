@@ -325,7 +325,7 @@ async function runTasks(page) {
 
   if (WRITE) {
     // Photos of the test product may still be uploading in the background.
-    await page.waitForFunction(() => ['done', 'idle', 'failed', undefined].includes(document.getElementById('nt-upload-bar')?.dataset.state), null, { timeout: 60000 })
+    await page.waitForFunction(() => !localStorage.getItem('nt-uploads') || ['done', 'idle', 'failed'].includes(document.getElementById('nt-upload-bar')?.dataset.state), null, { timeout: 60000 })
       .catch(() => console.log('Ảnh thử chưa tải ngầm xong trước khi dọn'));
     // The server cleans a bounded slice per call; repeat while it says there is more.
     const res = await page.evaluate(async () => {

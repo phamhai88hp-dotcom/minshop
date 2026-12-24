@@ -42,8 +42,11 @@ export async function adminApi(baseURL: string): Promise<APIRequestContext> {
   return api;
 }
 
-/** The bar's own state (AdminLayout): '' until the queue script has run on this page. */
-export const uploadState = (page: Page) => page.locator('#nt-upload-bar').getAttribute('data-state');
+/** The bar's own state; 'idle' when nothing waits, '' while the queue script is still loading. */
+export const uploadState = (page: Page) => page.evaluate(() => {
+  const state = document.getElementById('nt-upload-bar')?.dataset.state;
+  return state ?? (localStorage.getItem('nt-uploads') ? '' : 'idle');
+});
 
 /** Wait until every file handed to the background queue is on Drive; throws if one was refused. */
 export async function uploadsFinished(page: Page, timeout = 120_000) {

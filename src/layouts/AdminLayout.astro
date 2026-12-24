@@ -401,6 +401,8 @@ const ICONS: Record<string, string> = {
         </div>
       </section>
     )}
-    {canMedia && <script is:inline type="module" src="/nt-media/upload-queue.mjs"></script>}
+    {/* Loaded only while files are waiting (the queue keeps this flag), so
+        ordinary page loads pay nothing for it. */}
+    {canMedia && <script is:inline type="module">if (localStorage.getItem('nt-uploads')) import('/nt-media/upload-queue.mjs');</script>}
   </body>
 </html>

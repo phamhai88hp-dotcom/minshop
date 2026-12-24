@@ -1,4 +1,5 @@
-// Background uploads for the whole Admin (loaded by AdminLayout on every page).
+// Background uploads for the whole Admin (loaded by AdminLayout on every page
+// while the 'nt-uploads' flag says files are waiting).
 // A form hands its files over and moves on; whichever Admin page is open keeps
 // sending them to Google Drive and shows the small bar. Changing page or closing
 // Admin only pauses: the next Admin page continues from the last received byte.
@@ -14,12 +15,13 @@ let stop=new AbortController(),chain=Promise.resolve();
 const wait=new Map(); // job id → {tries, until, why}: failed for now, tried again by itself
 
 /** Copy a picked file into the queue. Resolves with its id; rejects when this browser can't store it. */
-export const stage=file=>addDraft(file);
+export async function stage(file){const id=await addDraft(file);flag();return id;}
+const flag=()=>localStorage.setItem('nt-uploads','1');
 export const discard=id=>removeJob(id);
 /** Give staged files to a saved product and start sending. False if one is no longer there. */
 export async function enqueue(ids,item){
  if(await updateJobs(ids,{item,state:'queued'})!==ids.length)return false;
- changed();kick();return true;
+ flag(); changed();kick();return true;
 }
 
 function changed(){channel?.postMessage('changed');render();}
@@ -80,10 +82,16 @@ function kick(){
  chain=chain.then(()=>navigator.locks?navigator.locks.request('nt-uploads',{signal:stop.signal},drain):drain()).catch(()=>{});
 }
 
+// Forget finished files, and drafts from forms that were never saved.
+async function tidy(){
+ try{for(const j of await listJobs())if((j.state==='done'&&Date.now()-j.doneAt>DONE_MS)||(j.state==='draft'&&Date.now()-j.at>DRAFT_MS))await removeJob(j.id);}catch{}
+}
 const count=n=>n+' file';
 async function render(){
  if(!bar)return;
- const jobs=(await listJobs().catch(()=>[])).filter(j=>j.state!=='draft');
+ const all=await listJobs().catch(()=>null);
+ if(all?.length===0)localStorage.removeItem('nt-uploads');
+ const jobs=(all??[]).filter(j=>j.state!=='draft');
  const queued=jobs.filter(j=>j.state==='queued'),failed=jobs.filter(j=>j.state==='failed');
  const done=jobs.filter(j=>j.state==='done'&&Date.now()-j.doneAt<DONE_MS);
  const stuck=queued.length>0&&queued.every(j=>wait.get(j.id)?.until>Date.now());
@@ -105,7 +113,7 @@ async function render(){
  bar.hidden=state==='idle';bar.dataset.state=state;
  // Room to scroll the page's last button out from under the bar.
  document.body.style.paddingBottom=bar.hidden?'':bar.offsetHeight+16+'px';
- if(state==='done')setTimeout(render,DONE_MS);
+ if(state==='done')setTimeout(()=>tidy().then(render),DONE_MS+100);
 }
 
 async function retryFailed(){
@@ -129,8 +137,5 @@ if(bar){
  // Let go before the page is frozen or closed, and pick up again if it comes back.
  addEventListener('pagehide',()=>stop.abort());
  addEventListener('pageshow',ev=>{if(ev.persisted){stop=new AbortController();wake();}});
- (async()=>{
-  // Forget finished files, and drafts from forms that were never saved.
-  for(const j of await listJobs())if((j.state==='done'&&Date.now()-j.doneAt>DONE_MS)||(j.state==='draft'&&Date.now()-j.at>DRAFT_MS))await removeJob(j.id);
- })().catch(()=>{}).then(()=>{render();kick();});
+ tidy().then(()=>{render();kick();});
 }
