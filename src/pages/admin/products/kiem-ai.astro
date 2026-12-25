@@ -1,0 +1,56 @@
+---
+// Admin → Sản phẩm → Kiểm AI phân loại (Hải 2026-12-25): the classification
+// checklist, and a dry run of it on the products already in the shop, so the
+// owner can see how often the AI's group matches the group he chose before he
+// relies on it. Reads only: nothing here changes a product.
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { CHECKLIST, FALLBACK_GROUP, GROUP_LABELS } from '../../../features/integrations/nt-classify-core';
+import { parseGroups, SKU_GROUPS_KEY } from '../../../features/products/skuCode';
+
+const [{ results: rows }, groupsRow] = await Promise.all([
+  env.DB.prepare(`SELECT p.public_id, p.name, p.active, s.sku,
+     (SELECT c.public_id FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=p.id ORDER BY c.id LIMIT 1) cat_id,
+     (SELECT c.name FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=p.id ORDER BY c.id LIMIT 1) cat_name
+   FROM products p LEFT JOIN nt_skus s ON s.product_id=p.public_id AND s.kind='product'
+   WHERE p.public_id IS NOT NULL AND p.name NOT LIKE '[QA tự động]%'
+     AND (p.image_key IS NOT NULL OR EXISTS (SELECT 1 FROM product_images i WHERE i.product_id=p.id))
+   ORDER BY s.sku LIMIT 200`).all<{ public_id: string; name: string; active: number; sku: string | null; cat_id: string | null; cat_name: string | null }>(),
+  env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind(SKU_GROUPS_KEY).first<{ value: string }>(),
+]);
+const groups = parseGroups(groupsRow?.value);
+---
+<AdminLayout title="Kiểm AI phân loại" active="products">
+  <h1 class="font-serif text-2xl">Checklist phân loại bình</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">AI xem ảnh và trả lời lần lượt 4 câu dưới đây. Câu đầu tiên trả lời <strong>có</strong> quyết định nhóm; cả 4 câu đều <strong>không</strong> thì vào nhóm {GROUP_LABELS[FALLBACK_GROUP]}. AI <strong>không chắc</strong> ở câu quyết định thì không gợi ý nhóm, bạn chọn tay.</p>
+  <ol class="mt-3 max-w-2xl list-decimal space-y-2 pl-5 text-sm">
+    {CHECKLIST.map((c) => (
+      <li><strong>{c.label}</strong> Có → <strong>{GROUP_LABELS[c.group]}</strong>.<br /><span class="text-xs text-muted">Cách nhìn: {c.look}</span></li>
+    ))}
+    <li class="list-none -ml-5 text-sm">Cả 4 câu không → <strong>{GROUP_LABELS[FALLBACK_GROUP]}</strong> (men trơn, men phun, men sôi, vân vuốt, dáng vặn tay).</li>
+  </ol>
+  <p class="mt-3 max-w-2xl text-sm">Tên gợi ý theo mẫu tên shop đang dùng: loại món + dáng + kỹ thuật + hoa văn (hoặc màu men khi bình trơn). Ví dụ: Bình đắp nổi hoa đào, Bình lồng đèn men trắng chấm nâu, Đôi bình đắp nổi hoa vàng.</p>
+
+  <h2 class="mt-8 font-serif text-xl">Thử AI trên {rows.length} sản phẩm đang có</h2>
+  <p class="mt-1 max-w-2xl text-sm text-muted">AI xem ảnh web của từng sản phẩm, lần lượt từng món (khoảng 8 giây một món để không hết lượt miễn phí), rồi so nhóm AI chọn với nhóm bạn đang xếp. Không thay đổi sản phẩm nào.</p>
+  <button type="button" id="nt-check-run" class="mt-3 rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover">Chạy thử</button>
+  <p id="nt-check-score" aria-live="polite" class="mt-3 text-sm font-medium"></p>
+  <div class="mt-3 overflow-x-auto">
+    <table class="w-full min-w-[640px] text-left text-sm">
+      <thead class="border-b border-line text-xs text-muted"><tr><th class="py-2 pr-3">Mã</th><th class="pr-3">Tên đang dùng</th><th class="pr-3">Nhóm đang xếp</th><th class="pr-3">AI chọn nhóm</th><th class="pr-3">Tên AI gợi ý</th><th>Kết quả</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr class="border-b border-line align-top" data-product={r.public_id} data-cat={r.cat_id ?? ''} data-group={r.cat_id ? groups[r.cat_id] ?? '' : ''}>
+            <td class="py-2 pr-3 whitespace-nowrap">{r.sku ?? ''}{r.active ? '' : ' (ẩn)'}</td>
+            <td class="pr-3">{r.name}</td>
+            <td class="pr-3">{r.cat_name ?? 'Chưa xếp'}</td>
+            <td class="pr-3" data-ai-group></td>
+            <td class="pr-3" data-ai-name></td>
+            <td data-ai-result></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <script is:inline type="module" src="/nt-media/classify-check.mjs"></script>
+</AdminLayout>

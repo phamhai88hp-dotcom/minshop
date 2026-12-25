@@ -22,11 +22,14 @@ export interface AiRequest {
   schema: Record<string, unknown>;
   /** Optional small JPEG/WebP for vision tasks, base64 without a data: prefix. */
   image?: { mime: string; base64: string };
+  /** Several photos of the same item (checklist classification); used instead of `image` when set. */
+  images?: Array<{ mime: string; base64: string }>;
   /** Caller's check of the answer; a rejected answer moves on to the next provider. */
   accept?: (data: unknown) => boolean;
 }
 export interface AiResult { provider: string; data: unknown }
 type Fetcher = typeof fetch;
+const photosOf = (req: AiRequest) => req.images?.length ? req.images : req.image ? [req.image] : [];
 
 export class AiUnavailable extends Error {
   constructor(readonly code: string) { super(code); }
@@ -60,7 +63,7 @@ export function hasVisionProvider(keys: AiKeys): boolean {
 
 async function callGemini(slot: Extract<Slot, { kind: 'gemini' }>, req: AiRequest, fetcher: Fetcher): Promise<unknown> {
   const parts: unknown[] = [];
-  if (req.image) parts.push({ inlineData: { mimeType: req.image.mime, data: req.image.base64 } });
+  for (const img of photosOf(req)) parts.push({ inlineData: { mimeType: img.mime, data: img.base64 } });
   parts.push({ text: req.prompt });
   const r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${slot.model}:generateContent`, {
     method: 'POST',
@@ -80,8 +83,9 @@ async function callGemini(slot: Extract<Slot, { kind: 'gemini' }>, req: AiReques
 }
 
 async function callGroq(slot: Extract<Slot, { kind: 'groq' }>, req: AiRequest, fetcher: Fetcher): Promise<unknown> {
-  const user: unknown = req.image
-    ? [{ type: 'text', text: req.prompt }, { type: 'image_url', image_url: { url: `data:${req.image.mime};base64,${req.image.base64}` } }]
+  const photos = photosOf(req);
+  const user: unknown = photos.length
+    ? [{ type: 'text', text: req.prompt }, ...photos.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.base64}` } }))]
     : req.prompt;
   const r = await fetcher('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
@@ -116,8 +120,9 @@ async function callWorkersAi(slot: Extract<Slot, { kind: 'workers-ai' }>, req: A
 /** Try each free provider in turn. Throws AiUnavailable('ai_all_failed') (or
  * 'ai_all_cooldown') when none gave a usable answer; the log lists each try. */
 export async function generateJson(req: AiRequest, keys: AiKeys, fetcher: Fetcher = fetch): Promise<AiResult> {
-  const slots = buildSlots(keys, Boolean(req.image), Boolean(env.AI));
-  if (!slots.length) throw new AiUnavailable(req.image ? 'ai_no_vision_provider' : 'ai_not_configured');
+  const vision = photosOf(req).length > 0;
+  const slots = buildSlots(keys, vision, Boolean(env.AI));
+  if (!slots.length) throw new AiUnavailable(vision ? 'ai_no_vision_provider' : 'ai_not_configured');
   const tried: string[] = [];
   for (const slot of slots) {
     if (await slotCooling(slot)) { tried.push(slot.id + '=cooldown'); continue; }

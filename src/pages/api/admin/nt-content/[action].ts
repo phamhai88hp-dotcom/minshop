@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { approveDraft, draftStatus, DraftError, fillFromNotes, generateDraft, queueDraft, rejectDraft, saveNotes } from '../../../../features/integrations/nt-content';
+import { approveDraft, checkPhotos, classifyPhotos, classifyProduct, draftStatus, DraftError, fillFromNotes, generateDraft, queueDraft, rejectDraft, saveNotes } from '../../../../features/integrations/nt-content';
 import { json, readJson } from '../../../../features/integrations/nt-media-core.mjs';
 export const prerender = false;
 
@@ -9,7 +9,8 @@ const validId = (v: unknown) => Number.isSafeInteger(Number(v)) && Number(v) > 0
 export const POST: APIRoute = async ({ request, url, params, locals }) => {
   try {
     if (request.headers.get('origin') !== url.origin) return json({ error: 'Yêu cầu khác nguồn bị từ chối.' }, 403);
-    const m = await readJson(request, 32768);
+    // Photos for the checklist come resized by the browser (≤3 × ~300 KB base64).
+    const m = await readJson(request, params.action === 'classify' ? 1_300_000 : 32768);
     switch (params.action) {
       // Save the owner's free text and draft right away (one Gemini call).
       case 'compose': {
@@ -36,6 +37,12 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
       case 'extract':
         if (typeof m.notes !== 'string') return json({ error: 'Thiếu mô tả.' }, 400);
         return json(await fillFromNotes(m.notes));
+      // Checklist phân loại + tên gợi ý from 1–3 photos: suggestions only, writes nothing.
+      case 'classify':
+        return json(await classifyPhotos(checkPhotos(m.photos)));
+      // Same checklist on a product already in the shop (Kiểm AI phân loại page): reads only.
+      case 'classify-product':
+        return json(await classifyProduct(String(m.product_id ?? '')));
       case 'approve':
         if (!validId(m.id)) return json({ error: 'Bản nháp không hợp lệ.' }, 400);
         await approveDraft(Number(m.id), m);

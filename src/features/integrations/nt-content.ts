@@ -9,6 +9,10 @@ import {
   CONTENT_SCHEMA, CONTENT_SYSTEM, contentPrompt, draftFlags, factsKey, missingFacts, parseDraft, templateDraft, webDescription,
   type ContentFacts, type DraftText,
 } from './nt-content-core';
+import {
+  buildSuggestion, categoryForGroup, CLASSIFY_SCHEMA, CLASSIFY_SYSTEM, classifyPrompt, nameClashes, parseObservation, type Suggestion,
+} from './nt-classify-core';
+import { parseGroups, SKU_GROUPS_KEY } from '../products/skuCode';
 
 const ITEM = /^[A-Za-z0-9_-]{8,100}$/;
 const MAX_ATTEMPTS = 3;
@@ -258,4 +262,80 @@ export async function draftStatus(id: number): Promise<{ state: string; attempts
   const row = await env.DB.prepare('SELECT state,attempts,error_code FROM nt_content_drafts WHERE id=?').bind(id).first<{ state: string; attempts: number; error_code: string | null }>();
   if (!row) throw new DraftError(404, 'Không tìm thấy bản nháp.');
   return { state: row.state, attempts: row.attempts, error: row.error_code };
+}
+
+// ---------------------------------------------------------------------------
+// Checklist phân loại bình + tên gợi ý từ ảnh (Hải 2026-12-25). Suggestions
+// only: nothing is written; the product form is the review step.
+
+export interface ClassifyResult extends Suggestion {
+  provider: string;
+  category_id: string | null;
+  /** Products already in the shop with exactly this name. */
+  same_name: number;
+}
+
+const IMG_MIME = /^image\/(jpeg|png|webp)$/;
+const MAX_PHOTOS = 3;
+const MAX_PHOTO_B64 = 400_000; // ~300 KB each; the browser sends ≤1024 px JPEGs
+
+/** Validate photos sent by the product form (base64, no data: prefix). */
+export function checkPhotos(raw: unknown): Array<{ mime: string; base64: string }> {
+  if (!Array.isArray(raw) || !raw.length) throw new DraftError(400, 'Chưa có ảnh để AI xem. Chọn ảnh hoặc video trước.');
+  const out: Array<{ mime: string; base64: string }> = [];
+  for (const p of raw.slice(0, MAX_PHOTOS)) {
+    const mime = String((p as { mime?: unknown })?.mime ?? '');
+    const b64 = String((p as { base64?: unknown })?.base64 ?? '');
+    if (!IMG_MIME.test(mime) || !b64 || b64.length > MAX_PHOTO_B64 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) throw new DraftError(400, 'Ảnh gửi lên không hợp lệ hoặc quá lớn. Chọn lại ảnh.');
+    out.push({ mime, base64: b64 });
+  }
+  return out;
+}
+
+async function classifyContext(): Promise<{ groups: Record<string, string>; names: string[] }> {
+  const [g, n] = await Promise.all([
+    env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind(SKU_GROUPS_KEY).first<{ value: string }>(),
+    env.DB.prepare('SELECT name FROM products LIMIT 2000').all<{ name: string }>(),
+  ]);
+  return { groups: parseGroups(g?.value), names: (n.results ?? []).map((r) => r.name) };
+}
+
+/** Run the checklist on 1–3 photos of one item. `skipName` leaves the item's own row out of the same-name count. */
+export async function classifyPhotos(photos: Array<{ mime: string; base64: string }>, fetcher: typeof fetch = fetch, skipName?: string): Promise<ClassifyResult> {
+  const { config } = await loadMediaConfig().catch(() => ({ config: {} as AiKeys }));
+  let out: AiResult;
+  try {
+    out = await generateJson({ system: CLASSIFY_SYSTEM, prompt: classifyPrompt(photos.length), images: photos, schema: CLASSIFY_SCHEMA as unknown as Record<string, unknown>, accept: (d) => parseObservation(d) !== null },
+      { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
+  } catch (err) {
+    if (err instanceof AiUnavailable) {
+      throw new DraftError(503, err.code === 'ai_no_vision_provider'
+        ? 'Chưa có AI xem được ảnh. Vào Nạp ảnh gốc → Thiết lập kết nối để thêm Gemini key.'
+        : 'AI xem ảnh tạm hết lượt miễn phí. Chọn nhóm và gõ tên tay, hoặc thử lại sau ít phút.');
+    }
+    throw err;
+  }
+  const obs = parseObservation(out.data);
+  if (!obs) throw new DraftError(502, 'AI trả kết quả không đọc được. Bấm thử lại một lần nữa.');
+  const s = buildSuggestion(obs);
+  const { groups, names } = await classifyContext();
+  const others = skipName == null ? names : names.filter((n, i) => i !== names.indexOf(skipName));
+  return { ...s, provider: out.provider, category_id: categoryForGroup(s.group, groups), same_name: s.name ? nameClashes(s.name, others) : 0 };
+}
+
+/**
+ * Admin → Sản phẩm → Kiểm AI phân loại: run the checklist on a product that is
+ * already in the shop (its first web photos) so the owner can compare the AI's
+ * group with the group he chose. Reads only.
+ */
+export async function classifyProduct(publicId: string, fetcher: typeof fetch = fetch): Promise<ClassifyResult & { current_category: string | null }> {
+  if (!/^prod_[A-Za-z0-9]{6,40}$/.test(publicId)) throw new DraftError(400, 'Sản phẩm không hợp lệ.');
+  const p = await env.DB.prepare('SELECT id,name,image_key FROM products WHERE public_id=?').bind(publicId).first<{ id: number; name: string; image_key: string | null }>();
+  if (!p) throw new DraftError(404, 'Không tìm thấy sản phẩm.');
+  const { results } = await env.DB.prepare('SELECT image_key FROM product_images WHERE product_id=? ORDER BY position, id LIMIT 3').bind(p.id).all<{ image_key: string }>();
+  const keys = [...new Set([p.image_key, ...results.map((r) => r.image_key)].filter((k): k is string => !!k))].slice(0, 2);
+  const photos = (await Promise.all(keys.map((k) => productThumb(k)))).filter((x): x is { mime: string; base64: string } => !!x);
+  if (!photos.length) throw new DraftError(409, 'Sản phẩm chưa có ảnh web để AI xem.');
+  const cat = await env.DB.prepare('SELECT c.public_id FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=? ORDER BY c.id LIMIT 1').bind(p.id).first<{ public_id: string }>();
+  return { ...(await classifyPhotos(photos, fetcher, p.name)), current_category: cat?.public_id ?? null };
 }

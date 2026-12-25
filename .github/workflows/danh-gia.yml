@@ -147,6 +147,18 @@ jobs:
         run: |
           node ux-audit/audit.mjs --base "$BASE_URL" --out /tmp/danh-gia --user "$QA_ADMIN_USER" --password-env QA_ADMIN_PASSWORD \
             --suites "$SUITES" --pages "$PAGES" --tasks "$TASKS" $([ "$WRITE" = true ] && echo --write)
+      # The deploy gate's Admin test (iPhone + Android, real Drive) on this PR's
+      # preview BEFORE merge: PR 63 met it only after merging and had to be
+      # removed again (2026-12-25). QA data is marked and cleaned by its teardown.
+      - name: Admin end-to-end test on the PR preview (iPhone + Android)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && env.BROWSER == 'true' && steps.preview.outputs.url != '' }}
+        working-directory: e2e
+        env:
+          CI: 'true'
+          QA_BASE_URL: ${{ steps.preview.outputs.url }}
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+        run: npx playwright install --with-deps webkit && npx playwright test tests/admin.spec.ts
       - name: Scores
         if: always()
         run: |
