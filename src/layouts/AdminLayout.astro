@@ -139,6 +139,7 @@ const currentLabel = flat.find((n) => n.key === active)?.label ?? ({ account: 'T
 // Phone bottom bar: the four things done most from a phone, plus "Thêm" which
 // opens everything else. Items the user can't open are skipped.
 const canProducts = can(adminUser, 'products');
+const canMedia = can(adminUser, 'media');
 const tabs = [home, ...['products', 'orders'].map((k) => flat.find((n) => n.key === k)).filter((n): n is NavItem => !!n)];
 const tabKeys = new Set(tabs.map((t) => t.key));
 const onOtherSection = !!active && !tabKeys.has(active) && active !== 'dashboard';
@@ -380,5 +381,28 @@ const ICONS: Record<string, string> = {
         <slot />
       </main>
     </div>
+
+    {/* ── Background uploads (public/nt-media/upload-queue.mjs) ──────────
+        Files picked in a form keep going to Google Drive on every Admin page;
+        this bar shows them, above the phone's tab bar. */}
+    {canMedia && (
+      <section
+        id="nt-upload-bar"
+        hidden
+        aria-label="Tải ảnh và video"
+        class="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-30 rounded-xl border border-line bg-surface p-3 text-sm shadow-lg sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-96"
+      >
+        <p data-upload-title aria-live="polite" class="font-medium"></p>
+        <progress data-upload-progress max="100" value="0" aria-label="Tiến độ tải" class="mt-1 h-1.5 w-full appearance-none overflow-hidden rounded-full bg-line [&::-moz-progress-bar]:bg-clay [&::-webkit-progress-bar]:bg-line [&::-webkit-progress-value]:bg-clay"></progress>
+        <p data-upload-note class="mt-1 text-xs text-muted"></p>
+        <div data-upload-actions hidden class="mt-2 flex gap-2">
+          <button type="button" data-upload-retry class="nt-btn">Thử lại</button>
+          <button type="button" data-upload-drop class="rounded-md border border-line px-4 py-2 text-sm">Bỏ file lỗi</button>
+        </div>
+      </section>
+    )}
+    {/* Loaded only while files are waiting (the queue keeps this flag), so
+        ordinary page loads pay nothing for it. */}
+    {canMedia && <script is:inline type="module">if (localStorage.getItem('nt-uploads')) import('/nt-media/upload-queue.mjs');</script>}
   </body>
 </html>
