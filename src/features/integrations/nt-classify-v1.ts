@@ -454,7 +454,7 @@ export const CLASSIFY_SYSTEM = [
   'Chỉ dùng dấu hiệu quan sát được. Không nhìn thấy không có nghĩa là không có: không đủ góc nhìn thì NOT_OBSERVABLE, không trả NO.',
   'NO chỉ khi điều kiện quan sát phù hợp mà dấu hiệu không xuất hiện. Không mặc định: không đồng đều là vuốt tay, đồng đều là khuôn, họa tiết nổi là đắp tay, họa tiết màu là vẽ tay, bình nhám là không men.',
   'Không dùng giá, thương hiệu, xuất xứ, kích thước, độ đẹp, độ nặng hay chữ quảng cáo làm căn cứ. Không tự nhận độc bản, hoàn toàn thủ công, cao cấp. Không đưa ra phần trăm.',
-  'Mỗi dấu hiệu YES phải ghi source đúng một nhãn ảnh được cung cấp, vùng quan sát, mô tả ngắn và giải thích thay thế nếu có.',
+  'Mỗi dấu hiệu YES phải ghi source đúng một nhãn ảnh được cung cấp, vùng quan sát, mô tả ngắn và giải thích thay thế nếu có. Viết thật ngắn.',
   'Trả lời bằng tiếng Việt có dấu, ngắn gọn.',
 ].join('\n');
 
@@ -462,14 +462,14 @@ export function classifyPrompt(sources: readonly string[]): string {
   return [
     `Kèm theo là ${sources.length} ảnh của một sản phẩm, theo thứ tự có nhãn: ${sources.join(', ')}. Nhãn video_xx@mm:ss là ảnh tĩnh cắt từ video tại thời điểm đó, không phải video liên tục.`,
     '',
-    'Checklist (ghi một dòng cho MỖI mã; ảnh không cho thấy thì NOT_OBSERVABLE; không áp dụng thì NA):',
+    'Checklist. CHỈ ghi các mã bạn trả YES hoặc NO; mã nào ảnh không cho thấy hoặc không áp dụng thì BỎ QUA, hệ thống tự ghi NOT_OBSERVABLE (cho câu trả lời ngắn):',
     ...CHECKS.map((c) => `${c.id}: ${c.sign}${c.max ? ` (mức tối đa ${c.max})` : ''}`),
     '',
     'Mức bằng chứng: E3 trực tiếp/xác minh (video chế tác liên tục, hồ sơ đúng lô), E2 dấu hiệu phân biệt, E1 bổ trợ, E0 không có giá trị.',
     '',
     'Trả JSON:',
     '- product_count: số sản phẩm khác nhau làm chủ thể trong các ảnh.',
-    '- observations: mảng { check_id, status (YES|NO|NOT_OBSERVABLE|NA), evidence_level (E0-E3 hoặc null), source (nhãn ảnh hoặc null), region, description, alternative_explanation }.',
+    '- observations: mảng { check_id, status (YES|NO), evidence_level (E0-E3, null khi NO), source (nhãn ảnh), region (tối đa 6 chữ), description (tối đa 15 chữ), alternative_explanation (tối đa 12 chữ, null nếu không có) }.',
     '- primary_decoration: RELIEF | PAINTING | MINIMAL_RUSTIC | MIXED | OTHER | UNKNOWN, theo D01–D07 (điểm nhấn thị giác, chủ thể trang trí, chiều sâu, bố cục; tô màu lên hoa đắp nổi không làm thành PAINTING).',
     '- secondary_decorations: kỹ thuật phụ nhìn thấy (ví dụ "tô màu chi tiết đắp"), có thể rỗng.',
     '- relief_detail_forming: HAND_MODELED | MOLD_FORMED | MIXED | UNKNOWN | NA.',

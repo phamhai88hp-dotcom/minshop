@@ -8,7 +8,7 @@
 //  - A 429 parks only that provider/model for an hour, so the others keep
 //    working while one free quota is exhausted.
 import { env } from 'cloudflare:workers';
-import { buildSlots, cooldownKey, parseJsonText, schemaInstruction, type AiKeys, type Slot } from './nt-ai-chain';
+import { buildSlots, cooldownKey, parseJsonText, retryDelaySeconds, schemaInstruction, type AiKeys, type Slot } from './nt-ai-chain';
 
 export { DEFAULT_GEMINI_MODEL, type AiKeys } from './nt-ai-chain';
 
@@ -26,14 +26,23 @@ export interface AiRequest {
   images?: Array<{ mime: string; base64: string }>;
   /** Caller's check of the answer; a rejected answer moves on to the next provider. */
   accept?: (data: unknown) => boolean;
+  /** Per-call wait; long answers (the classification rule book) need more than the default. */
+  timeoutMs?: number;
+  /** Wait for the whole chain, so a phone is never kept waiting past it (each call gets what is left). */
+  totalMs?: number;
 }
 export interface AiResult { provider: string; data: unknown }
 type Fetcher = typeof fetch;
 const photosOf = (req: AiRequest) => req.images?.length ? req.images : req.image ? [req.image] : [];
 
 export class AiUnavailable extends Error {
+  /** Every provider tried, as "slot=code" (no keys, no content): shown to the owner on failure. */
+  tried: string[] = [];
+  /** Seconds the provider asked us to wait (429 RetryInfo), when it said. */
+  retryAfterS: number | null = null;
   constructor(readonly code: string) { super(code); }
 }
+
 
 async function runtimeGet(key: string): Promise<string | null> {
   const row = await env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind(key).first<{ value: string }>();
@@ -68,7 +77,7 @@ async function callGemini(slot: Extract<Slot, { kind: 'gemini' }>, req: AiReques
   const r = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${slot.model}:generateContent`, {
     method: 'POST',
     redirect: 'manual',
-    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    signal: AbortSignal.timeout(req.timeoutMs ?? CALL_TIMEOUT_MS),
     headers: { 'content-type': 'application/json', 'x-goog-api-key': slot.key },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: req.system }] },
@@ -76,7 +85,11 @@ async function callGemini(slot: Extract<Slot, { kind: 'gemini' }>, req: AiReques
       generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: req.schema },
     }),
   });
-  if (r.status === 429) throw new AiUnavailable('quota');
+  if (r.status === 429) {
+    const e = new AiUnavailable('quota');
+    e.retryAfterS = retryDelaySeconds(await r.json().catch(() => null));
+    throw e;
+  }
   if (!r.ok) throw new AiUnavailable('http_' + r.status);
   const body = (await r.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
   return parseJsonText(body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '');
@@ -90,7 +103,7 @@ async function callGroq(slot: Extract<Slot, { kind: 'groq' }>, req: AiRequest, f
   const r = await fetcher('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     redirect: 'manual',
-    signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    signal: AbortSignal.timeout(req.timeoutMs ?? CALL_TIMEOUT_MS),
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + slot.key },
     body: JSON.stringify({
       model: slot.model,
@@ -124,20 +137,31 @@ export async function generateJson(req: AiRequest, keys: AiKeys, fetcher: Fetche
   const slots = buildSlots(keys, vision, Boolean(env.AI));
   if (!slots.length) throw new AiUnavailable(vision ? 'ai_no_vision_provider' : 'ai_not_configured');
   const tried: string[] = [];
+  const until = req.totalMs ? Date.now() + req.totalMs : Infinity;
   for (const slot of slots) {
     if (await slotCooling(slot)) { tried.push(slot.id + '=cooldown'); continue; }
+    const left = until - Date.now();
+    if (left < 8000) { tried.push(slot.id + '=timeout'); continue; }
+    const call = Number.isFinite(left) ? { ...req, timeoutMs: Math.min(req.timeoutMs ?? CALL_TIMEOUT_MS, left) } : req;
     try {
-      const data = slot.kind === 'gemini' ? await callGemini(slot, req, fetcher)
-        : slot.kind === 'groq' ? await callGroq(slot, req, fetcher)
-        : await callWorkersAi(slot, req);
+      const data = slot.kind === 'gemini' ? await callGemini(slot, call, fetcher)
+        : slot.kind === 'groq' ? await callGroq(slot, call, fetcher)
+        : await callWorkersAi(slot, call);
       if (req.accept && !req.accept(data)) { tried.push(slot.id + '=bad_shape'); continue; }
       return { provider: slot.id, data };
     } catch (err) {
       const code = err instanceof AiUnavailable ? err.code : err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : err instanceof SyntaxError ? 'bad_json' : 'error';
-      if (code === 'quota') await runtimeSet(cooldownKey(slot.id), String(Date.now() + COOLDOWN_MS)).catch(() => {});
+      // A per-minute limit says how long to wait; park the slot that long (at
+      // least a minute), not the full hour kept for an exhausted daily quota.
+      if (code === 'quota') {
+        const wait = err instanceof AiUnavailable && err.retryAfterS != null && err.retryAfterS < 600 ? Math.max(60, err.retryAfterS) * 1000 : COOLDOWN_MS;
+        await runtimeSet(cooldownKey(slot.id), String(Date.now() + wait)).catch(() => {});
+      }
       tried.push(slot.id + '=' + code);
     }
   }
   console.error(JSON.stringify({ event: 'nt_ai_all_failed', tried }));
-  throw new AiUnavailable(tried.every((t) => t.endsWith('=cooldown')) ? 'ai_all_cooldown' : 'ai_all_failed');
+  const out = new AiUnavailable(tried.every((t) => t.endsWith('=cooldown') || t.endsWith('=quota')) ? 'ai_all_cooldown' : 'ai_all_failed');
+  out.tried = tried;
+  throw out;
 }
