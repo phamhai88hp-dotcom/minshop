@@ -1,9 +1,8 @@
-// "Thêm sản phẩm mới": save the product (the SKU must exist), hand the picked
-// photos/videos to the background queue and go back to the list at once. The
-// upload to Google Drive, web photos and the AI description follow by themselves.
+// "Thêm sản phẩm mới": save the product first (the SKU must exist), then send
+// the picked photos/videos straight to Google Drive, then say "Đã lưu" and go
+// back to the list. Web photos and the AI description follow in the background.
 // Without picked files the form submits exactly as before.
 import {uploadOriginals} from './upload-originals.mjs';
-import {discard,enqueue,stage} from './upload-queue.mjs';
 import {extractFrames} from './video-frames.mjs';
 const input=document.getElementById('nt-originals');
 const form=input?.closest('form');
@@ -39,20 +38,7 @@ async function showFrames(){
   }catch(err){note.textContent=video.name+': không lấy được ảnh trên máy này ('+err.message+'). Video gốc vẫn được tải lên.';}
  }
 }
-// Picked files are copied into the background queue while the form is being
-// filled in, so Save does not have to wait for them.
-const staged=new Map(); // File → Promise<queue id | null> (null: this browser can't keep it)
-let copying=Promise.resolve();
-function keep(file){
- if(!staged.has(file)){const id=copying.then(()=>stage(file)).catch(()=>null);staged.set(file,id);copying=id;}
- return staged.get(file);
-}
-function stagePicked(){
- const now=new Set(input.files);
- for(const [file,id] of staged)if(!now.has(file)){staged.delete(file);id.then(v=>v&&discard(v)).catch(()=>{});}
- for(const file of now)keep(file);
-}
-if(input)input.addEventListener('change',()=>{showFrames();stagePicked();});
+if(input)input.addEventListener('change',()=>{showFrames();});
 const pickedFrames=()=>frames.filter(f=>f.box.checked).map(f=>f.file);
 if(form&&input)form.addEventListener('submit',async ev=>{
  if(!input.files.length&&!pickedFrames().length)return;
@@ -63,21 +49,16 @@ if(form&&input)form.addEventListener('submit',async ev=>{
  const log=t=>{$('nt-originals-log').textContent+=t+'\n';};
  try{
   status('Đang lưu sản phẩm…');
-  const files=[...input.files,...pickedFrames()];
   const data=new FormData(form);data.set('_after','compose');
   const r=await fetch(form.action,{method:'POST',body:data,credentials:'same-origin'});
   const url=new URL(r.url);
   const item=url.searchParams.get('created')||url.searchParams.get('item');
   if(!r.ok||!item){location.href=r.url;return;}
   saved=r.url;
-  status('Đã lưu. Đang chuyển ảnh và video sang tải ngầm…');
-  const ids=[],direct=[];
-  for(const f of files){const id=await keep(f);if(id&&await enqueue([id],item))ids.push(id);else direct.push(f);}
-  if(!direct.length){location.href=r.url;return;}
-  // This browser can't keep the files (full or private storage): upload while the page waits.
   const bar=$('nt-originals-progress');bar.classList.remove('hidden');
-  const {ok,failed}=await uploadOriginals(item,direct,{log,progress:(name,phase,n,t)=>{bar.value=Math.floor(n/t*100)||0;status('Giữ trang này mở: '+name+' · '+phase+' '+bar.value+'%');}});
-  status(failed?`Đã lưu sản phẩm. ${ok+ids.length}/${files.length} file lên Drive; file lỗi có thể tải lại ở mục Nạp ảnh gốc.`:'Đã lưu. Ảnh và mô tả sẽ tự lên web sau vài phút, bạn không cần chờ ở đây.');
+  const files=[...input.files,...pickedFrames()];
+  const {ok,failed}=await uploadOriginals(item,files,{log,progress:(name,phase,n,t)=>{bar.value=Math.floor(n/t*100)||0;status(name+' · '+phase+' '+bar.value+'%');}});
+  status(failed?`Đã lưu sản phẩm. ${ok}/${files.length} file lên Drive; file lỗi có thể tải lại ở mục Nạp ảnh gốc.`:'Đã lưu. Ảnh và mô tả sẽ tự lên web sau vài phút, bạn không cần chờ ở đây.');
   if(!failed)setTimeout(()=>{location.href=r.url;},1500);
   else{const a=document.createElement('a');a.href=r.url;a.textContent='Về danh sách sản phẩm';a.className='underline';$('nt-originals-status').append(' ',a);}
  }catch(err){

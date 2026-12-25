@@ -8,8 +8,8 @@ export async function transfer(file,session,{fetcher=fetch,progress=()=>{},sleep
  let offset=0,retries=0,probe=true;
  while(true){
  try{const end=Math.min(offset+CHUNK,file.size);
- const r=probe?await put(new Blob([]),"bytes */"+file.size):await put(await file.slice(offset,end),"bytes "+offset+"-"+(end-1)+"/"+file.size);
- if(r.status===200||r.status===201){await r.arrayBuffer?.().catch(()=>{});progress(file.size,file.size);return;}
+ const r=probe?await put(new Blob([]),"bytes */"+file.size):await put(file.slice(offset,end),"bytes "+offset+"-"+(end-1)+"/"+file.size);
+ if(r.status===200||r.status===201){progress(file.size,file.size);return;}
  if(r.status===404||r.status===410)throw Object.assign(Error("Upload session expired"),{expired:true});
  if(r.status===308){const next=uploadedOffset(r,file.size);if(next===file.size){if(++retries>5)throw Object.assign(Error("Drive did not confirm completion"),{fatal:true});probe=true;await sleep(500);continue;}if(!probe&&next<=offset){if(++retries>5)throw Object.assign(Error("Drive made no upload progress; retry"),{fatal:true});}else if(next>offset)retries=0;offset=next;probe=false;progress(offset,file.size);continue;}
  if(r.status!==429&&r.status<500)throw Object.assign(Error("Drive refused upload: "+r.status),{fatal:true});

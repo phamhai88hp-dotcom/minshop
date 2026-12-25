@@ -46,7 +46,7 @@ async function ensureIntakeFolders(access:string,parent:string){
  }
 }
 
-export const POST:APIRoute=async({request,url,params,cookies,redirect,locals})=>{
+export const POST:APIRoute=async({request,url,params,cookies,redirect})=>{
  try{
  if(request.headers.get('origin')!==url.origin)throw fail(403,'Yêu cầu khác nguồn bị từ chối.');
  const action=params.action;
@@ -96,11 +96,7 @@ export const POST:APIRoute=async({request,url,params,cookies,redirect,locals})=>
   config.agentToken=random();await saveMediaConfig(config,cipher);return json({token:config.agentToken});
  }
  const e=await coreEnvironment();
- if(action==='start'){const item=await catalogItem(String(m.item_id??''));
-  // Finish even if the page moves on mid-call, so the session is stored and the
-  // next Admin page continues it (public/nt-media/upload-queue.mjs).
-  const started=startUpload(e,m,item,url.origin);locals.cfContext?.waitUntil(started.catch(()=>{}));
-  return json(await started);}
+ if(action==='start'){const item=await catalogItem(String(m.item_id??''));return json(await startUpload(e,m,item,url.origin));}
  if(action==='finish')return json(await finishUpload(e,m.id));
  if(action==='publish'){if(m.confirm!==true)throw fail(400,'Cần xác nhận duyệt ảnh.');return json(await publishWebImage(String(m.id??'')));}
  return json({error:'Not found'},404);

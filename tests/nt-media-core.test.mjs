@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {sha256File} from '../public/nt-media/sha256.mjs';
-import {readRange} from '../public/nt-media/upload-store.mjs';
 import {transfer,CHUNK} from '../public/nt-media/transfer.mjs';
 import {startUpload,finishUpload,authorized,checkScope,publishable,commitReview,readJson,slugify,libraryFileName,productFolderName,fileExt} from '../src/features/integrations/nt-media-core.mjs';
 const pid='11111111-1111-4111-8111-111111111111',aid='22222222-2222-4222-8222-222222222222',rid='33333333-3333-4333-8333-333333333333',job='44444444-4444-4444-8444-444444444444';
@@ -55,18 +54,6 @@ test('integrity mismatch prevents AI enqueue',async()=>{
 test('streaming checksum matches native SHA256 across chunk boundaries',async()=>{
  for(const n of [0,1,55,56,63,64,65,4194303,4194304,4194305]){
  const buf=Buffer.alloc(n,115);assert.equal(await sha256File(new Blob([buf])),createHash('sha256').update(buf).digest('hex'));}
-});
-test('checksum continues from a saved step after a page change',async()=>{
- const buf=Buffer.alloc(9*1024*1024+7,'gốm'),steps=[];
- const whole=await sha256File(new Blob([buf]),()=>{},{save:s=>{steps.push(s);}});
- assert.equal(whole,createHash('sha256').update(buf).digest('hex'));assert.equal(steps.length,2);
- for(const state of steps)assert.equal(await sha256File(new Blob([buf]),()=>{},{state}),whole);
-});
-test('queued file pieces read back as the original bytes',async()=>{
- const buf=Buffer.from(Array.from({length:25},(_,i)=>i)),part=async i=>i<3?Uint8Array.from(buf.subarray(i*10,i*10+10)).buffer:undefined;
- for(const [a,b] of [[0,25],[0,10],[3,7],[8,23],[10,20],[20,25],[5,5]])
-  assert.deepEqual(Buffer.from(await (await readRange(part,a,b,10)).arrayBuffer()),buf.subarray(a,b));
- await assert.rejects(readRange(async()=>undefined,0,5,10),e=>e.lost===true);
 });
 test('direct transfer probes after network failure and resumes remaining bytes',async()=>{
  const file=new Blob([new Uint8Array(CHUNK+12)]);let phase=0;
