@@ -91,6 +91,20 @@ function kick(){
 async function tidy(){
  try{for(const j of await listJobs())if((j.state==='done'&&Date.now()-j.doneAt>DONE_MS)||(j.state==='draft'&&Date.now()-j.at>DRAFT_MS))await removeJob(j.id);}catch{}
 }
+// Keep the screen on while files go up: a phone that locks itself, or an
+// iPhone that leaves the page, pauses the upload until Admin is open again.
+const canHold='wakeLock' in navigator;
+let screenLock=null,asking=false;
+async function holdScreen(on){
+ if(!canHold)return;
+ try{
+  if(on&&!screenLock&&!asking&&document.visibilityState==='visible'){
+   asking=true;
+   try{screenLock=await navigator.wakeLock.request("screen");screenLock.addEventListener("release",()=>{screenLock=null;});}
+   finally{asking=false;}
+  }else if(!on&&screenLock){const s=screenLock;screenLock=null;await s.release();}
+ }catch{screenLock=null;} // refused (battery saver, not allowed): upload goes on as before
+}
 const count=n=>n+' file';
 async function render(){
  if(!bar)return;
@@ -108,7 +122,7 @@ async function render(){
  const text={
   failed:[`${count(failed.length)} chưa tải lên được`,failed.map(j=>`${j.name}: ${j.why}`).join('. ')+'.'],
   waiting:[`Đang chờ tải ${count(queued.length)}`,(wait.get(queued[0]?.id)?.why??'')+'. Web sẽ tự thử lại.'],
-  busy:[`Đang tải ngầm ${count(queued.length)} · ${checking?'đang kiểm tra file':pct+'%'}`,'Bạn cứ làm việc khác trong Admin. Nếu thoát ra, lần sau mở Admin sẽ tải tiếp.'],
+  busy:[`Đang tải ngầm ${count(queued.length)} · ${checking?'đang kiểm tra file':pct+'%'}`,(canHold?'Màn hình được giữ sáng tới khi tải xong. ':'')+'Bạn cứ làm việc khác trong Admin. Nếu thoát ra hoặc khoá máy, lần sau mở Admin sẽ tải tiếp.'],
   done:['Đã tải xong ảnh và video',''],
   idle:['',''],
  }[state];
@@ -116,6 +130,7 @@ async function render(){
  part('progress').hidden=state!=='busy';part('progress').value=checking?Math.floor(Math.max(...queued.map(j=>(j.hash?.off??0)/j.size))*100):pct;
  part('actions').hidden=state!=='failed';
  bar.hidden=state==='idle';bar.dataset.state=state;
+ holdScreen(state==='busy');
  // Room to scroll the page's last button out from under the bar.
  document.body.style.paddingBottom=bar.hidden?'':bar.offsetHeight+16+'px';
  if(state==='done')setTimeout(()=>tidy().then(render),DONE_MS+100);

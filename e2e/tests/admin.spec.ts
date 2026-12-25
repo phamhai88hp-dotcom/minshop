@@ -101,8 +101,9 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
 
   // 4. Bấm "Thêm sản phẩm mới": must leave the form (saved) or show an error, never sit silent.
   await form.getByRole('button', { name: 'Thêm sản phẩm mới' }).click();
-  // Saved = the description step (or the product list on a shop without the AI step).
-  const target = /\/admin\/(content-drafts\?item=.+created=1|products\/?$)/;
+  // Saved = the description step, or the product list (the server answers
+  // /admin/products?created=<id> when the form hands its files to the background queue).
+  const target = /\/admin\/(content-drafts\?item=.+created=1|products\/?(\?created=[^&#]+)?$)/;
   try {
     // Either the page moves on, or it says "Đã lưu" in place.
     await Promise.race([
