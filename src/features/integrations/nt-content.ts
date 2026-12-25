@@ -9,10 +9,8 @@ import {
   CONTENT_SCHEMA, CONTENT_SYSTEM, contentPrompt, draftFlags, factsKey, missingFacts, parseDraft, templateDraft, webDescription,
   type ContentFacts, type DraftText,
 } from './nt-content-core';
-import {
-  buildSuggestion, categoryForGroup, CLASSIFY_SCHEMA, CLASSIFY_SYSTEM, classifyPrompt, nameClashes, parseObservation, type Suggestion,
-} from './nt-classify-core';
 import { parseGroups, SKU_GROUPS_KEY } from '../products/skuCode';
+import { APPROVABLE, buildResult, CLASSIFY_SCHEMA, CLASSIFY_SYSTEM, classifyPrompt, nameClashes, RULE_VERSION, SOURCE_RE, type Code, type ResultJson } from './nt-classify-v1';
 
 const ITEM = /^[A-Za-z0-9_-]{8,100}$/;
 const MAX_ATTEMPTS = 3;
@@ -265,48 +263,59 @@ export async function draftStatus(id: number): Promise<{ state: string; attempts
 }
 
 // ---------------------------------------------------------------------------
-// Checklist phân loại bình + tên gợi ý từ ảnh (Hải 2026-12-25). Suggestions
-// only: nothing is written; the product form is the review step.
+// Phân loại gốm theo Bộ quy tắc v1.0 (Hải 2026-12-25). The AI proposes; the
+// owner approves. Nothing here changes a product or its categories.
 
-export interface ClassifyResult extends Suggestion {
-  provider: string;
-  category_id: string | null;
-  /** Products already in the shop with exactly this name. */
-  same_name: number;
+export interface ClassifyOutput {
+  provider: string; result: ResultJson; same_name: number; run_id: number | null;
+  /** New product only: the shop category to preselect (Hải 2026-12-25 "lần đầu up lên thì theo mặc định"). */
+  default_category?: { id: string; from: Code } | null;
 }
 
-const IMG_MIME = /^image\/(jpeg|png|webp)$/;
-const MAX_PHOTOS = 3;
-const MAX_PHOTO_B64 = 400_000; // ~300 KB each; the browser sends ≤1024 px JPEGs
+// v1.0 codes that already have a shop category (by its SKU group). KDN, BM and
+// OTH have none yet, so nothing is preselected for them.
+const SHOP_GROUP: Partial<Record<Code, string>> = { VDN: 'DN', VVT: 'VV' };
 
-/** Validate photos sent by the product form (base64, no data: prefix). */
-export function checkPhotos(raw: unknown): Array<{ mime: string; base64: string }> {
+async function defaultCategory(result: ResultJson): Promise<{ id: string; from: Code } | null> {
+  const c = result.classification;
+  const from = c.official_code !== 'UNK' ? c.official_code : c.candidate_codes[0];
+  const group = from ? SHOP_GROUP[from] : undefined;
+  if (!from || !group || c.confidence === 'UNKNOWN' || c.confidence === 'CONFLICT') return null;
+  const row = await env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind(SKU_GROUPS_KEY).first<{ value: string }>();
+  const ids = Object.entries(parseGroups(row?.value)).filter(([, g]) => g === group).map(([id]) => id);
+  return ids.length === 1 ? { id: ids[0], from } : null;
+}
+
+type Photo = { mime: string; base64: string; source: string };
+const IMG_MIME = /^image\/(jpeg|png|webp)$/;
+const MAX_PHOTOS = 4;
+const MAX_PHOTO_B64 = 400_000; // the browser sends ≤1024 px JPEGs, ~100–250 KB
+
+/** Photos from the product form: base64 (no data: prefix) with their label (image_01, video_01@00:03). */
+export function checkPhotos(raw: unknown): Photo[] {
   if (!Array.isArray(raw) || !raw.length) throw new DraftError(400, 'Chưa có ảnh để AI xem. Chọn ảnh hoặc video trước.');
-  const out: Array<{ mime: string; base64: string }> = [];
+  const out: Photo[] = [];
   for (const p of raw.slice(0, MAX_PHOTOS)) {
-    const mime = String((p as { mime?: unknown })?.mime ?? '');
-    const b64 = String((p as { base64?: unknown })?.base64 ?? '');
-    if (!IMG_MIME.test(mime) || !b64 || b64.length > MAX_PHOTO_B64 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) throw new DraftError(400, 'Ảnh gửi lên không hợp lệ hoặc quá lớn. Chọn lại ảnh.');
-    out.push({ mime, base64: b64 });
+    const o = (p ?? {}) as Record<string, unknown>;
+    const mime = String(o.mime ?? ''), b64 = String(o.base64 ?? ''), source = String(o.source ?? '');
+    if (!IMG_MIME.test(mime) || !b64 || b64.length > MAX_PHOTO_B64 || !/^[A-Za-z0-9+/]+=*$/.test(b64) || !SOURCE_RE.test(source)) {
+      throw new DraftError(400, 'Ảnh gửi lên không hợp lệ hoặc quá lớn. Chọn lại ảnh.');
+    }
+    if (out.some((x) => x.source === source)) throw new DraftError(400, 'Hai ảnh trùng nhãn. Chọn lại ảnh.');
+    out.push({ mime, base64: b64, source });
   }
   return out;
 }
 
-async function classifyContext(): Promise<{ groups: Record<string, string>; names: string[] }> {
-  const [g, n] = await Promise.all([
-    env.DB.prepare('SELECT value FROM nt_ai_runtime WHERE key=?').bind(SKU_GROUPS_KEY).first<{ value: string }>(),
-    env.DB.prepare('SELECT name FROM products LIMIT 2000').all<{ name: string }>(),
-  ]);
-  return { groups: parseGroups(g?.value), names: (n.results ?? []).map((r) => r.name) };
-}
-
-/** Run the checklist on 1–3 photos of one item. `skipName` leaves the item's own row out of the same-name count. */
-export async function classifyPhotos(photos: Array<{ mime: string; base64: string }>, fetcher: typeof fetch = fetch, skipName?: string): Promise<ClassifyResult> {
+async function runRules(photos: Photo[], productId: string | null, fetcher: typeof fetch): Promise<{ provider: string; result: ResultJson }> {
   const { config } = await loadMediaConfig().catch(() => ({ config: {} as AiKeys }));
+  const sources = photos.map((p) => p.source);
   let out: AiResult;
   try {
-    out = await generateJson({ system: CLASSIFY_SYSTEM, prompt: classifyPrompt(photos.length), images: photos, schema: CLASSIFY_SCHEMA as unknown as Record<string, unknown>, accept: (d) => parseObservation(d) !== null },
-      { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
+    out = await generateJson({
+      system: CLASSIFY_SYSTEM, prompt: classifyPrompt(sources), images: photos.map(({ mime, base64 }) => ({ mime, base64 })),
+      schema: CLASSIFY_SCHEMA as unknown as Record<string, unknown>, accept: (d) => buildResult(d, sources) !== null,
+    }, { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
   } catch (err) {
     if (err instanceof AiUnavailable) {
       throw new DraftError(503, err.code === 'ai_no_vision_provider'
@@ -315,27 +324,68 @@ export async function classifyPhotos(photos: Array<{ mime: string; base64: strin
     }
     throw err;
   }
-  const obs = parseObservation(out.data);
-  if (!obs) throw new DraftError(502, 'AI trả kết quả không đọc được. Bấm thử lại một lần nữa.');
-  const s = buildSuggestion(obs);
-  const { groups, names } = await classifyContext();
-  const others = skipName == null ? names : names.filter((n, i) => i !== names.indexOf(skipName));
-  return { ...s, provider: out.provider, category_id: categoryForGroup(s.group, groups), same_name: s.name ? nameClashes(s.name, others) : 0 };
+  const result = buildResult(out.data, sources, productId);
+  if (!result) throw new DraftError(502, 'AI trả kết quả không đọc được. Bấm thử lại một lần nữa.');
+  return { provider: out.provider, result };
+}
+
+async function sameName(name: string, skipProduct?: string): Promise<number> {
+  const { results } = await env.DB.prepare('SELECT name FROM products WHERE public_id IS NOT ? LIMIT 2000').bind(skipProduct ?? null).all<{ name: string }>();
+  return nameClashes(name, results.map((r) => r.name));
+}
+
+/** Product form, before the product exists: suggestion only, nothing stored. */
+export async function classifyPhotos(photos: Photo[], fetcher: typeof fetch = fetch): Promise<ClassifyOutput> {
+  const { provider, result } = await runRules(photos, null, fetcher);
+  return { provider, result, same_name: await sameName(result.shop.name), run_id: null, default_category: await defaultCategory(result) };
+}
+
+const PRODUCT_ID = /^prod_[A-Za-z0-9]{6,40}$/;
+
+export interface ReviewRow { id: number; code: Code; review_status: string; reviewed_by: string | null; reviewed_at: string | null; reason: string | null; ai_run_id: number | null }
+
+async function latestReview(productId: string): Promise<ReviewRow | null> {
+  return env.DB.prepare("SELECT id,code,review_status,reviewed_by,reviewed_at,reason,ai_run_id FROM nt_classifications WHERE product_id=? AND kind='review' ORDER BY id DESC LIMIT 1").bind(productId).first<ReviewRow>();
 }
 
 /**
- * Admin → Sản phẩm → Kiểm AI phân loại: run the checklist on a product that is
- * already in the shop (its first web photos) so the owner can compare the AI's
- * group with the group he chose. Reads only.
+ * A product already in the shop: run the rules on its web photos and store the
+ * run (append-only). A run that leaves out a code the owner approved is stored
+ * as REOPENED (mục 9: bằng chứng mới mâu thuẫn → mở lại hồ sơ).
  */
-export async function classifyProduct(publicId: string, fetcher: typeof fetch = fetch): Promise<ClassifyResult & { current_category: string | null }> {
-  if (!/^prod_[A-Za-z0-9]{6,40}$/.test(publicId)) throw new DraftError(400, 'Sản phẩm không hợp lệ.');
-  const p = await env.DB.prepare('SELECT id,name,image_key FROM products WHERE public_id=?').bind(publicId).first<{ id: number; name: string; image_key: string | null }>();
+export async function classifyProduct(publicId: string, fetcher: typeof fetch = fetch): Promise<ClassifyOutput & { review: ReviewRow | null }> {
+  if (!PRODUCT_ID.test(publicId)) throw new DraftError(400, 'Sản phẩm không hợp lệ.');
+  const p = await env.DB.prepare('SELECT id,image_key FROM products WHERE public_id=?').bind(publicId).first<{ id: number; image_key: string | null }>();
   if (!p) throw new DraftError(404, 'Không tìm thấy sản phẩm.');
-  const { results } = await env.DB.prepare('SELECT image_key FROM product_images WHERE product_id=? ORDER BY position, id LIMIT 3').bind(p.id).all<{ image_key: string }>();
-  const keys = [...new Set([p.image_key, ...results.map((r) => r.image_key)].filter((k): k is string => !!k))].slice(0, 2);
-  const photos = (await Promise.all(keys.map((k) => productThumb(k)))).filter((x): x is { mime: string; base64: string } => !!x);
+  const { results } = await env.DB.prepare('SELECT image_key FROM product_images WHERE product_id=? ORDER BY position, id LIMIT 4').bind(p.id).all<{ image_key: string }>();
+  const keys = [...new Set([p.image_key, ...results.map((r) => r.image_key)].filter((k): k is string => !!k))].slice(0, 3);
+  const thumbs = await Promise.all(keys.map((k) => productThumb(k)));
+  const photos = thumbs.flatMap((t, i) => (t ? [{ ...t, source: `image_${String(i + 1).padStart(2, '0')}` }] : []));
   if (!photos.length) throw new DraftError(409, 'Sản phẩm chưa có ảnh web để AI xem.');
-  const cat = await env.DB.prepare('SELECT c.public_id FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=? ORDER BY c.id LIMIT 1').bind(p.id).first<{ public_id: string }>();
-  return { ...(await classifyPhotos(photos, fetcher, p.name)), current_category: cat?.public_id ?? null };
+  const { provider, result } = await runRules(photos, publicId, fetcher);
+  const review = await latestReview(publicId);
+  const c = result.classification;
+  if (review?.review_status === 'HUMAN_APPROVED' && c.official_code !== review.code && !c.candidate_codes.includes(review.code) && (c.official_code !== 'UNK' || c.candidate_codes.length)) {
+    result.review = { ...result.review, status: 'REOPENED', reason: `AI mới không còn đề xuất ${review.code} như đã duyệt.` };
+  }
+  const run = await env.DB.prepare("INSERT INTO nt_classifications(product_id,rule_version,kind,code,review_status,result_json) VALUES(?,?,'ai',?,?,?) RETURNING id")
+    .bind(publicId, RULE_VERSION, c.official_code, result.review.status, JSON.stringify(result)).first<{ id: number }>();
+  return { provider, result, same_name: await sameName(result.shop.name, publicId), run_id: run?.id ?? null, review };
+}
+
+/**
+ * The owner's decision on one AI run (mục 9): HUMAN_APPROVED with a code, or
+ * REJECTED. Stored with who, when and why. Does not change the product.
+ */
+export async function reviewRun(runId: number, decision: 'approve' | 'reject', code: string | null, reason: string, by: string): Promise<ReviewRow> {
+  const run = await env.DB.prepare("SELECT id,product_id,rule_version FROM nt_classifications WHERE id=? AND kind='ai'").bind(runId).first<{ id: number; product_id: string; rule_version: string }>();
+  if (!run) throw new DraftError(404, 'Không tìm thấy lượt AI này. Tải lại trang.');
+  const why = reason.trim().slice(0, 300);
+  if (!why) throw new DraftError(400, 'Cần ghi lý do duyệt.');
+  if (decision === 'approve' && !(APPROVABLE as readonly string[]).includes(code ?? '')) throw new DraftError(400, 'Chọn một nhóm VDN, VVT, KDN, BM hoặc OTH.');
+  const status = decision === 'approve' ? 'HUMAN_APPROVED' : 'REJECTED';
+  const row = await env.DB.prepare("INSERT INTO nt_classifications(product_id,rule_version,kind,code,review_status,ai_run_id,reviewed_by,reviewed_at,reason) VALUES(?,?,'review',?,?,?,?,datetime('now'),?) RETURNING id,code,review_status,reviewed_by,reviewed_at,reason,ai_run_id")
+    .bind(run.product_id, run.rule_version, decision === 'approve' ? code : 'UNK', status, run.id, by, why).first<ReviewRow>();
+  if (!row) throw new DraftError(500, 'Không lưu được. Thử lại.');
+  return row;
 }

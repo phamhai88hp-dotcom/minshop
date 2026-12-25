@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { approveDraft, checkPhotos, classifyPhotos, classifyProduct, draftStatus, DraftError, fillFromNotes, generateDraft, queueDraft, rejectDraft, saveNotes } from '../../../../features/integrations/nt-content';
+import { approveDraft, checkPhotos, classifyPhotos, classifyProduct, reviewRun, draftStatus, DraftError, fillFromNotes, generateDraft, queueDraft, rejectDraft, saveNotes } from '../../../../features/integrations/nt-content';
 import { json, readJson } from '../../../../features/integrations/nt-media-core.mjs';
 export const prerender = false;
 
@@ -10,7 +10,7 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
   try {
     if (request.headers.get('origin') !== url.origin) return json({ error: 'Yêu cầu khác nguồn bị từ chối.' }, 403);
     // Photos for the checklist come resized by the browser (≤3 × ~300 KB base64).
-    const m = await readJson(request, params.action === 'classify' ? 1_300_000 : 32768);
+    const m = await readJson(request, params.action === 'classify' ? 1_700_000 : 32768);
     switch (params.action) {
       // Save the owner's free text and draft right away (one Gemini call).
       case 'compose': {
@@ -43,6 +43,15 @@ export const POST: APIRoute = async ({ request, url, params, locals }) => {
       // Same checklist on a product already in the shop (Kiểm AI phân loại page): reads only.
       case 'classify-product':
         return json(await classifyProduct(String(m.product_id ?? '')));
+      // Owner only (Hải 2026-12-25: người duyệt chỉ anh): approve or reject one AI run.
+      case 'classify-review': {
+        const user = (locals as { adminUser?: { owner: boolean; username: string; name: string } }).adminUser;
+        if (!user?.owner) return json({ error: 'Chỉ chủ cửa hàng được duyệt nhóm.' }, 403);
+        if (!validId(m.run_id)) return json({ error: 'Lượt AI không hợp lệ.' }, 400);
+        const decision = m.decision === 'reject' ? 'reject' : m.decision === 'approve' ? 'approve' : null;
+        if (!decision) return json({ error: 'Thiếu quyết định.' }, 400);
+        return json(await reviewRun(Number(m.run_id), decision, typeof m.code === 'string' ? m.code : null, String(m.reason ?? ''), user.name || user.username));
+      }
       case 'approve':
         if (!validId(m.id)) return json({ error: 'Bản nháp không hợp lệ.' }, 400);
         await approveDraft(Number(m.id), m);
