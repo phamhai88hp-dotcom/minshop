@@ -30,3 +30,17 @@ describe('free AI chain', () => {
     expect(parseJsonText({ a: 2 })).toEqual({ a: 2 });
   });
 });
+
+describe('failure details for the owner', () => {
+  it('reads Gemini RetryInfo for a per-minute limit', async () => {
+    const { retryDelaySeconds } = await import('./nt-ai-chain');
+    expect(retryDelaySeconds({ error: { details: [{ '@type': 'x' }, { retryDelay: '37.2s' }] } })).toBe(38);
+    expect(retryDelaySeconds({ error: { message: 'quota' } })).toBeNull();
+    expect(retryDelaySeconds(null)).toBeNull();
+  });
+  it('names each provider and why it failed, in Vietnamese, without keys', async () => {
+    const { describeTried } = await import('./nt-ai-chain');
+    expect(describeTried(['gemini1:gemini-flash-latest=quota', 'gemini1:gemini-flash-lite-latest=timeout', 'gemini2:gemini-flash-latest=http_400', 'groq:x=bad_shape']))
+      .toBe('Gemini: hết lượt; Gemini bản nhẹ: quá thời gian chờ; Gemini key 2: từ chối yêu cầu (mã 400); Groq: trả kết quả không đọc được');
+  });
+});

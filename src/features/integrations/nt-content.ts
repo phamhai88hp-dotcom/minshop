@@ -4,6 +4,7 @@ import { purgeCacheTags } from '../cache/purge';
 import { CACHE_TAG } from '../cache/tags';
 import { loadMediaConfig } from './nt-media';
 import { AiUnavailable, generateJson, type AiKeys, type AiResult } from './nt-ai-provider';
+import { describeTried } from './nt-ai-chain';
 import {
   answerShape, FILL_SCHEMA, FILL_SYSTEM, fillPrompt, parseFill, type FormFill,
   CONTENT_SCHEMA, CONTENT_SYSTEM, contentPrompt, draftFlags, factsKey, missingFacts, parseDraft, templateDraft, webDescription,
@@ -315,12 +316,16 @@ async function runRules(photos: Photo[], productId: string | null, fetcher: type
     out = await generateJson({
       system: CLASSIFY_SYSTEM, prompt: classifyPrompt(sources), images: photos.map(({ mime, base64 }) => ({ mime, base64 })),
       schema: CLASSIFY_SCHEMA as unknown as Record<string, unknown>, accept: (d) => buildResult(d, sources) !== null,
+      // The rule book's answer is long (one row per sign seen): 25 s was not enough on 25/12.
+      timeoutMs: 40_000, totalMs: 55_000,
     }, { geminiKey: config.geminiKey, geminiKey2: config.geminiKey2, geminiModel: config.geminiModel, groqKey: config.groqKey }, fetcher);
   } catch (err) {
     if (err instanceof AiUnavailable) {
       throw new DraftError(503, err.code === 'ai_no_vision_provider'
         ? 'Chưa có AI xem được ảnh. Vào Nạp ảnh gốc → Thiết lập kết nối để thêm Gemini key.'
-        : 'AI xem ảnh tạm hết lượt miễn phí. Chọn nhóm và gõ tên tay, hoặc thử lại sau ít phút.');
+        : err.code === 'ai_all_cooldown'
+          ? 'AI xem ảnh tạm hết lượt miễn phí (' + describeTried(err.tried) + '). Chọn nhóm và gõ tên tay, hoặc thử lại sau ít phút.'
+          : 'AI chưa xem được ảnh (' + describeTried(err.tried) + '). Thử lại sau ít phút, hoặc chọn nhóm và gõ tên tay.');
     }
     throw err;
   }

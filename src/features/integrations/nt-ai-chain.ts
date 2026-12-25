@@ -56,3 +56,32 @@ export function parseJsonText(text: unknown): unknown {
 export function schemaInstruction(schema: Record<string, unknown>): string {
   return 'Chỉ trả lời bằng một đối tượng JSON hợp lệ (json) theo đúng schema sau, không thêm chữ nào khác:\n' + JSON.stringify(schema);
 }
+
+/** Gemini's 429 body carries RetryInfo "retryDelay": "37s" for a per-minute limit. */
+export function retryDelaySeconds(body: unknown): number | null {
+  const details = (body as { error?: { details?: Array<{ retryDelay?: unknown }> } } | null)?.error?.details;
+  for (const d of Array.isArray(details) ? details : []) {
+    const m = typeof d?.retryDelay === 'string' ? /^(\d+(?:\.\d+)?)s$/.exec(d.retryDelay) : null;
+    if (m) return Math.ceil(Number(m[1]));
+  }
+  return null;
+}
+
+/** "gemini1:gemini-flash-latest=quota" → "Gemini: hết lượt", for the owner (no keys in it). */
+export function describeTried(tried: string[]): string {
+  const name = (id: string) => {
+    const [slot, model = ''] = id.split(':');
+    if (slot.startsWith('gemini')) return (slot === 'gemini2' ? 'Gemini key 2' : 'Gemini') + (model.includes('lite') ? ' bản nhẹ' : '');
+    if (slot === 'groq') return 'Groq';
+    return 'AI Cloudflare';
+  };
+  const why = (code: string) => {
+    if (code === 'cooldown' || code === 'quota') return 'hết lượt';
+    if (code === 'timeout') return 'quá thời gian chờ';
+    if (code === 'bad_shape' || code === 'bad_json') return 'trả kết quả không đọc được';
+    const m = /^http_(\d{3})$/.exec(code);
+    if (m) return (m[1].startsWith('5') ? 'lỗi máy chủ' : 'từ chối yêu cầu') + ' (mã ' + m[1] + ')';
+    return 'lỗi kết nối';
+  };
+  return tried.map((t) => { const i = t.lastIndexOf('='); return name(t.slice(0, i)) + ': ' + why(t.slice(i + 1)); }).join('; ');
+}
