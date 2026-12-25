@@ -104,6 +104,14 @@ const inputClass =
     )
   }
 
+  {(showImage || originals?.ready || product?.public_id) && (
+    <div class="rounded-md border border-line p-4" data-nt-classify>
+      <button type="button" id="nt-classify" data-product={product?.public_id ?? undefined} class="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface">AI xem ảnh theo quy tắc phân loại</button>
+      <p class="mt-1 text-xs text-muted">{product ? 'AI xem ảnh đang có của sản phẩm (hoặc ảnh bạn vừa chọn)' : 'Chọn ảnh hoặc video là AI tự xem'} theo Bộ quy tắc phân loại v1.0, đề xuất nhóm kèm bằng chứng và gợi ý tên. Sản phẩm mới: AI điền tên và chọn nhóm mặc định khi ô còn trống. Nhóm bạn đã chọn thì AI không đổi lại. <a class="underline" href="/admin/products/phan-loai">Phân loại theo quy tắc</a></p>
+      <div id="nt-classify-result" aria-live="polite" class="mt-2 space-y-1 text-sm"></div>
+    </div>
+  )}
+
   {categoryOptions.length > 0 && (
     <fieldset class="rounded-md border border-line p-4">
       <legend class="px-1 text-sm font-medium">{showImage || originals?.ready ? '2. Chọn danh mục' : '1. Chọn danh mục'}</legend>
@@ -218,6 +226,7 @@ const inputClass =
   </script>
   {originals && <input type="hidden" name="_after" value="compose" data-nt-after />}
   <script is:inline type="module" src="/nt-media/product-fill.mjs"></script>
+  <script is:inline type="module" src="/nt-media/product-classify.mjs"></script>
   {originals?.ready && <script is:inline type="module" src="/nt-media/product-originals.mjs"></script>}
   <input type="hidden" name="currency" value={defaultCurrency} />
 
