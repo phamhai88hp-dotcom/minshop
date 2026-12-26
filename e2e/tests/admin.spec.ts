@@ -1,5 +1,5 @@
 import { expect, test, request as pwRequest, type Page } from '@playwright/test';
-import { QA_NAME_PREFIX, QA_SKU_PREFIX, credentials, fixture, login, qaItems, watchPageErrors, type QaItem } from '../lib';
+import { QA_NAME_PREFIX, QA_SKU_PREFIX, credentials, fixture, login, qaItems, uploadsFinished, watchPageErrors, type QaItem } from '../lib';
 
 // The flows Hải uses on the phone, checked on the live shop after each deploy.
 // Every product made here is hidden (not for sale), carries a QA-E2E- SKU and a
@@ -101,8 +101,9 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
 
   // 4. Bấm "Thêm sản phẩm mới": must leave the form (saved) or show an error, never sit silent.
   await form.getByRole('button', { name: 'Thêm sản phẩm mới' }).click();
-  // Saved = the description step (or the product list on a shop without the AI step).
-  const target = /\/admin\/(content-drafts\?item=.+created=1|products\/?$)/;
+  // Saved = the description step, or the product list (the server answers
+  // /admin/products?created=<id> when the form hands its files to the background queue).
+  const target = /\/admin\/(content-drafts\?item=.+created=1|products\/?(\?created=[^&#]+)?$)/;
   try {
     // Either the page moves on, or it says "Đã lưu" in place.
     await Promise.race([
@@ -114,11 +115,9 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
     throw new Error('Bấm "Thêm sản phẩm mới" nhưng không lưu được. Trên màn hình: ' + (status || '(không có thông báo nào)') + ' · URL: ' + page.url());
   }
 
-  // "Đã lưu" is not enough if a file failed on the way to Drive.
-  // Each uploaded file logs "<tên>: đã lên Drive…"; any other line is a failed file.
-  const logLines = (await page.locator('#nt-originals-log').allInnerTexts()).join('\n').split('\n').filter((l) => l.trim());
-  const status = (await page.locator('#nt-originals-status').allInnerTexts()).join(' ');
-  const bad = [...logLines.filter((l) => !l.includes('đã lên Drive')), ...(/gián đoạn|file lỗi|Lỗi:/.test(status) ? [status] : [])];
+  // Files that this browser could not queue were sent while the form waited: any
+  // line other than "<tên>: đã lên Drive…" is a failed file.
+  const bad = page.url().includes('/new') ? (await page.locator('#nt-originals-log').innerText()).split('\n').filter((l) => l.trim() && !l.includes('đã lên Drive')) : [];
   expect(bad, 'Lưu được sản phẩm nhưng ảnh/video không lên hết').toEqual([]);
 
   // 5. Saved, hidden, with the photo attached.
@@ -126,6 +125,18 @@ test('Thêm sản phẩm mới: AI điền form, có ảnh và video, bấm Thê
   created = items.find((i) => i.sku.toUpperCase() === sku) ?? null;
   expect(created, 'Không tìm thấy sản phẩm vừa thêm').not.toBeNull();
   expect(created!.active, 'Sản phẩm kiểm tra phải ở trạng thái ẩn').toBe(0);
+
+  // 6. The files go up in the background: walk to other pages meanwhile, then
+  // ask the server (not the screen) that photo and video both reached Drive.
+  if (driveReady) {
+    await page.waitForURL(target);
+    for (const path of ['/admin/categories', '/admin/products']) await page.goto(path);
+    await uploadsFinished(page);
+    const files = await (await page.request.get('/api/admin/nt-media/status?item=' + created!.public_id)).json();
+    for (const name of ['qa-photo.jpg', 'qa-video.mov']) {
+      expect(files.find((f: { original_name: string }) => f.original_name === name)?.state, name + ' chưa lên Drive').toBe('verified');
+    }
+  }
 });
 
 test('Sản phẩm thử không hiện cho khách', async ({ baseURL }) => {
