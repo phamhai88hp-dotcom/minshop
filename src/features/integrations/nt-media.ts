@@ -14,6 +14,8 @@ export interface MediaConfig {
   geminiKey?: string; geminiModel?: string;
   /** Optional backups when the first free quota runs out: a second AI Studio key, a free Groq key. */
   geminiKey2?: string; groqKey?: string;
+  /** Facebook Page auto-post: non-expiring Page token and where links point. */
+  fbPageId?: string; fbPageName?: string; fbPageToken?: string; fbOrigin?: string; fbSince?: string;
 }
 const CONFIG_KEY='enc:nt_media_config';
 export async function loadMediaConfig(): Promise<{config:MediaConfig;cipher:string|null}> {
@@ -42,7 +44,7 @@ export async function coreEnvironment() {
 }
 export async function mediaReadiness(){
   const {config}=await loadMediaConfig();
-  return {vault:Boolean(env.SECRETS_KEK),supabase:Boolean(config.projectRef&&config.supabaseKey),googleClient:Boolean(config.googleClientId&&config.googleClientSecret),drive:Boolean(config.googleRefreshToken&&config.googleFolderId),agent:Boolean(config.agentToken),gemini:Boolean(config.geminiKey),gemini2:Boolean(config.geminiKey2),groq:Boolean(config.groqKey),images:Boolean(env.IMAGES)};
+  return {vault:Boolean(env.SECRETS_KEK),supabase:Boolean(config.projectRef&&config.supabaseKey),googleClient:Boolean(config.googleClientId&&config.googleClientSecret),drive:Boolean(config.googleRefreshToken&&config.googleFolderId),agent:Boolean(config.agentToken),gemini:Boolean(config.geminiKey),gemini2:Boolean(config.geminiKey2),groq:Boolean(config.groqKey),facebook:Boolean(config.fbPageToken),images:Boolean(env.IMAGES)};
 }
 interface CatalogRow {item_id:string;sku:string;product_id:string;name:string;description:string|null;price_cents:number;currency:string;technique:string|null;height_mm:number|null;mouth_mm:number|null;body_mm:number|null;glaze:string|null;verified:number|null;kind:string;}
 export async function catalogItem(item:string){

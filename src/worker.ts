@@ -5,6 +5,7 @@ import { releaseExpiredReservations } from './features/orders/reservations';
 import { getSetting } from './features/settings/db';
 import { processNextImage } from './features/integrations/nt-processor';
 import { processNextDraft } from './features/integrations/nt-content';
+import { processNextFacebookPost } from './features/integrations/nt-facebook';
 import { processNextVideo } from './features/integrations/nt-video-frames';
 import { organizeDriveLibrary } from './features/integrations/nt-drive-library';
 import { processNextClip } from './features/integrations/nt-video-clip';
@@ -130,6 +131,12 @@ async function runScheduledSweeps(): Promise<void> {
     }
   } catch (err) {
     console.error('Scheduled content drafting failed:', err);
+  }
+  // Facebook Page: at most one product post per tick, spaced 20 minutes apart.
+  try {
+    await processNextFacebookPost();
+  } catch (err) {
+    console.error('Scheduled Facebook post failed:', err);
   }
 }
 
