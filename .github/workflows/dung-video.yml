@@ -1,0 +1,61 @@
+name: Dựng video sản phẩm
+# Builds the videos queued in Admin → Video sản phẩm (scripts/video/run_job.py):
+# cut + join the product's own approved photos/clips, narration, sound mix, then
+# the measurement gate. The result goes to the private FILES bucket for Hải to
+# approve in Admin. Nothing is posted anywhere.
+#
+# Started by dung-video-schedule.yml on main (GitHub runs schedules only from the
+# default branch): it looks at the queue every 10 minutes and starts this only
+# when a video is waiting. Public repository = Actions minutes are free.
+#
+# The repository is PUBLIC: the scripts print only job numbers and pass/fail,
+# and nothing is uploaded as a workflow artifact.
+#
+# On a pull request that touches the builder, the self-test runs instead (own
+# drawn test pictures, real voice + listening check, no secrets, no shop data).
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [demo-vnd-ceramics]
+    paths:
+      - 'scripts/video/**'
+      - '.github/workflows/dung-video.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('minshop-dung-video-pr-{0}', github.event.pull_request.number) || 'minshop-dung-video' }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      NT_ASR_DIR: ${{ github.workspace }}/.asr-model
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/video/requirements.txt
+      - name: Install ffmpeg and fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core > /dev/null && ffmpeg -version | head -1
+      - name: Install Python packages
+        run: python -m pip install -q -r scripts/video/requirements.txt
+      # Speech-recognition model (Whisper small, ~480 MB) for the listening check.
+      - uses: actions/cache@v4
+        with:
+          path: .asr-model
+          key: nt-asr-whisper-small-v1
+      - name: Self-test (pull request)
+        if: github.event_name == 'pull_request'
+        run: python -I scripts/video/self_test.py
+      - name: Build queued videos
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/demo-vnd-ceramics'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python -I scripts/video/run_job.py
