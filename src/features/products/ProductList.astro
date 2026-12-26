@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Catalog from '#theme/Catalog.astro';
 import { loadCatalogPage } from '../storefront/catalog';
 import { getConfig } from '../../config';
+import { visibleItems } from '../navigation/db';
 
 /**
  * The catalog list. Mounted at `/` and at `/products` — the store needs a URL
@@ -20,7 +21,7 @@ interface Props {
   heading?: string;
 }
 
-const { eyebrow = 'Shop', heading = 'All products' } = Astro.props;
+const { eyebrow = 'Cửa hàng', heading = 'Tất cả sản phẩm' } = Astro.props;
 
 const model = await loadCatalogPage(env.DB, {
   base: Astro.url.pathname,
@@ -31,6 +32,7 @@ const model = await loadCatalogPage(env.DB, {
   delivery: Astro.locals.settings?.imageDelivery,
   eyebrow,
   heading,
+  headerCategoryHrefs: visibleItems(Astro.locals.menus?.header ?? []).map(item => item.href).filter(href => href.startsWith('/categories/')),
 });
 ---
 

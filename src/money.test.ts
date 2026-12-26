@@ -1,7 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { currencyDecimals, minorUnitsPerMajor, toMinorUnits, toMajorUnits } from './money';
+import { currencyDecimals, minorUnitsPerMajor, toMinorUnits, toMajorUnits, formatMoney } from './money';
 
 describe('currency scaling', () => {
+  it('stores and displays Vietnamese dong without multiplying by 100', () => {
+    expect(currencyDecimals('vnd')).toBe(0);
+    expect(minorUnitsPerMajor('VND')).toBe(1);
+    expect(toMinorUnits(250000, 'vnd')).toBe(250000);
+    expect(toMajorUnits(250000, 'vnd')).toBe(250000);
+    expect(formatMoney(250000, 'vnd').replace(/\s/g, ' ')).toBe('250.000 ₫');
+  });
+
   it('knows decimal places per currency (ISO 4217)', () => {
     expect(currencyDecimals('usd')).toBe(2);
     expect(currencyDecimals('eur')).toBe(2);

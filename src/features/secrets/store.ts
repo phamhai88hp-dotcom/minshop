@@ -4,8 +4,8 @@ import { getSetting, setSetting } from '../settings/db';
 import { decryptSecret, encryptSecret } from './crypto';
 
 /**
- * Provider-key vault. Every sensitive provider key (Stripe, OpenNode, Resend,
- * Turnstile, Lightning) is set in the admin dashboard and stored as an `enc:<name>`
+ * Provider-key vault. Every sensitive provider key (Stripe, Shippo, Resend,
+ * Turnstile) is set in the admin dashboard and stored as an `enc:<name>`
  * settings row in D1, AES-256-GCM-encrypted under the SECRETS_KEK Worker secret
  * (see ./crypto). There is NO env-var path — a clone is reconfigured entirely from
  * the dashboard. A D1 leak alone yields only ciphertext (you need the KEK too). The
@@ -15,22 +15,16 @@ import { decryptSecret, encryptSecret } from './crypto';
 export type SecretName =
   | 'stripe_secret_key'
   | 'stripe_webhook_secret'
-  | 'opennode_api_key'
   | 'shippo_api_key'
   | 'resend_api_key'
-  | 'turnstile_secret_key'
-  | 'lnbits_api_key'
-  | 'phoenixd_password';
+  | 'turnstile_secret_key';
 
 export const SECRET_NAMES: readonly SecretName[] = [
   'stripe_secret_key',
   'stripe_webhook_secret',
-  'opennode_api_key',
   'shippo_api_key',
   'resend_api_key',
   'turnstile_secret_key',
-  'lnbits_api_key',
-  'phoenixd_password',
 ];
 
 /** D1 settings-row key holding the encrypted blob for a secret. */

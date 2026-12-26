@@ -1,0 +1,189 @@
+name: Kiểm tra web hằng ngày (chỉ đọc)
+# Every morning at 7:00 Vietnam time a phone-sized browser (iPhone 13 and
+# Pixel 7) opens the live shop: home, every product and article, every link,
+# then the Admin report (products missing photo/description/stock, stuck photo
+# or AI work, backups). Read-only: it never submits a form or changes data.
+#
+# GitHub only runs schedules from the default branch (main), so the 7:00 timer
+# lives in daily-web-check-schedule.yml on main and starts this workflow here.
+#
+# Problems → one open issue "Kiểm tra web hằng ngày: có lỗi" (GitHub emails the
+# owner), with screenshots of the public pages. Same problems as last time → no
+# new message. No problems → silence, and an open issue is closed.
+#
+# After the check, the same run starts the FULL evaluation (danh-gia.yml, all 7
+# suites on the live shop; its real tasks write only QA-marked test data and
+# remove it) and the 6b attacks (bao-mat.yml, isolated). PRs run only the parts
+# they touch, so this is where everything is checked every day.
+on:
+  workflow_dispatch:
+  # A change to the check itself is tried on a not-live preview of the PR's code.
+  pull_request:
+    branches: [demo-vnd-ceramics]
+    paths:
+      - '.github/workflows/daily-web-check.yml'
+      - 'e2e/daily/**'
+      - 'e2e/playwright.daily.config.ts'
+      - 'src/features/qa/health.ts'
+permissions:
+  contents: write # screenshots go to the kiem-tra-anh branch
+  issues: write
+  actions: read # the called danh-gia.yml waits for earlier QA-writing runs
+concurrency:
+  # Not the deploy group: one pending run per group, so a queued check would
+  # cancel a queued deploy. A preview upload does not touch the live version.
+  group: ${{ github.event_name == 'pull_request' && 'minshop-daily-web-check-pr' || 'minshop-daily-web-check' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'phamhai88hp-dotcom/minshop' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      LIVE_URL: https://minshop.eng4kid.workers.dev
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check test account
+        env:
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+        run: |
+          [ -n "$QA_ADMIN_USER" ] && [ -n "$QA_ADMIN_PASSWORD" ] || { echo "::error::Thiếu GitHub secrets QA_ADMIN_USER / QA_ADMIN_PASSWORD (tài khoản kiemtra)."; exit 1; }
+
+      # --- PR only: put the PR's code on a not-live preview (same shop data, read-only check). ---
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the PR as a preview (not live)
+        id: preview
+        if: github.event_name == 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npm ci
+          python3 scripts/render-wrangler-config.py
+          npm run build
+          npx --no-install wrangler versions upload --preview-alias daily --message "Daily check PR ${GITHUB_SHA::7}" 2>&1 | tee /tmp/upload.log
+          url=$(grep -oE 'Version Preview Alias URL: https://[^ ]+' /tmp/upload.log | head -1 | sed 's/^Version Preview Alias URL: //')
+          [ -n "$url" ] || url=$(grep -oE 'Version Preview URL: https://[^ ]+' /tmp/upload.log | head -1 | sed 's/^Version Preview URL: //')
+          [ -n "$url" ] || { echo "::error::Không lấy được địa chỉ bản xem trước"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Install browsers
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium webkit
+      - name: Check the web from iPhone and Android
+        id: check
+        continue-on-error: true
+        working-directory: e2e
+        env:
+          CI: 'true'
+          QA_BASE_URL: ${{ steps.preview.outputs.url || env.LIVE_URL }}
+          QA_ADMIN_USER: ${{ secrets.QA_ADMIN_USER }}
+          QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+        run: npx playwright test -c playwright.daily.config.ts
+
+      # Screenshots are of public pages only (the tests refuse Admin/checkout URLs).
+      - name: Publish screenshots
+        id: shots
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir=e2e/daily-out/shots
+          if [ -z "$(ls -A "$dir" 2>/dev/null)" ]; then echo "none"; exit 0; fi
+          work=$(mktemp -d)
+          git -C "$work" init -q
+          git -C "$work" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git -C "$work" fetch -q --depth 1 origin kiem-tra-anh 2>/dev/null; then git -C "$work" checkout -q -B kiem-tra-anh FETCH_HEAD
+          else git -C "$work" checkout -q --orphan kiem-tra-anh; fi
+          mkdir -p "$work/$GITHUB_RUN_ID"
+          cp "$dir"/*.png "$work/$GITHUB_RUN_ID/"
+          git -C "$work" add "$GITHUB_RUN_ID"
+          git -C "$work" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Ảnh kiểm tra web, lần chạy $GITHUB_RUN_ID"
+          git -C "$work" push -q origin kiem-tra-anh
+          echo "url=https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/$(git -C "$work" rev-parse HEAD)/$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Write the report
+        if: always()
+        working-directory: e2e
+        env:
+          SHOTS_URL: ${{ steps.shots.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BASE_URL: ${{ steps.preview.outputs.url || env.LIVE_URL }}
+        run: |
+          node daily/report.mjs > daily-out/report.md
+          if [ "${{ steps.check.outcome }}" != success ] && [ "$(cut -d' ' -f1 daily-out/counts.txt)" = 0 ]; then
+            # The run failed without a listed problem (e.g. login or a test crashed).
+            printf '\n### ❌ Lượt kiểm tra không chạy hết\nBot gặp lỗi khi kiểm tra; xem nhật ký lần chạy.\n' >> daily-out/report.md
+            echo "crash" > daily-out/fingerprint.txt
+          fi
+          cat daily-out/report.md >> "$GITHUB_STEP_SUMMARY"
+          cat daily-out/report.md
+
+      - name: Tell the owner (issue), only when something changed
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: e2e
+        run: |
+          title="🔴 Kiểm tra web hằng ngày: có lỗi cần xem"
+          fp=$(cat daily-out/fingerprint.txt 2>/dev/null || true)
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != true ]; then
+            # Nothing to report and nothing to close: a clean run stays green.
+            [ -z "$fp" ] && { echo "Không có lỗi: im lặng."; exit 0; }
+            echo "::error::Repo đang tắt Issues nên bot không gửi được thông báo. Bật ở Settings → General → Features → Issues."
+            exit 1
+          fi
+          fp=$(cat daily-out/fingerprint.txt 2>/dev/null || true)
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq "[.[] | select(.title == \"$title\" and .user.login == \"github-actions[bot]\")][0].number // empty")
+          if [ -z "$fp" ]; then
+            if [ -n "$open" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="✅ Lượt kiểm tra hôm nay không còn lỗi nào. Đóng thông báo này." > /dev/null
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed -f state_reason=completed > /dev/null
+              echo "Hết lỗi: đã đóng issue #$open"
+            else echo "Không có lỗi: im lặng."; fi
+            exit 0
+          fi
+          body="$(cat daily-out/report.md)
+
+          <!-- daily-web-check-fp:$fp -->"
+          if [ -z "$open" ]; then
+            n=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$body" --jq .number)
+            gh api "repos/$GITHUB_REPOSITORY/issues/$n/assignees" -f "assignees[]=phamhai88hp-dotcom" > /dev/null || true
+            echo "Đã mở issue #$n"
+            exit 0
+          fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments?per_page=100" --jq '[.[] | .body] | last // ""' | grep -o 'daily-web-check-fp:[0-9a-z]*' | tail -1)
+          [ -n "$last" ] || last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$open" --jq .body | grep -o 'daily-web-check-fp:[0-9a-z]*' | tail -1)
+          if [ "$last" = "daily-web-check-fp:$fp" ]; then echo "Lỗi giống lần trước (#$open): im lặng."; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$body" > /dev/null
+          echo "Lỗi đã thay đổi: đã bình luận vào #$open"
+
+      # On a PR the shop's own problems are reported but do not block the PR;
+      # only a check that could not run to the end does.
+      - name: Mark the run red when there are problems
+        if: steps.check.outcome != 'success'
+        working-directory: e2e
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] && [ "$(cat daily-out/fingerprint.txt 2>/dev/null)" != crash ]; then
+            echo "::warning::Web đang có vấn đề (xem báo cáo), nhưng phần kiểm tra chạy đúng."; exit 0
+          fi
+          exit 1
+
+  # Hải 2026-12-18: a PR runs only the parts it touches; the FULL evaluation (all
+  # 7 suites on the live shop, incl. 7 = bugs/link crawl) and the 6b attacks run
+  # here once a day, after the morning check (the wrong-login test would
+  # otherwise lock the test account while the check logs in).
+  danh-gia:
+    needs: check
+    if: always() && github.event_name != 'pull_request' && github.repository == 'phamhai88hp-dotcom/minshop'
+    uses: ./.github/workflows/danh-gia.yml
+    secrets: inherit
+  bao-mat:
+    if: github.event_name != 'pull_request' && github.repository == 'phamhai88hp-dotcom/minshop'
+    uses: ./.github/workflows/bao-mat.yml

@@ -1,0 +1,2 @@
+# Luật ZAP baseline: mặc định tất cả là WARN (chỉ báo, không làm đỏ job).
+# Định dạng: <mã luật>\t<IGNORE|WARN|FAIL>\t(ghi chú). Thêm dòng khi đã xem xét một cảnh báo.

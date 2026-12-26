@@ -1,5 +1,6 @@
 ---
 import { env } from 'cloudflare:workers';
+import { countOpenRequests } from '../../../features/orders/requests';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { formatPrice, formatDate, getConfig } from '../../../config';
 import {
@@ -104,14 +105,15 @@ const conflictOrders = new Map(
   ),
 );
 const listError = Astro.url.searchParams.get('error');
+const openRequests = await countOpenRequests().catch(() => 0);
 ---
 
-<AdminLayout title="Orders" active="orders">
+<AdminLayout title="Đơn hàng" active="orders">
   {
     inventoryExceptions.length > 0 && (
       <section id="inventory-exceptions" class="mb-8 rounded-lg border border-red-300 bg-red-50 px-5 py-4">
         <h2 class="text-sm font-medium text-red-900">{inventoryExceptions.length} inventory exception{inventoryExceptions.length === 1 ? '' : 's'} need attention</h2>
-        <p class="mt-1 text-xs text-red-800">These paid orders arrived after their stock holds ended. Open each order to reconcile the oversold quantity.</p>
+        <p class="mt-1 text-xs text-red-800">Các đơn đã trả tiền này về sau khi hết thời gian giữ hàng. Mở từng đơn để xử lý số hàng bán vượt tồn.</p>
         <ul class="mt-3 space-y-2 text-sm text-red-900">
           {inventoryExceptions.map((entry) => (
             <li>
@@ -139,8 +141,7 @@ const listError = Astro.url.searchParams.get('error');
           {unmatched.length} refund{unmatched.length === 1 ? '' : 's'} need{unmatched.length === 1 ? 's' : ''} attention
         </h2>
         <p class="mt-1 text-xs text-amber-800">
-          Your payment provider reported these refunds but they could not be applied. Nothing was
-          counted against your revenue yet.
+          Cổng thanh toán báo có các khoản hoàn tiền này nhưng chưa ghi được vào đơn. Doanh thu chưa bị trừ.
         </p>
         <ul class="mt-3 space-y-2">
           {unmatched.map((e) => (
@@ -175,23 +176,23 @@ const listError = Astro.url.searchParams.get('error');
                     <input type="hidden" name="event_id" value={e.provider_event_id} />
                     <button
                       type="submit"
-                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium uppercase tracking-wider hover:bg-amber-100"
+                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium hover:bg-amber-100"
                     >
-                      Dismiss
+                      Bỏ qua
                     </button>
                   </form>
                 </Fragment>
               ) : (
                 <Fragment>
-                  <span>No order records this payment</span>
+                  <span>Không có đơn nào ghi khoản thanh toán này</span>
                   <form method="POST" action="/api/admin/refunds">
                     <input type="hidden" name="_action" value="retry_refund_event" />
                     <input type="hidden" name="event_id" value={e.provider_event_id} />
                     <button
                       type="submit"
-                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium uppercase tracking-wider hover:bg-amber-100"
+                      class="rounded-md border border-amber-300 bg-white px-3 py-1 font-medium hover:bg-amber-100"
                     >
-                      Retry
+                      Thử lại
                     </button>
                   </form>
                 </Fragment>
@@ -203,8 +204,11 @@ const listError = Astro.url.searchParams.get('error');
     )
   }
   <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="font-serif text-3xl tracking-tight">Orders</h1>
+    <h1 class="nt-h1">Đơn hàng</h1>
     <div class="flex flex-wrap items-center gap-3">
+      <a href="/admin/orders/nhap-ngoai" id="nt-external-link" class="nt-btn">+ Đơn ngoài web</a>
+      <a href="/admin/orders/yeu-cau" class="rounded border border-line px-4 py-2 text-sm">Yêu cầu đặt hàng{openRequests > 0 && <b class="ml-1 rounded-full bg-brand px-2 text-white">{openRequests}</b>}</a>
+      <a href="/admin/orders/mau-tra-loi" class="rounded border border-line px-4 py-2 text-sm">Mẫu trả lời</a>
       {/* Lookup accepts the customer reference in any form it was communicated:
           the bare 10-char token, the full ord_ ID, or a legacy calculated
           number preserved in order_reference_aliases. */}
@@ -213,24 +217,24 @@ const listError = Astro.url.searchParams.get('error');
           type="search"
           name="q"
           value={rawQuery ?? ''}
-          placeholder="Order # or ID"
-          aria-label="Find an order by number or ID"
+          placeholder="Mã đơn hàng"
+          aria-label="Tìm theo mã đơn hàng"
           class="w-44 rounded-md border border-line bg-paper px-3 py-2 text-sm focus:border-brand focus:outline-none"
         />
         <button
           type="submit"
-          class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+          class="rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
         >
-          Find
+          Tìm
         </button>
       </form>
       {/* Exports exactly what's on screen. Handing back the whole table right
           after someone narrowed it is a quiet way to ship the wrong numbers. */}
       <a
         href={queryHref('/admin/orders/export.csv', filterQuery)}
-        class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+        class="rounded-md border border-line px-4 py-2 text-xs font-medium text-gray-700 hover:border-brand hover:text-brand"
       >
-        {filtered ? 'Export these' : 'Export CSV'}
+        {filtered ? 'Xuất các đơn này (CSV)' : 'Xuất CSV'}
       </a>
     </div>
   </div>
@@ -252,25 +256,25 @@ const listError = Astro.url.searchParams.get('error');
     selects={[
       {
         name: 'status',
-        label: 'Payment',
-        anyLabel: 'All payments',
+        label: 'Thanh toán',
+        anyLabel: 'Mọi trạng thái',
         value: filters.status,
         options: ORDER_STATUS_OPTIONS,
       },
       {
         name: 'fulfillment',
-        label: 'Fulfillment',
-        anyLabel: 'Any fulfillment',
+        label: 'Xử lý đơn',
+        anyLabel: 'Mọi trạng thái xử lý',
         value: filters.fulfillment,
         options: [
-          { value: 'unfulfilled', label: 'Unfulfilled' },
-          { value: 'fulfilled', label: 'Fulfilled' },
+          { value: 'unfulfilled', label: 'Chưa xử lý' },
+          { value: 'fulfilled', label: 'Đã xử lý' },
         ],
       },
       {
         name: 'method',
-        label: 'Method',
-        anyLabel: 'All methods',
+        label: 'Phương thức',
+        anyLabel: 'Mọi phương thức',
         value: filters.method,
         options: ORDER_METHOD_OPTIONS,
       },
@@ -280,25 +284,25 @@ const listError = Astro.url.searchParams.get('error');
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs text-gray-400">
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('order')} class="hover:text-brand">Order #{arrow('order')}</a>
+          <a href={sortHref('order')} class="hover:text-brand">Mã đơn{arrow('order')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">Public ID</th>
+        <th class="py-3 pr-4 font-normal">Mã công khai</th>
         <th class="py-3 pr-4 font-normal">
           <a href={sortHref('email')} class="hover:text-brand">Email{arrow('email')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('total')} class="hover:text-brand">Total{arrow('total')}</a>
+          <a href={sortHref('total')} class="hover:text-brand">Tổng tiền{arrow('total')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('status')} class="hover:text-brand">Status{arrow('status')}</a>
+          <a href={sortHref('status')} class="hover:text-brand">Trạng thái{arrow('status')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('fulfillment')} class="hover:text-brand">Fulfillment{arrow('fulfillment')}</a>
+          <a href={sortHref('fulfillment')} class="hover:text-brand">Xử lý đơn{arrow('fulfillment')}</a>
         </th>
         <th class="py-3 font-normal">
-          <a href={sortHref('when')} class="hover:text-brand">When{arrow('when')}</a>
+          <a href={sortHref('when')} class="hover:text-brand">Thời gian{arrow('when')}</a>
         </th>
       </tr>
     </thead>
@@ -306,12 +310,12 @@ const listError = Astro.url.searchParams.get('error');
       {
         orders.map((o) => (
           <tr class="border-b border-line">
-            <td data-label="Order #" class="py-3 pr-4">
+            <td data-label="Mã đơn" class="py-3 pr-4">
               <a href={`/admin/orders/${o.public_id}`} class="text-accent tabular-nums hover:underline">
                 #{o.id}
               </a>
             </td>
-            <td data-label="Public ID" class="py-3 pr-4 font-mono text-xs">
+            <td data-label="Mã công khai" class="py-3 pr-4 font-mono text-xs">
               {/* Shortened to the width of a current-format ID. Legacy hex/UUID
                   IDs are more than twice as long and would otherwise stretch
                   the column for every row. The link and the title keep the full
@@ -341,13 +345,13 @@ const listError = Astro.url.searchParams.get('error');
                 '—'
               )}
             </td>
-            <td data-label="Total" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
-            <td data-label="Status" class="py-3 pr-4">
-              <span class="rounded-full bg-white px-2 py-0.5 text-xs uppercase tracking-wide text-gray-500 ring-1 ring-line">
+            <td data-label="Tổng tiền" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
+            <td data-label="Trạng thái" class="py-3 pr-4">
+              <span class="rounded-full bg-white px-2 py-0.5 text-xs tracking-wide text-gray-500 ring-1 ring-line">
                 {o.status}
               </span>
             </td>
-            <td data-label="Fulfillment" class="py-3 pr-4">
+            <td data-label="Xử lý đơn" class="py-3 pr-4">
               <span
                 class={`rounded-full px-2 py-0.5 text-xs uppercase tracking-wide ring-1 ${
                   o.fulfillment_status === 'fulfilled'
@@ -358,7 +362,7 @@ const listError = Astro.url.searchParams.get('error');
                 {o.fulfillment_status === 'fulfilled' ? 'Fulfilled' : 'Unfulfilled'}
               </span>
             </td>
-            <td data-label="When" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
+            <td data-label="Thời gian" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
           </tr>
         ))
       }
@@ -366,7 +370,7 @@ const listError = Astro.url.searchParams.get('error');
         orders.length === 0 && (
           <tr>
             <td colspan="7" class="py-8 text-center text-gray-400">
-              {filtered ? 'No orders match these filters.' : 'No orders yet.'}
+              {filtered ? 'Không có đơn phù hợp bộ lọc.' : 'Chưa có đơn hàng.'}
             </td>
           </tr>
         )

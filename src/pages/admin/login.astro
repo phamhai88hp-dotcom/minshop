@@ -3,7 +3,9 @@ export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/turnstile';
-import { signSession, verifySession } from '../../features/auth/session';
+import { isRevoked } from '../../features/auth/sessionGuard';
+import { verifySession } from '../../features/auth/session';
+import { guardedAdminLogin, ADMIN_SESSION_TTL, LOGIN_ERRORS } from '../../features/auth/login';
 import { adminCredential } from '../../features/auth/admin';
 import { getSecret } from '../../features/secrets/store';
 import Turnstile from '../../features/auth/Turnstile.astro';
@@ -21,13 +23,15 @@ const signingKey = env.AUTH_SECRET || cred.tagSource;
 
 const now = Date.now() / 1000;
 // Already signed in → straight to the admin.
+const current = Astro.cookies.get('admin_session')?.value ?? null;
 if (
-  await verifySession(Astro.cookies.get('admin_session')?.value ?? null, signingKey, cred.tagSource, now)
+  (await verifySession(current, signingKey, cred.tagSource, now)) &&
+  !(await isRevoked(env.DB, current))
 ) {
   return Astro.redirect('/admin', 303);
 }
 
-const SESSION_TTL = 7 * 24 * 3600; // 7 days
+const SESSION_TTL = ADMIN_SESSION_TTL;
 let error = '';
 
 if (Astro.request.method === 'POST') {
@@ -43,15 +47,23 @@ if (Astro.request.method === 'POST') {
     tsSecret,
     Astro.request.headers.get('CF-Connecting-IP'),
   );
-  const pwOk = await cred.verify(form.get('password')?.toString() ?? '');
+  const result = tsOk
+    ? await guardedAdminLogin(
+        env.DB,
+        cred,
+        signingKey,
+        form.get('username'),
+        form.get('password')?.toString() ?? '',
+        now,
+      )
+    : null;
 
   if (!tsOk) {
-    error = 'Verification failed — please try again.';
-  } else if (!pwOk) {
-    error = 'Incorrect password.';
+    error = 'Xác minh thất bại — vui lòng thử lại.';
+  } else if (!result || 'error' in result) {
+    error = LOGIN_ERRORS[result?.error ?? 'invalid'];
   } else {
-    const token = await signSession(signingKey, cred.tagSource, SESSION_TTL, now);
-    Astro.cookies.set('admin_session', token, {
+    Astro.cookies.set('admin_session', result.token, {
       httpOnly: true,
       secure: Astro.url.protocol === 'https:',
       sameSite: 'lax',
@@ -63,9 +75,9 @@ if (Astro.request.method === 'POST') {
 }
 ---
 
-<Layout title="Admin login">
+<Layout title="Đăng nhập quản trị" app="admin">
   <div class="mx-auto max-w-sm py-10">
-    <h1 class="mb-6 text-2xl font-bold">Admin sign in</h1>
+    <h1 class="mb-6 text-2xl font-bold">Đăng nhập quản trị</h1>
 
     {
       error && (
@@ -77,12 +89,23 @@ if (Astro.request.method === 'POST') {
 
     <form method="POST" action="/admin/login" class="space-y-4">
       <label class="block text-sm">
-        <span class="mb-1 block font-medium">Password</span>
+        <span class="mb-1 block font-medium">Tên đăng nhập</span>
+        <input
+          type="text"
+          name="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          placeholder="Chủ cửa hàng để trống"
+          class="w-full rounded-md border border-gray-200 px-3 py-2"
+        />
+      </label>
+      <label class="block text-sm">
+        <span class="mb-1 block font-medium">Mật khẩu</span>
         <input
           type="password"
           name="password"
           required
-          autofocus
           autocomplete="current-password"
           class="w-full rounded-md border border-gray-200 px-3 py-2"
         />
@@ -96,7 +119,7 @@ if (Astro.request.method === 'POST') {
         type="submit"
         class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand-hover"
       >
-        Sign in
+        Đăng nhập
       </button>
     </form>
   </div>

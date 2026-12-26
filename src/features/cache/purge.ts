@@ -1,4 +1,4 @@
-import { cache } from 'cloudflare:workers';
+import { cache, env } from 'cloudflare:workers';
 import { normalizeCacheTags, productCacheTags } from './tags';
 
 export interface CachePurger {
@@ -27,6 +27,8 @@ export async function purgeCacheTags(
   tags: Iterable<string>,
   purger: CachePurger = cache,
 ): Promise<void> {
+  // Uncached workers.dev deployments have nothing to invalidate.
+  if (purger === cache && env.WORKERS_CACHE_DISABLED === '1') return;
   const normalized = normalizeCacheTags(tags);
   if (normalized.length === 0) return;
 
@@ -79,6 +81,7 @@ export async function purgeStockProductCache(
   productPublicIds: Iterable<string | null | undefined>,
   purger: CachePurger = cache,
 ): Promise<void> {
+  if (purger === cache && env.WORKERS_CACHE_DISABLED === '1') return;
   const tags = productCacheTags(productPublicIds);
   if (tags.length === 0) return;
 

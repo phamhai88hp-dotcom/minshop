@@ -16,8 +16,10 @@ export function rateLimitBucket(
     return 'search';
   }
   if (method !== 'POST') return null;
-  if (pathname === '/admin/login' || pathname === '/account/login') return 'auth';
-  if (pathname === '/api/checkout' || pathname === '/checkout' || pathname.startsWith('/pay/')) {
+  if (pathname === '/login' || pathname === '/admin/login' || pathname === '/account/login') return 'auth';
+  // /dat-hang: the public order request form shares the checkout budget.
+  // /api/chat: the public web chat (start + send) shares it too.
+  if (pathname === '/api/checkout' || pathname === '/checkout' || pathname === '/dat-hang' || pathname === '/api/chat' || pathname.startsWith('/pay/')) {
     return 'checkout';
   }
   return null;
@@ -31,7 +33,7 @@ export function rateLimitBucket(
  */
 export function anonymousRateLimitKey(request: Request, pathname: string): string {
   const client = request.headers.get('cf-connecting-ip')?.trim() || 'unknown-client';
-  return `${new URL(request.url).hostname}:${pathname}:${client}`;
+  return `${new URL(request.url).hostname}:${pathname === '/admin/login' ? '/login' : pathname}:${client}`;
 }
 
 export async function checkRateLimit(
@@ -51,8 +53,8 @@ export function rateLimitedResponse(pathname: string): Response {
   const api = pathname.startsWith('/api/');
   return new Response(
     api
-      ? JSON.stringify({ error: 'Too many requests. Try again shortly.' })
-      : 'Too many requests. Try again shortly.',
+      ? JSON.stringify({ error: 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.' })
+      : 'Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
     {
       status: 429,
       headers: {

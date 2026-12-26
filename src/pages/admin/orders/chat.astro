@@ -1,0 +1,117 @@
+---
+// Admin → Chat với khách: what shoppers typed in the web chat box. Replies are
+// normally sent from Telegram (swipe the shopper's message); this page is the
+// backup and the place to link Telegram (owner only).
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { publicOrigin } from '../../../features/http/origin';
+import { cleanBody, isBotToken } from '../../../features/chat/chat-core';
+import { addShopMessage, chatMessages, connectTelegram, disconnectTelegram, listChats, loadTelegram } from '../../../features/chat/chat';
+
+const me = Astro.locals.adminUser!;
+let error = '';
+let notice = '';
+const selected = Number(Astro.url.searchParams.get('c')) || 0;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action') ?? '');
+  if (action === 'reply' && selected) {
+    const body = cleanBody(form.get('body'));
+    if (!body) error = 'Tin trả lời trống.';
+    else {
+      await addShopMessage(selected, body);
+      return Astro.redirect(`/admin/orders/chat?c=${selected}`, 303);
+    }
+  } else if ((action === 'connect' || action === 'disconnect') && !me.owner) {
+    error = 'Chỉ chủ cửa hàng mới kết nối được Telegram.';
+  } else if (action === 'connect') {
+    const token = String(form.get('token') ?? '').trim();
+    if (!isBotToken(token)) error = 'Mã bot chưa đúng. Mã có dạng 123456789:AA… do BotFather gửi.';
+    else if (!env.SECRETS_KEK) error = 'Chưa có khoá mã hoá (SECRETS_KEK) để cất mã bot.';
+    else if (!(await connectTelegram(token, publicOrigin(Astro.url.origin, env.CANONICAL_ORIGIN)))) error = 'Telegram không nhận mã bot này. Kiểm tra lại mã rồi thử lại.';
+    else notice = 'Đã lưu mã bot. Làm tiếp bước 2 bên dưới.';
+  } else if (action === 'disconnect') {
+    await disconnectTelegram();
+    notice = 'Đã ngắt Telegram. Nút Chat trên web đã ẩn.';
+  }
+}
+
+const [telegram, chats] = await Promise.all([loadTelegram(), listChats()]);
+const current = chats.find((c) => c.id === selected) ?? null;
+const messages = current ? await chatMessages(current.id) : [];
+const when = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+---
+<AdminLayout title="Chat với khách" active="chat">
+  <a href="/admin/orders" class="text-sm text-muted hover:text-ink">← Đơn hàng</a>
+  <h1 class="mt-2 font-serif text-3xl tracking-tight">Chat với khách</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">Tin khách nhắn trong khung Chat trên web. Mỗi tin được gửi về Telegram của anh/chị: vuốt tin sang trái rồi gõ để trả lời, khách thấy ngay trên web. Trang này để xem lại và trả lời dự phòng. Cuộc chat không hoạt động 30 ngày sẽ tự xoá.</p>
+
+  {error && <p class="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
+  {notice && <p class="mt-4 rounded border border-green-300 bg-green-50 p-3 text-sm text-green-900" role="status">{notice}</p>}
+
+  <section class="mt-6 rounded border border-line p-4">
+    <h2 class="font-medium">Telegram</h2>
+    {telegram?.chatId ? (
+      <div class="mt-2 flex flex-wrap items-center gap-3 text-sm">
+        <span>Đã kết nối bot <b>@{telegram.bot}</b>. Nút Chat đang hiện trên web.</span>
+        {me.owner && (
+          <form method="POST"><input type="hidden" name="_action" value="disconnect" /><button class="rounded border border-line px-4 py-2">Ngắt kết nối</button></form>
+        )}
+      </div>
+    ) : telegram ? (
+      <div class="mt-2 grid gap-2 text-sm">
+        <p><b>Bước 2:</b> trên điện thoại có Telegram, bấm nút dưới đây rồi bấm <b>Start / Bắt đầu</b>. Telegram báo "Đã kết nối" là xong, tải lại trang này.</p>
+        <a href={`https://t.me/${telegram.bot}?start=${telegram.code}`} target="_blank" rel="noopener" class="w-fit rounded bg-brand px-4 py-2 text-white">Mở @{telegram.bot} trong Telegram</a>
+        <p class="text-muted">Nếu không mở được: tìm @{telegram.bot} trong Telegram và gửi <code>/start {telegram.code}</code></p>
+      </div>
+    ) : me.owner ? (
+      <form method="POST" class="mt-2 grid gap-2 text-sm">
+        <input type="hidden" name="_action" value="connect" />
+        <p><b>Bước 1:</b> trong Telegram, mở <b>@BotFather</b>, gửi <code>/newbot</code>, đặt tên (ví dụ Nguyệt Thư Chat), rồi dán mã bot nó gửi vào đây.</p>
+        <label class="flex flex-wrap items-center gap-2">
+          <span class="sr-only">Mã bot Telegram</span>
+          <input name="token" type="password" autocomplete="off" required placeholder="123456789:AA…" class="w-96 max-w-full rounded border border-line px-3 py-2 text-base" />
+          <button class="rounded bg-brand px-4 py-2 text-white">Kết nối</button>
+        </label>
+      </form>
+    ) : (
+      <p class="mt-2 text-sm text-muted">Chủ cửa hàng cần kết nối Telegram trước khi nút Chat hiện trên web.</p>
+    )}
+  </section>
+
+  <div class="mt-6 grid gap-4 md:grid-cols-[18rem_1fr]">
+    <nav aria-label="Các cuộc chat" class="grid content-start gap-2">
+      {chats.length === 0 && <p class="rounded border border-line p-4 text-sm text-muted">Chưa có khách nhắn.</p>}
+      {chats.map((c) => (
+        <a href={`/admin/orders/chat?c=${c.id}`} class={`block rounded border p-3 text-sm ${c.id === selected ? 'border-brand' : 'border-line'}`} aria-current={c.id === selected ? 'page' : undefined}>
+          <span class="flex justify-between gap-2"><b>{c.name}</b><span class="text-muted">{when(c.last_at)}</span></span>
+          <span class="mt-1 block truncate text-muted">{c.last_body}</span>
+          {c.unread > 0 && <span class="mt-1 inline-block rounded-full bg-red-700 px-2 text-xs text-white">{c.unread} tin chưa trả lời</span>}
+        </a>
+      ))}
+    </nav>
+
+    {current && (
+      <section class="rounded border border-line p-4" aria-label={`Chat với ${current.name}`}>
+        <h2 class="font-medium">{current.name}</h2>
+        {current.page && <p class="text-sm text-muted">Đang xem: <a class="underline" href={current.page} target="_blank" rel="noopener">{current.page}</a></p>}
+        <ol class="mt-3 grid gap-2">
+          {messages.map((m) => (
+            <li class={`max-w-[80%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm ${m.sender === 'shop' ? 'ml-auto bg-brand text-white' : 'border border-line'}`}>
+              {m.body}
+              <span class="mt-1 block text-xs opacity-80">{m.sender === 'shop' ? 'Shop' : current.name} · {when(m.created_at)}</span>
+            </li>
+          ))}
+        </ol>
+        <form method="POST" class="mt-4 flex gap-2">
+          <input type="hidden" name="_action" value="reply" />
+          <label class="flex-1"><span class="sr-only">Trả lời</span>
+            <textarea name="body" rows="2" maxlength="1000" required class="w-full rounded border border-line p-2 text-base" placeholder={`Trả lời ${current.name}…`}></textarea>
+          </label>
+          <button class="self-end rounded bg-brand px-4 py-2 text-white">Gửi</button>
+        </form>
+      </section>
+    )}
+  </div>
+</AdminLayout>

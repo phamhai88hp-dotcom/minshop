@@ -5,22 +5,47 @@ import ProductForm from '../../../features/products/ProductForm.astro';
 import { listCategories, buildTree, flattenTree } from '../../../features/categories/db';
 import { zonesRequireWeight } from '../../../features/shipping/calculator';
 import { shippingFor } from '../../../features/shipping/effective';
+import { mediaReadiness } from '../../../features/integrations/nt-media';
+import { can } from '../../../features/auth/permissions';
+import { skuContext } from '../../../features/products/skuCode';
 
-const categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
+const [categories, skuCtx] = await Promise.all([listCategories(env.DB), skuContext(env.DB)]);
+const categoryOptions = flattenTree(buildTree(categories));
 const error = Astro.url.searchParams.get('error');
 const weightUnit = Astro.locals.settings?.weightUnit ?? 'g';
 const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).config);
+// Photos/videos picked on this page go straight to Drive through the intake API.
+const ready = await mediaReadiness().catch(() => ({ drive: false, supabase: false }));
+const mayUpload = !Astro.locals.adminUser || can(Astro.locals.adminUser, 'media');
+const originals = !mayUpload
+  ? { ready: false, reason: 'tài khoản chưa có quyền Ảnh' }
+  : !ready.drive
+  ? { ready: false, reason: 'chưa kết nối Google Drive (mục Nạp ảnh gốc → Thiết lập kết nối)' }
+  : !ready.supabase
+    ? { ready: false, reason: 'chưa cấu hình Supabase (mục Nạp ảnh gốc → Thiết lập kết nối)' }
+    : { ready: true };
 ---
 
-<AdminLayout title="New product" active="products">
-  <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; Back to products</a>
-  <h1 class="mt-4 mb-6 text-2xl font-bold">New product</h1>
+<AdminLayout title="Thêm sản phẩm" active="products">
+  <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; Quay lại danh sách sản phẩm</a>
+  <h1 class="mt-4 mb-2 text-2xl font-bold">Thêm sản phẩm mới</h1>
+  <p class="mb-6 text-sm text-muted">Thêm ảnh và video trước, rồi chọn danh mục để tạo mã sản phẩm.</p>
+  {categoryOptions.length === 0 ? (
+    <p class="rounded-md border border-line bg-clay-soft p-4 text-sm">
+      Chưa có danh mục nào. Mã sản phẩm được tạo từ danh mục, nên hãy
+      <a href="/admin/categories/new" class="font-medium text-accent underline">tạo danh mục trước</a> rồi quay lại đây.
+    </p>
+  ) : (
   <ProductForm
     action="/api/admin/products"
-    submitLabel="Create product"
+    submitLabel="Thêm sản phẩm mới"
     categoryOptions={categoryOptions}
+    skuGroups={skuCtx.groups}
+    skuNext={skuCtx.next}
     error={error}
     weightUnit={weightUnit}
     weightRequired={weightRequired}
+    originals={originals}
   />
+  )}
 </AdminLayout>

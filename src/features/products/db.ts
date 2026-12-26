@@ -404,15 +404,15 @@ export async function createProduct(db: D1Database, p: ProductInput): Promise<nu
   });
 }
 
-export async function updateProduct(db: D1Database, id: number, p: ProductInput): Promise<void> {
+export async function updateProduct(db: D1Database, id: number, p: ProductInput, preserveStock = false): Promise<void> {
   await db
     .prepare(
       `UPDATE products
-         SET name = ?, slug = ?, description = ?, price_cents = ?, currency = ?, image_key = ?, stock = ?, active = ?,
+         SET name = ?, slug = ?, description = ?, price_cents = ?, currency = ?, image_key = ?, stock = CASE WHEN ? THEN stock ELSE ? END, active = ?,
              weight_grams = ?, requires_shipping = ?
        WHERE id = ?`,
     )
-    .bind(p.name, p.slug, p.description, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, id)
+    .bind(p.name, p.slug, p.description, p.price_cents, p.currency, p.image_key, preserveStock ? 1 : 0, p.stock, p.active, p.weight_grams, p.requires_shipping, id)
     .run();
 }
 

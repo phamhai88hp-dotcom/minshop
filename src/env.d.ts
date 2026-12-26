@@ -33,6 +33,8 @@ type CloudflareRuntime = import('@astrojs/cloudflare').Runtime;
 declare namespace App {
   interface Locals extends CloudflareRuntime {
     adminEmail?: string;
+    /** Signed-in Admin account + its permission areas (src/middleware.ts). */
+    adminUser?: import('./features/auth/permissions').AdminUser;
     /** Runtime settings overlay (store name etc.), loaded once per request. */
     settings?: import('./features/settings/db').StoreSettings;
     /** Resolved header/footer navigation, batched with settings so uncached
@@ -46,6 +48,8 @@ declare namespace Cloudflare {
     DB: import('@cloudflare/workers-types').D1Database;
     BUCKET: import('@cloudflare/workers-types').R2Bucket;
     FILES: import('@cloudflare/workers-types').R2Bucket;
+    // Optional: private backup bucket mirrored to Drive by the cron (nt-backup-drive.ts).
+    BACKUPS?: import('@cloudflare/workers-types').R2Bucket;
     // Native edge counters for anonymous credential and paid-provider abuse.
     // Optional in the type so an older custom config fails open during upgrade;
     // the provisioning template and active project config declare them.
@@ -56,6 +60,9 @@ declare namespace Cloudflare {
     // Transformations enabled). Absent = uploads stored as-is (imageOptimize.ts
     // guards + falls back), so the free-plan default config omits it.
     IMAGES?: ImagesBindingMin;
+    // Optional: Media Transformations binding (remote only). The cron uses it to
+    // take still frames from product videos already in Drive.
+    MEDIA?: unknown;
     // Semantic search (config.search.provider='vector'). Present only when bound:
     // AI = Workers AI (embeddings); VECTORIZE = the Vectorize index. Both optional
     // so the default FTS path needs neither.
@@ -69,12 +76,13 @@ declare namespace Cloudflare {
     // Absolute base URL for product images (e.g. an R2 custom domain) so they
     // bypass the Worker's /images route. Absent = serve via /images.
     IMAGE_BASE_URL?: string;
-    /** This store's MCP endpoint, advertised in llms.txt. Unset = not advertised. */
-    MCP_URL?: string;
     // Stable HTTPS origin for absolute URLs embedded in public cached responses.
     // Set when a custom domain is the sole ingress; fresh workers.dev instances
     // omit it and use their request origin until a custom domain is attached.
     CANONICAL_ORIGIN?: string;
+    // Set only for deployments with Wrangler cache.enabled=false.
+    WORKERS_CACHE_DISABLED?: string;
+    NT_INVENTORY_ENABLED?: string;
     // Admin auth (src/middleware.ts): the password is set in the first-run setup
     // wizard and stored as a PBKDF2 hash in D1 — there is no ADMIN_PASSWORD env var.
     // Until one is set the wizard is reachable to create it (bootstrap); Cloudflare
@@ -88,8 +96,8 @@ declare namespace Cloudflare {
     // in Admin → Settings → Bot protection: enabled + sitekey are D1 settings, the
     // secret is in the encrypted vault. No env vars.
     //
-    // ALL provider keys (Stripe, OpenNode, Lightning, Resend, Turnstile) and their
-    // config (default rail, Lightning backend + node URLs) are set in the admin
+    // ALL provider keys (Stripe, Shippo, Resend, Turnstile) and their
+    // config (default rail) are set in the admin
     // dashboard now — keys in the encrypted D1 vault, config in D1 settings.
     // There are NO provider env vars; two Worker secrets are required below and
     // the cache-purge secret between them is optional.

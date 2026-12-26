@@ -1,0 +1,10 @@
+# Ảnh gốm demo
+
+Tất cả ảnh là ảnh chụp tham khảo CC0, không phải hàng của cửa hàng. Dữ liệu kích thước, công dụng, giá, số lượng là giả lập. Không sử dụng để quảng cáo hàng thật. Hiện dùng URL Wikimedia, chưa tải file JPG vào R2 hoặc repository.
+
+- binh-men-lam: [Vase, white glaze ceramic with cobalt blue patterns - Early Le dynasty, 15th century AD - Vietnam National Museum of Fine Arts - Hanoi, Vietnam - DSC05375.JPG](https://commons.wikimedia.org/wiki/File:Vase%2C_white_glaze_ceramic_with_cobalt_blue_patterns_-_Early_Le_dynasty%2C_15th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05375.JPG) — Daderot, CC0.
+- am-tra-men-ngoc: [Teapot, celadon glaze ceramic - Lý dynasty, 11th-12th century AD - Vietnam National Museum of Fine Arts - Hanoi, Vietnam - DSC05386.JPG](https://commons.wikimedia.org/wiki/File:Teapot%2C_celadon_glaze_ceramic_-_L%C3%BD_dynasty%2C_11th-12th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05386.JPG) — Daderot, CC0.
+- bat-men-kem: [Big bowl, ivory white glaze ceramic - Lý dynasty, 11th-12th century AD - Vietnam National Museum of Fine Arts - Hanoi, Vietnam - DSC05382.JPG](https://commons.wikimedia.org/wiki/File:Big_bowl%2C_ivory_white_glaze_ceramic_-_L%C3%BD_dynasty%2C_11th-12th_century_AD_-_Vietnam_National_Museum_of_Fine_Arts_-_Hanoi%2C_Vietnam_-_DSC05382.JPG) — Daderot, CC0.
+- coc-gom-nau: [Mug, David & John Philip Elers, Staffordshire, England, 1693-1698, unglazed red stoneware, HD 96.032 - Flynt Center of Early New England Life - Deerfield, Massachusetts - DSC04694 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Mug%2C_David_%26_John_Philip_Elers%2C_Staffordshire%2C_England%2C_1693-1698%2C_unglazed_red_stoneware%2C_HD_96.032_-_Flynt_Center_of_Early_New_England_Life_-_Deerfield%2C_Massachusetts_-_DSC04694_(cropped).jpg) — Daderot, CC0.
+- dia-men-lam: [Plate with Vegetal Design.jpg](https://commons.wikimedia.org/wiki/File:Plate_with_Vegetal_Design.jpg) — Wikimedia Commons, CC0.
+- lo-hoa-men-trang: [Yuan White Glaze Porcelain Vase.jpg](https://commons.wikimedia.org/wiki/File:Yuan_White_Glaze_Porcelain_Vase.jpg) — Wikimedia Commons, CC0.

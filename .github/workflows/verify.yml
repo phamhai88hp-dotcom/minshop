@@ -27,15 +27,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            mcp/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install storefront dependencies
         run: npm ci
-
-      - name: Install MCP dependencies
-        run: npm ci --prefix mcp
 
       - name: Create isolated Wrangler configuration
         run: |
@@ -45,7 +40,13 @@ jobs:
             -e 's/__DB_ID__/00000000-0000-0000-0000-000000000000/g' \
             -e 's/__BUCKET__/minshop-check-images/g' \
             -e 's/__FILES_BUCKET__/minshop-check-files/g' \
+            -e '/^  "ai": { "binding": "AI" },$/d' \
+            -e '/^  "media": { "binding": "MEDIA" },$/d' \
             wrangler.template.jsonc > wrangler.jsonc
+          # Workers AI only runs remotely; a check run has no Cloudflare login,
+          # so the isolated config leaves it out (the code falls back without it).
+          ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "AI"'
+          ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "MEDIA"'
 
       - name: Run complete verification
         run: npm run verify
@@ -118,7 +119,13 @@ jobs:
             -e 's/__DB_ID__/00000000-0000-0000-0000-000000000000/g' \
             -e 's/__BUCKET__/minshop-check-images/g' \
             -e 's/__FILES_BUCKET__/minshop-check-files/g' \
+            -e '/^  "ai": { "binding": "AI" },$/d' \
+            -e '/^  "media": { "binding": "MEDIA" },$/d' \
             wrangler.template.jsonc > wrangler.jsonc
+          # Workers AI only runs remotely; a check run has no Cloudflare login,
+          # so the isolated config leaves it out (the code falls back without it).
+          ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "AI"'
+          ! grep -v '^ *//' wrangler.jsonc | grep -q '"binding": "MEDIA"'
 
       - name: Verify the theme builds and honours the contract
         run: npm run verify:theme

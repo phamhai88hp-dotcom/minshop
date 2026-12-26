@@ -1,0 +1,78 @@
+---
+// Admin → Đơn hàng → Yêu cầu đặt hàng: what shoppers sent from /dat-hang.
+// Each request shows a ready-to-paste block for GHN/GHTK, a call link, and
+// "Tạo đơn", which opens Nhập đơn ngoài prefilled (stock is taken only there).
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { listRequests } from '../../../features/orders/requests';
+import { PAYMENTS, requestSummary, vnd } from '../../../features/orders/request-core';
+import { CHANNEL_LABELS } from '../../../features/orders/external-core';
+import { publicIdToken } from '../../../features/ids/publicId';
+
+const rows = await listRequests(100);
+const open = rows.filter((r) => r.state === 'new');
+const closed = rows.filter((r) => r.state !== 'new');
+const when = (s: string) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+---
+<AdminLayout title="Yêu cầu đặt hàng" active="requests">
+  <a href="/admin/orders" class="text-sm text-muted hover:text-ink">← Đơn hàng</a>
+  <h1 class="mt-2 font-serif text-3xl tracking-tight">Yêu cầu đặt hàng</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">
+    Khách gửi từ link đặt hàng. Yêu cầu chưa phải đơn và chưa trừ kho. Gọi khách xác nhận, rồi bấm <b>Tạo đơn</b>. Yêu cầu không thành đơn sẽ tự xoá sau 30 ngày.
+  </p>
+
+  {open.length === 0 && <p class="mt-6 rounded border border-line p-4 text-sm text-muted">Chưa có yêu cầu mới.</p>}
+  <div class="mt-6 grid gap-4">
+    {open.map((r) => (
+      <article class="rounded border border-line p-4" data-request={r.id}>
+        <header class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="font-medium">YC-{r.id} · {r.name} · {vnd(r.subtotal)}</h2>
+          <span class="text-xs text-muted">{when(r.created_at)} · {CHANNEL_LABELS[r.channel]} · {PAYMENTS[r.payment]}</span>
+        </header>
+        <pre class="nt-summary mt-3 whitespace-pre-wrap rounded bg-surface p-3 text-sm">{requestSummary(r, r.weight_grams)}</pre>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" data-copy class="rounded border border-line px-4 py-2">Sao chép</button>
+          <a href={`tel:${r.phone}`} class="rounded border border-line px-4 py-2">Gọi {r.phone}</a>
+          <a href={`/admin/orders/nhap-ngoai?yc=${r.id}`} class="rounded bg-brand px-4 py-2 text-white">Tạo đơn</a>
+          <button type="button" data-act="drop" class="rounded border border-red-300 px-4 py-2 text-red-700">Bỏ</button>
+        </div>
+        <p class="nt-msg mt-2 text-sm" role="status" aria-live="polite"></p>
+      </article>
+    ))}
+  </div>
+
+  {closed.length > 0 && (
+    <section class="mt-10">
+      <h2 class="text-lg font-medium">Đã xử lý</h2>
+      <ul class="mt-2 divide-y divide-line text-sm">
+        {closed.map((r) => (
+          <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-request={r.id}>
+            <span>YC-{r.id} · {r.name} · {vnd(r.subtotal)} · {when(r.created_at)}</span>
+            {r.state === 'done' && r.order_public_id
+              ? <a class="underline" href={`/admin/orders/${r.order_public_id}`}>Đơn #{publicIdToken(r.order_public_id, 'order') ?? ''}</a>
+              : <span class="flex items-center gap-2 text-muted">Đã bỏ <button type="button" data-act="reopen" class="underline">Mở lại</button></span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</AdminLayout>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('[data-request]')) {
+    const msg = box.querySelector<HTMLElement>('.nt-msg');
+    box.querySelector('[data-copy]')?.addEventListener('click', async () => {
+      const text = box.querySelector('.nt-summary')?.textContent ?? '';
+      try { await navigator.clipboard.writeText(text); if (msg) msg.textContent = 'Đã sao chép.'; }
+      catch { if (msg) msg.textContent = 'Không sao chép được, hãy bôi đen và sao chép tay.'; }
+    });
+    for (const b of box.querySelectorAll<HTMLButtonElement>('[data-act]')) {
+      b.addEventListener('click', async () => {
+        if (b.dataset.act === 'drop' && !window.confirm('Bỏ yêu cầu này?')) return;
+        b.disabled = true;
+        const r = await fetch('/api/admin/orders/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: box.dataset.request, action: b.dataset.act }) });
+        if (r.ok) location.reload();
+        else { b.disabled = false; if (msg) msg.textContent = ((await r.json().catch(() => ({}))) as { error?: string }).error || 'Có lỗi, thử lại.'; }
+      });
+    }
+  }
+</script>

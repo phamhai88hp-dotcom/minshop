@@ -34,6 +34,7 @@ export function sitemapLocs(
     ...data.categories.map((c) => `${origin}/categories/${c.slug}`),
     ...data.products.map((p) => `${origin}/products/${p.slug}`),
     // Published pages only — drafts must not be discoverable.
+    ...(data.pages.some(p=>p.slug.startsWith('bai-viet-')) ? [`${origin}/bai-viet`] : []),
     ...data.pages.map((p) => `${origin}/pages/${p.slug}`),
   ];
 }

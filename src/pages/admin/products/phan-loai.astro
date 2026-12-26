@@ -1,0 +1,69 @@
+---
+// Admin → Sản phẩm → Phân loại theo quy tắc (Bộ quy tắc v1.0, Hải 2026-12-25).
+// AI runs the rule book on each product's web photos; the owner approves a code
+// (HUMAN_APPROVED) or rejects the run, with a reason (mục 9). History is kept
+// in nt_classifications. Nothing here changes a product or its categories.
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { CODE_LABELS, CONFIDENCE_LABELS, RULE_VERSION, type Code, type Confidence } from '../../../features/integrations/nt-classify-v1';
+
+const owner = Boolean(Astro.locals.adminUser?.owner);
+type Row = { public_id: string; name: string; active: number; sku: string | null; cat_name: string | null;
+  run_id: number | null; run_json: string | null; run_at: string | null;
+  rev_code: string | null; rev_status: string | null; rev_by: string | null; rev_at: string | null; rev_reason: string | null };
+const { results: rows } = await env.DB.prepare(`SELECT p.public_id, p.name, p.active, s.sku,
+   (SELECT c.name FROM product_categories pc JOIN categories c ON c.id=pc.category_id WHERE pc.product_id=p.id ORDER BY c.id LIMIT 1) cat_name,
+   a.id run_id, a.result_json run_json, a.created_at run_at,
+   r.code rev_code, r.review_status rev_status, r.reviewed_by rev_by, r.reviewed_at rev_at, r.reason rev_reason
+ FROM products p
+ LEFT JOIN nt_skus s ON s.product_id=p.public_id AND s.kind='product'
+ LEFT JOIN nt_classifications a ON a.id=(SELECT MAX(id) FROM nt_classifications WHERE product_id=p.public_id AND kind='ai')
+ LEFT JOIN nt_classifications r ON r.id=(SELECT MAX(id) FROM nt_classifications WHERE product_id=p.public_id AND kind='review')
+ WHERE p.public_id IS NOT NULL AND p.name NOT LIKE '[QA tự động]%'
+   AND (p.image_key IS NOT NULL OR EXISTS (SELECT 1 FROM product_images i WHERE i.product_id=p.id))
+ ORDER BY s.sku LIMIT 200`).all<Row>();
+
+const summary = (json: string | null) => {
+  if (!json) return null;
+  try {
+    const r = JSON.parse(json) as { classification: { official_code: Code; candidate_codes: Code[]; confidence: Confidence; rule_ids: string[]; reason: string }; review?: { status: string } };
+    return { ...r.classification, reopened: r.review?.status === 'REOPENED' };
+  } catch { return null; }
+};
+const codeText = (c: { official_code: Code; candidate_codes: Code[] }) =>
+  c.official_code !== 'UNK' ? `${c.official_code} ${CODE_LABELS[c.official_code]}` : 'UNK' + (c.candidate_codes.length ? ', đề xuất ' + c.candidate_codes.join(', ') : '');
+---
+<AdminLayout title="Phân loại theo quy tắc" active="products">
+  <h1 class="font-serif text-2xl">Phân loại theo quy tắc v{RULE_VERSION}</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">AI xem ảnh web của từng sản phẩm theo Bộ quy tắc nhận dạng và phân loại gốm v{RULE_VERSION}: ghi bằng chứng theo mã checklist, hệ thống áp ma trận C01–C14 và cổng độ chắc chắn. Kết quả chưa đủ xác minh luôn là <strong>UNK</strong> kèm nhóm đề xuất. {owner ? 'Bạn duyệt' : 'Chủ cửa hàng duyệt'} từng món; lần duyệt được lưu kèm người duyệt, ngày và lý do. Trang này không đổi danh mục của sản phẩm: nhóm bạn đã chọn trên web là nhóm đúng, AI không tự chuyển lại.</p>
+  <ul class="mt-3 max-w-2xl text-sm">
+    {(['VDN', 'VVT', 'KDN', 'BM', 'OTH'] as Code[]).map((c) => <li><strong>{c}</strong> {CODE_LABELS[c]}</li>)}
+  </ul>
+
+  <div class="mt-6 flex flex-wrap items-center gap-3">
+    <button type="button" id="nt-rules-run" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover">Chạy AI cho các món chưa chạy</button>
+    <span id="nt-rules-score" aria-live="polite" class="text-sm"></span>
+  </div>
+  <p class="mt-1 text-xs text-muted">Chạy lần lượt từng món, khoảng 8 giây một món để không hết lượt AI miễn phí.</p>
+
+  <div class="mt-4 space-y-3">
+    {rows.map((r) => {
+      const s = summary(r.run_json);
+      return (
+        <section class="rounded-md border border-line p-3" data-product={r.public_id} data-run={r.run_id ?? ''} data-json={r.run_json ?? ''} data-owner={owner ? '1' : ''}>
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-sm font-medium">{r.sku ?? ''} · {r.name}{r.active ? '' : ' (ẩn)'}</h2>
+            <span class="text-xs text-muted">Nhóm đang xếp: {r.cat_name ?? 'chưa xếp'}</span>
+          </div>
+          <p class="mt-1 text-sm" data-ai-line>{s ? `AI: ${codeText(s)} · mức ${CONFIDENCE_LABELS[s.confidence]} · ${s.rule_ids.join(', ')}${s.reopened ? ' · mở lại hồ sơ' : ''}` : 'AI chưa chạy.'}</p>
+          <p class="text-sm" data-review-line>{r.rev_status ? `${r.rev_status === 'HUMAN_APPROVED' ? 'Đã duyệt ' + r.rev_code + ' ' + CODE_LABELS[r.rev_code as Code] : 'Đã từ chối kết quả AI'} · ${r.rev_by ?? ''} · ${r.rev_at ?? ''} · ${r.rev_reason ?? ''}` : ''}</p>
+          <div data-detail class="mt-1 space-y-1 text-sm"></div>
+          <div class="mt-2 flex flex-wrap gap-2" data-actions>
+            <button type="button" data-act="run" class="rounded-md border border-line px-3 py-1 text-xs hover:bg-surface">{r.run_id ? 'Chạy lại AI' : 'Chạy AI'}</button>
+          </div>
+        </section>
+      );
+    })}
+  </div>
+  <script is:inline type="module" src="/nt-media/classify-review.mjs"></script>
+</AdminLayout>

@@ -17,6 +17,8 @@ import StoreImage from './StoreImage.astro';
  */
 interface Props {
   images: StorefrontGalleryImage[];
+  /** Short muted clip, shown as the last frame and played only while visible. */
+  video?: { src: string; poster: string | null } | null;
   hero: StorefrontImage;
   soldOut: boolean;
   soldOutLabel?: string;
@@ -25,20 +27,22 @@ interface Props {
 
 const {
   images,
+  video = null,
   hero,
   soldOut,
-  soldOutLabel = 'Sold out',
+  soldOutLabel = 'Hết hàng',
   class: className = '',
 } = Astro.props;
-const hasGallery = images.length > 1;
+const hasGallery = images.length + (video ? 1 : 0) > 1;
 ---
 
 {
   hasGallery ? (
-    <div class={className}>
+    <div data-product-gallery class={`${className} min-w-0 self-start`.trim()}>
+      <div class="relative">
       <div
         data-hero-track
-        class="no-scrollbar relative flex snap-x snap-mandatory overflow-x-auto scroll-smooth rounded-lg bg-surface"
+        class="no-scrollbar relative flex snap-x snap-mandatory overflow-x-auto rounded-lg bg-surface"
       >
         {images.map((image) => (
           <img
@@ -53,20 +57,39 @@ const hasGallery = images.length > 1;
             fetchpriority={image.hero.priority ? 'high' : 'auto'}
             decoding="async"
             {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
-            class={`aspect-square w-full shrink-0 snap-center bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
+            class={`aspect-square w-full shrink-0 snap-center bg-surface object-contain p-2`}
           />
         ))}
-        {soldOut && (
-          <span class="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
-            {soldOutLabel}
-          </span>
+        {video && (
+          <video
+            id="pi-video"
+            data-product-video
+            src={video.src}
+            poster={video.poster ?? undefined}
+            muted
+            loop
+            playsinline
+            preload="none"
+            aria-label="Video sản phẩm"
+            class="aspect-square w-full shrink-0 snap-center bg-surface object-contain p-2"
+          />
         )}
       </div>
+      {/* Outside the scrolling track so it stays put on every photo, not only the first. */}
+      {soldOut && (
+        <span class="pointer-events-none absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
+          {soldOutLabel}
+        </span>
+      )}
+      </div>
       <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
-        {images.map((image) => (
+        {images.map((image, index) => (
           <a
             href={`#pi-${image.anchor}`}
-            class="shrink-0 overflow-hidden rounded border border-line bg-surface transition hover:border-brand"
+            data-gallery-thumb
+            aria-label={`Xem ảnh ${index + 1}: ${image.hero.alt}`}
+            aria-current={index === 0 ? "true" : undefined}
+            class="shrink-0 overflow-hidden rounded border border-line bg-surface transition hover:border-brand aria-[current=true]:border-brand aria-[current=true]:ring-1 aria-[current=true]:ring-brand"
           >
             <img
               src={image.thumbnail.src}
@@ -78,18 +101,29 @@ const hasGallery = images.length > 1;
               loading="lazy"
               decoding="async"
               data-image-fade
-              class="h-16 w-16 bg-surface object-cover"
+              class="h-16 w-16 bg-surface object-contain"
             />
           </a>
         ))}
+        {video && (
+          <a
+            href="#pi-video"
+            data-gallery-thumb
+            aria-label="Xem video sản phẩm"
+            class="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-surface transition hover:border-brand aria-[current=true]:border-brand aria-[current=true]:ring-1 aria-[current=true]:ring-brand"
+          >
+            {video.poster && <img src={video.poster} alt="" width="64" height="64" loading="lazy" decoding="async" class="h-16 w-16 bg-surface object-contain" />}
+            <span aria-hidden="true" class="absolute inset-0 m-auto flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-xs text-white">▶</span>
+          </a>
+        )}
       </div>
     </div>
   ) : (
-    <div class={`${className} relative overflow-hidden rounded-lg bg-surface`.trim()}>
+    <div class={`${className} relative min-w-0 self-start overflow-hidden rounded-lg bg-surface`.trim()}>
       <StoreImage
         image={hero}
         fade
-        class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
+        class={`aspect-square w-full bg-surface object-contain p-2`}
       />
       {soldOut && (
         <span class="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
@@ -99,3 +133,49 @@ const hasGallery = images.length > 1;
     </div>
   )
 }
+
+<script>
+  // Keep real fragment links for no-JS, but never navigate on ordinary clicks.
+  for (const gallery of document.querySelectorAll<HTMLElement>('[data-product-gallery]')) {
+    const track = gallery.querySelector<HTMLElement>('[data-hero-track]');
+    if (!track) continue;
+    const thumbs = [...gallery.querySelectorAll<HTMLAnchorElement>('[data-gallery-thumb]')];
+    const sync = () => {
+      let nearest: HTMLAnchorElement | undefined;
+      let distance = Infinity;
+      for (const thumb of thumbs) {
+        const frame = document.getElementById(thumb.hash.slice(1));
+        if (!frame || !track.contains(frame)) continue;
+        const d = Math.abs(frame.offsetLeft - track.scrollLeft);
+        if (d < distance) { nearest = thumb; distance = d; }
+      }
+      for (const thumb of thumbs) {
+        if (thumb === nearest) thumb.setAttribute('aria-current', 'true');
+        else thumb.removeAttribute('aria-current');
+      }
+    };
+    for (const thumb of thumbs) {
+      thumb.addEventListener('click', (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const frame = document.getElementById(thumb.hash.slice(1));
+        if (!frame || !track.contains(frame)) return;
+        event.preventDefault();
+        track.scrollLeft = frame.offsetLeft;
+        sync();
+      });
+    }
+    track.addEventListener('scroll', sync, { passive: true });
+    sync();
+  }
+  // The clip downloads and plays only while it is on screen (it sits in a
+  // side-scrolling track), and pauses when scrolled away.
+  for (const video of document.querySelectorAll<HTMLVideoElement>('video[data-product-video]')) {
+    if (!('IntersectionObserver' in window)) { video.preload = 'metadata'; video.controls = true; continue; }
+    new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio > 0.5) void video.play().catch(() => { video.controls = true; });
+        else video.pause();
+      }
+    }, { threshold: [0, 0.5, 1] }).observe(video);
+  }
+</script>

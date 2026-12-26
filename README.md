@@ -1,4 +1,23 @@
-# minshop
+# Nguyệt Thư – Gốm & Decor | Minshop
+
+Bản demo tiếng Việt trên nền [Minshop](https://github.com/ddyy/minshop), được chủ dự án chấp nhận ngày **10/12/2026**. Đây là mốc demo, chưa phải hệ thống bán hàng thật.
+
+- [Cửa hàng demo](https://minshop.eng4kid.workers.dev/)
+- [Admin](https://minshop.eng4kid.workers.dev/admin)
+- [Hồ sơ SKU](https://minshop.eng4kid.workers.dev/admin/product-profiles)
+- [Quản lý kho](https://minshop.eng4kid.workers.dev/admin/inventory)
+- [Bài viết về gốm](https://minshop.eng4kid.workers.dev/bai-viet)
+- [Tài liệu bàn giao và nghiệm thu](docs/nguyet-thu-demo-v1.md)
+- [Kiến trúc hệ sinh thái và phạm vi tiếp theo](docs/nguyet-thu-ecosystem.md)
+- [CI của bản đã triển khai](https://github.com/phamhai88hp-dotcom/minshop/actions/runs/48344107118) · [Kiểm thử giao diện thực tế](https://github.com/phamhai88hp-dotcom/minshop/actions/runs/48344049677)
+
+**Lưu ý vận hành:** chỉ dùng dữ liệu mẫu và thanh toán giả lập. Tồn tổng là số kiểm kê gần nhất, Cho bán là số khả dụng của Minshop. Chưa tự động đối soát tồn vật lý theo giao hàng. Không chạy lại quy trình provision/reset/seed trên database đang sử dụng. Không lưu thông tin xác thực, dữ liệu khách hàng hoặc bản sao D1 vào repo công khai.
+
+---
+
+## Tài liệu Minshop gốc
+
+Phần bên dưới được giữ để tham khảo upstream. Demo, cấu hình thanh toán, tên thương hiệu và hướng dẫn triển khai chung của upstream không thay thế tài liệu vận hành Nguyệt Thư ở trên.
 
 [![Verify](https://github.com/ddyy/minshop/actions/workflows/verify.yml/badge.svg)](https://github.com/ddyy/minshop/actions/workflows/verify.yml)
 [![npm](https://img.shields.io/npm/v/create-minshop?label=create-minshop)](https://www.npmjs.com/package/create-minshop)

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Miniflare } from 'miniflare';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import {
   createMediaRecord,
   deleteMediaRecord,
@@ -26,12 +26,12 @@ import { resolveHomePath, homeTargetIsValid } from '../../src/features/settings/
 // test-reservations.mjs. test/integration/d1-integration.sh remains the sole
 // full-migration gate, so schema drift is caught in exactly one place.
 
-const mf = new Miniflare({
+const mf = new Miniflare(convertV4MiniflareOptions({
   modules: true,
   script: 'export default { fetch() { return new Response("ok") } }',
   compatibilityDate: '2026-07-20',
   d1Databases: ['DB'],
-});
+}));
 
 let failures = 0;
 const check = async (name, fn) => {
@@ -291,7 +291,7 @@ try {
     assert.equal(await deleteMediaRecord(db, m.id), 'media/vanishing.png');
     const result = await attachMediaToProduct(db, 903, m.id);
     assert.equal(result.ok, false);
-    assert.match(result.error, /no longer in the media library/);
+    assert.match(result.error, /không còn trong thư viện ảnh/);
     const rows = await db
       .prepare('SELECT COUNT(*) c FROM product_images WHERE product_id = 903')
       .first();
@@ -304,7 +304,7 @@ try {
     assert.equal((await attachMediaToProduct(db, 904, m.id)).ok, true);
     const second = await attachMediaToProduct(db, 904, m.id);
     assert.equal(second.ok, false);
-    assert.match(second.error, /already in this product/);
+    assert.match(second.error, /đã có trong bộ ảnh/);
   });
 
   await check('attaching appends at the next gallery position', async () => {

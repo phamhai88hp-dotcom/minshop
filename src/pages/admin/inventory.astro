@@ -1,0 +1,71 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { can } from '../../features/auth/permissions';
+import { formatDate, getConfig } from '../../config';
+import { OUT_CHOICES, IN_SUGGESTIONS, describeSlip } from '../../features/inventory/slip';
+const user = Astro.locals.adminUser;
+// Every signed-in user writes Xuất/Nhập slips; the physical count needs 'Kho'. Purchase price and
+// supplier ("Nhập từ") in the history need 'Giá vốn & nguồn nhập', like the SKU profile.
+const canCount = can(user, 'inventory');
+const canCost = can(user, 'cost');
+const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
+// Three independent reads, fetched together.
+const [{results:units},{results:events},{results:commands}]=await Promise.all([env.DB.prepare('SELECT u.*,c.total_qty,c.id AS count_id,c.event_id AS count_event,COALESCE((SELECT MAX(e.id) FROM nt_stock_events e WHERE e.item_id=u.item_id),0) AS latest_event FROM nt_stock_units u LEFT JOIN nt_physical_counts c ON c.id=(SELECT MAX(x.id) FROM nt_physical_counts x WHERE x.item_id=u.item_id) ORDER BY u.sku LIMIT 200').all<{item_id:string;sku:string;name:string;available:number;active:number;total_qty:number|null;count_id:number|null;count_event:number|null;latest_event:number}>(),env.DB.prepare('SELECT e.*,s.sku FROM nt_stock_events e LEFT JOIN nt_skus s ON s.item_id=e.item_id ORDER BY e.id DESC LIMIT 50').all<{sku:string;before_qty:number;after_qty:number;source:string;created_at:string}>(),env.DB.prepare('SELECT c.*,s.sku FROM nt_stock_commands c JOIN nt_skus s ON s.item_id=c.item_id ORDER BY c.rowid DESC LIMIT 50').all<{sku:string;operation:string;qty:number;channel:string;reference:string;note:string;price_vnd:number|null;source?:string;created_by?:string;after_qty:number;created_at:string}>()]);
+const saved=Astro.url.searchParams.get('saved'), error=Astro.url.searchParams.get('error');
+const eventLabels:Record<string,string>={opening:'Số dư đầu',system:'Đơn web / giữ hàng',deleted:'Xóa sản phẩm',receive:'Nhập',issue:'Xuất',damage:'Xuất hư hỏng',return:'Nhập khách trả',count:'Kiểm kê',external:'Đơn ngoài web',cancel:'Hủy đơn ngoài web'};
+const vnd=(n:number)=>n.toLocaleString('vi-VN')+' đ';
+---
+<AdminLayout title="Quản lý kho" active="inventory">
+ <h1 class="nt-h1">Quản lý kho</h1>
+ {saved&&<p role="status" class="my-4 rounded border border-green-700/30 bg-green-50 p-3">{saved}</p>}
+ {error&&<p role="alert" class="my-4 rounded border border-red-700/30 bg-red-50 p-3 text-red-800">{error}</p>}
+ <section class="my-6 rounded border border-line p-4">
+  <h2 class="mb-3 font-medium">Ghi phiếu xuất / nhập</h2>
+  <form action="/api/admin/inventory" method="POST" class="slip grid gap-4 sm:grid-cols-2">
+   <input type="hidden" name="command_id" value={crypto.randomUUID()}/>
+   <fieldset class="sm:col-span-2">
+    <legend class="mb-1">Loại phiếu</legend>
+    <div class="grid grid-cols-2 gap-2">
+     <label class="kind"><input type="radio" name="type" value="out" required/> Xuất</label>
+     <label class="kind"><input type="radio" name="type" value="in" required/> Nhập</label>
+    </div>
+   </fieldset>
+   <label class="sm:col-span-2">Sản phẩm<select name="item" required class="nt-field"><option value="">Chọn sản phẩm…</option>{units.map(u=><option value={u.item_id}>{u.sku} — {u.name} · còn {u.available}</option>)}</select></label>
+   <fieldset class="only-out sm:col-span-2">
+    <legend class="mb-1">Xuất cho</legend>
+    <div class="flex flex-wrap gap-2">{OUT_CHOICES.map(([k,v])=><label class="chip"><input type="radio" name="channel" value={k}/> {v}</label>)}</div>
+   </fieldset>
+   <label class="only-in sm:col-span-2">Nhập từ <span class="text-muted">(không bắt buộc)</span><input name="source" list="nguon-nhap" maxlength="100" placeholder="Xưởng, nhà cung cấp, khách trả hàng…" class="nt-field"/></label>
+   <datalist id="nguon-nhap">{IN_SUGGESTIONS.map(s=><option value={s}/>)}</datalist>
+   <label>Số lượng<input name="qty" type="number" inputmode="numeric" min="1" max="1000000" required class="nt-field"/></label>
+   <label>Mã đơn / chứng từ <span class="text-muted">(không bắt buộc)</span><input name="reference" maxlength="100" class="nt-field"/></label>
+   <label class="only-out">Giá xuất / 1 cái, đ <span class="text-muted">(không bắt buộc)</span><input name="price_out" inputmode="numeric" maxlength="13" placeholder="VD: 350000" class="nt-field"/></label>
+   <label class="only-in">Giá nhập / 1 cái, đ <span class="text-muted">(không bắt buộc)</span><input name="price_in" inputmode="numeric" maxlength="13" placeholder="VD: 120000" class="nt-field"/></label>
+   <label class="sm:col-span-2">Lý do / ghi chú <span class="text-muted">(không bắt buộc, không ghi thông tin khách)</span><input name="note" maxlength="300" class="nt-field"/></label>
+   <p class="text-xs text-muted sm:col-span-2">Xuất trừ tồn kho, Nhập cộng tồn kho ngay khi ghi. Đơn web tự trừ kho; đơn có thông tin khách thì ghi ở <a class="underline" href="/admin/orders/nhap-ngoai">Đơn ngoài web</a>.</p>
+   <button class="nt-btn w-full py-3 sm:w-fit" type="submit">Ghi phiếu</button>
+  </form>
+ </section>
+ <h2 class="my-4 text-xl font-medium">50 phiếu gần nhất</h2>
+ <div class="overflow-x-auto"><table class="admin-table w-full text-left text-sm"><thead><tr class="border-b border-line"><th class="p-2">Phiếu</th><th class="p-2">Sản phẩm</th><th class="p-2">SL</th><th class="p-2">Tồn sau</th><th class="p-2">Giá / 1 cái</th><th class="p-2">Mã đơn</th><th class="p-2">Lý do</th><th class="p-2">Người ghi</th></tr></thead><tbody>{commands.map(c=>{const d=describeSlip(c);if(d.kind==='Nhập'&&c.operation==='receive'&&!canCost)d.detail='';const showPrice=c.price_vnd!==null&&(d.kind!=='Nhập'||canCost);return <tr class="border-b border-line"><td class="p-2"><span><b class={d.kind==='Xuất'?'text-accent':''}>{d.kind}</b>{d.detail&&<> · {d.detail}</>}</span><span class="text-xs text-muted">{formatDate(c.created_at,{dateStyle:'short',timeStyle:'short'},timeZone)}</span></td><td data-label="Sản phẩm" class="p-2">{c.sku}</td><td data-label="Số lượng" class="p-2 tabular-nums">{c.qty}</td><td data-label="Tồn sau" class="p-2 tabular-nums">{c.after_qty}</td><td data-label="Giá / 1 cái" class="p-2 tabular-nums whitespace-nowrap">{showPrice?vnd(c.price_vnd as number):'—'}</td><td data-label="Mã đơn" class="p-2">{c.reference||'—'}</td><td data-label="Lý do" class="p-2">{c.note||'—'}</td><td data-label="Người ghi" class="p-2">{c.created_by||'—'}</td></tr>})}</tbody></table></div>
+ {canCount&&<>
+ <h2 class="mb-2 mt-8 text-xl font-medium">Kiểm kê theo sản phẩm</h2>
+ <p class="mb-3 text-xs text-muted">Tồn tổng là số đếm thực tế gần nhất; Cho bán là số website đang bán. Chưa nhập: chưa đếm lần nào. Cần đối chiếu: có xuất/nhập sau lần đếm cuối.</p>
+ {units.map(u=><form id={`count-${u.item_id}`} action="/api/admin/inventory-count" method="POST"><input type="hidden" name="item" value={u.item_id}/><input type="hidden" name="command_id" value={crypto.randomUUID()}/><input type="hidden" name="expected_sale" value={u.available}/><input type="hidden" name="expected_count" value={u.count_id??0}/><input type="hidden" name="expected_event" value={u.latest_event}/><input type="hidden" name="note" value="Đối chiếu tồn tổng và số cho bán"/></form>)}
+ <div class="overflow-x-auto"><table class="w-full text-left text-sm" data-stock-table><thead><tr class="border-b border-line"><th class="p-2">SKU</th><th class="p-2">Sản phẩm</th><th class="p-2">Tồn tổng</th><th class="p-2">Cho bán</th><th class="p-2"><span class="sr-only">Thao tác</span></th></tr></thead><tbody>{units.map(u=><tr class="border-b border-line"><td class="p-2">{u.sku}</td><td class="p-2">{u.name}</td><td class="p-2"><input aria-label={`Tồn tổng ${u.sku}`} form={`count-${u.item_id}`} name="total" type="number" min="0" max="1000000" required placeholder="Chưa nhập" value={u.total_qty??''} class="w-28 rounded border border-line p-2 tabular-nums"/>{u.count_id!==null&&u.count_event!==u.latest_event&&<span class="block text-xs text-amber-700">Cần đối chiếu</span>}</td><td class="p-2"><input aria-label={`Cho bán ${u.sku}`} form={`count-${u.item_id}`} name="sale" type="number" min="0" max="1000000" required value={u.available} class="w-20 rounded border border-line p-2 tabular-nums"/></td><td class="p-2"><button form={`count-${u.item_id}`} type="submit" class="rounded border border-line px-3 py-2 hover:border-brand">Lưu</button></td></tr>)}</tbody></table></div>
+ <details class="my-6"><summary class="cursor-pointer text-lg font-medium">50 biến động số cho bán gần nhất</summary>
+ <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-2">Thời gian</th><th class="p-2">SKU</th><th class="p-2">Nguồn</th><th class="p-2">Trước</th><th class="p-2">Sau</th></tr></thead><tbody>{events.map(e=><tr class="border-b border-line"><td class="p-2 whitespace-nowrap">{formatDate(e.created_at,{dateStyle:'short',timeStyle:'short'},timeZone)}</td><td class="p-2">{e.sku}</td><td class="p-2">{eventLabels[e.source]??e.source}</td><td class="p-2">{e.before_qty}</td><td class="p-2">{e.after_qty}</td></tr>)}</tbody></table></div>
+ </details>
+ </>}
+</AdminLayout>
+<style>
+ .kind,.chip{display:flex;align-items:center;justify-content:center;gap:.4rem;border:1px solid var(--color-line);border-radius:.5rem;background:var(--color-surface);cursor:pointer;min-height:2.75rem}
+ .kind{font-size:1.05rem;font-weight:600;padding:.6rem}
+ .chip{padding:.4rem .8rem;font-size:.9rem}
+ .kind:has(:checked),.chip:has(:checked){border-color:var(--color-clay);background:var(--color-clay-soft)}
+ .kind:has(:focus-visible),.chip:has(:focus-visible){outline:2px solid var(--color-accent);outline-offset:2px}
+ /* Xuất / Nhập fields show only once that kind is picked (no script needed). */
+ .slip .only-out,.slip .only-in{display:none}
+ .slip:has(input[name=type][value=out]:checked) .only-out,.slip:has(input[name=type][value=in]:checked) .only-in{display:block}
+</style>

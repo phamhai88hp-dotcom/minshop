@@ -1,0 +1,15 @@
+# Cấu hình quét lộ khoá (gitleaks, xem .github/workflows/quet-lo-khoa.yml).
+# Dùng bộ luật mặc định; chỉ bỏ qua đúng các chuỗi GIẢ trong file kiểm thử,
+# đã xem từng dòng 18/12/2026. Theo giá trị chứ không theo commit, vì cùng chuỗi
+# giả nằm ở nhiều commit/nhánh. Chỉ thêm vào đây khi chắc chắn là dữ liệu giả.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Chuỗi giả trong file test (không phải khoá thật)"
+regexTarget = "match"
+regexes = [
+  '''otk_zZ11abCDefGHijKLmnpQ''',   # outbox.test.ts: access_token giả
+  '''eyJhbGciOiJub25lIn0\.e30\.''', # e2e/security: JWT alg=none rỗng để thử tấn công
+  '''Chiem-Quyen-2026''',           # e2e/security: mật khẩu thử leo quyền (bản cách ly)
+]

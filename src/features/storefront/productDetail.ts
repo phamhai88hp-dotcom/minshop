@@ -8,10 +8,12 @@ import { enabledMethods } from '../payments';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
 import { stockState } from '../products/stock';
+import { firstProductVideo } from '../products/videos';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
 import { buildProductCard } from './productCard';
+import { productSkus } from '../products/skuLookup';
 import type {
   ProductDetailModel,
   ProductPurchaseModel,
@@ -89,7 +91,7 @@ export async function loadProductDetail(
   options: ProductDetailOptions,
 ): Promise<LoadedProductDetail> {
   const product = options.slug ? await getProductBySlug(db, options.slug) : null;
-  if (!product) return { status: 'not_found' };
+  if (!product || product.active !== 1) return { status: 'not_found' };
 
   // Independent once the product is known. Run together so an uncached render
   // pays one concurrent wait instead of a serial chain.
@@ -100,6 +102,7 @@ export async function loadProductDetail(
     listExtras(db, product.id),
     listProductImages(db, product.id),
   ]);
+  const clip = await firstProductVideo(db, product.id);
 
   const semantic = storedRelated ?? [];
   let related = semantic;
@@ -109,6 +112,7 @@ export async function loadProductDetail(
     related = [...related, ...byCategory.filter((p) => !seen.has(p.id))].slice(0, RELATED_TARGET);
   }
 
+  const skus = await productSkus(db, [product, ...related]);
   const hasVariants = variants.length > 0;
   const state = stockState(product.stock);
   // With variants the inventory unit is the variant, so availability comes from
@@ -209,19 +213,24 @@ export async function loadProductDetail(
       soldOut,
       // Deliberately never shown for a product with variants: the product-level
       // count means nothing when the variant is the inventory unit.
-      lowStock: !hasVariants && state === 'low',
+      // One-of-a-kind pieces sit at stock 1: no scarcity line for them at all
+      // (Hải 2026-12-16: "bỏ chữ độc bản"), only for real low stock.
+      lowStock: !hasVariants && state === 'low' && product.stock !== 1,
+      sku: (product.public_id && skus.get(product.public_id)) || null,
       digitalDelivery: Boolean(product.file_key),
       categories: categories.map((category) => ({
         text: category.name,
         href: `/categories/${category.slug}`,
       })),
       images,
+      video: clip ? { src: '/videos/' + clip, poster: images[0]?.hero.src ?? null } : null,
       heroImage: heroImage(product, options),
       related: related.map((candidate) =>
         buildProductCard(candidate, {
           baseUrl: options.imageBaseUrl,
           delivery: options.delivery,
           currency: options.currency,
+          skus,
           sizes: RELATED_CARD_SIZES,
         }),
       ),
@@ -247,6 +256,7 @@ export async function loadProductDetail(
         soldOut: variant.stock <= 0,
         defaultSelected: index === firstInStockIndex,
         imageAnchor: galleryAnchor(variant.image_id),
+        sku: variant.sku?.trim() || null,
       })),
       extras: extras.map((extra) => ({
         id: requirePublicId(extra.public_id, extra.id, 'extra'),

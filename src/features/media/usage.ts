@@ -125,22 +125,22 @@ export function usageLinks(usage: MediaUsage): UsageLink[] {
       href: `/admin/products/${p.public_id}/edit`,
       label: p.name,
       kind: 'product' as const,
-      title: `Edit ${p.name}`,
+      title: `Sửa sản phẩm ${p.name}`,
     })),
     ...usage.pages.map((p) => ({
       href: `/admin/pages/${p.public_id}/edit`,
       label: p.title,
       kind: 'page' as const,
-      title: `Edit the ${p.title} page`,
+      title: `Sửa trang ${p.title}`,
     })),
     // The logo is a setting, not a row, so it links to where it is chosen.
     ...(usage.logo
       ? [
           {
             href: '/admin/settings',
-            label: 'Store logo',
+            label: 'Logo cửa hàng',
             kind: 'logo' as const,
-            title: 'Change the logo in Settings',
+            title: 'Đổi logo trong Cài đặt',
           },
         ]
       : []),
@@ -151,19 +151,11 @@ export function usageLinks(usage: MediaUsage): UsageLink[] {
 export function describeUsage(usage: MediaUsage): string {
   const parts: string[] = [];
   if (usage.products.length > 0) {
-    parts.push(
-      `${usage.products.length} product${usage.products.length === 1 ? '' : 's'} (${usage.products
-        .map((p) => p.name)
-        .join(', ')})`,
-    );
+    parts.push(`${usage.products.length} sản phẩm (${usage.products.map((p) => p.name).join(', ')})`);
   }
   if (usage.pages.length > 0) {
-    parts.push(
-      `${usage.pages.length} page${usage.pages.length === 1 ? '' : 's'} (${usage.pages
-        .map((p) => p.title)
-        .join(', ')})`,
-    );
+    parts.push(`${usage.pages.length} trang (${usage.pages.map((p) => p.title).join(', ')})`);
   }
-  if (usage.logo) parts.push('the store logo');
-  return parts.join(' and ');
+  if (usage.logo) parts.push('logo cửa hàng');
+  return parts.join(' và ');
 }

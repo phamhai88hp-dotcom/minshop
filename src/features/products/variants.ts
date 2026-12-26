@@ -214,12 +214,13 @@ export async function updateVariant(
     image_id?: number | null;
     weight_grams?: number | null;
   },
+  preserveStock = false,
 ): Promise<void> {
   await db
     .prepare(
-      `UPDATE product_variants SET label = ?, price_cents = ?, stock = ?, sku = ?, image_id = ?, weight_grams = ? WHERE id = ?`,
+      `UPDATE product_variants SET label = ?, price_cents = ?, stock = CASE WHEN ? THEN stock ELSE ? END, sku = ?, image_id = ?, weight_grams = ? WHERE id = ?`,
     )
-    .bind(v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, v.weight_grams ?? null, id)
+    .bind(v.label, v.price_cents, preserveStock ? 1 : 0, v.stock, v.sku, v.image_id ?? null, v.weight_grams ?? null, id)
     .run();
 }
 
@@ -329,6 +330,7 @@ export async function applyVariantForm(
   form: FormData,
   currency: string,
   weightUnit: WeightUnit = 'g',
+  preserveStock = false,
 ): Promise<{ error?: string }> {
   const str = (name: string) => form.getAll(name).map((v) => String(v));
   const ids = (name: string) =>
@@ -392,7 +394,7 @@ export async function applyVariantForm(
     if (Number.isInteger(id) && id > 0) {
       if (!label) continue; // a cleared label on an existing row → ignore (use Remove to delete)
       const v = await getVariant(db, id);
-      if (v && v.product_id === productId) await updateVariant(db, id, fields);
+      if (v && v.product_id === productId) await updateVariant(db, id, fields, preserveStock);
     } else if (label) {
       await createVariant(db, productId, fields);
     }

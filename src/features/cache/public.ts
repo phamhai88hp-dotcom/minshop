@@ -29,6 +29,7 @@ export function isPublicStorefrontPath(pathname: string): boolean {
  */
 export function isPrivatePath(pathname: string): boolean {
   return (
+    pathname === '/login' || pathname === '/workspace' || pathname.startsWith('/workspace/') ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
     pathname === '/api/admin' ||

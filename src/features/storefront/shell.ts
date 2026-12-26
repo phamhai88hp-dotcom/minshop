@@ -1,5 +1,6 @@
 import type { MenuItem } from '../navigation/db';
 import { mediaUrl } from '../media/url';
+import { facebookLink, tiktokLink } from './contact';
 import type { StorefrontLink, StorefrontShellModel } from './models';
 
 /**
@@ -28,6 +29,9 @@ export interface ShellInput {
   searchQuery: string;
   cartEnabled: boolean;
   accountsEnabled: boolean;
+  /** Raw settings values; invalid or empty → no icon. */
+  contactFacebook?: string | null;
+  contactTiktok?: string | null;
 }
 
 const toLink = (item: MenuItem): StorefrontLink => ({ text: item.text, href: item.href });
@@ -50,6 +54,10 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
       : null,
     headerLinks: input.headerItems.map(toLink),
     footerLinks: input.footerItems.map(toLink),
+    social: [
+      { network: 'facebook' as const, href: facebookLink(input.contactFacebook), label: 'Facebook của shop' },
+      { network: 'tiktok' as const, href: tiktokLink(input.contactTiktok), label: 'TikTok của shop' },
+    ].filter((s): s is { network: 'facebook' | 'tiktok'; href: string; label: string } => !!s.href),
     search: { action: '/search', query: input.searchQuery },
     cart: { enabled: input.cartEnabled, href: '/cart' },
     account: { enabled: input.accountsEnabled, href: '/account' },

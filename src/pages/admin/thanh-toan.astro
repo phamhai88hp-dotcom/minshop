@@ -1,0 +1,92 @@
+---
+// Admin → Tài khoản nhận tiền (owner only: the route is unmapped, so
+// permissions.ts gives it to the owner and no staff account). The bank account
+// customers transfer to. The QR on each order is built from this; receipt is
+// still confirmed by a person on the order ("Đã nhận tiền"). Every save is in
+// Lịch sử (the middleware audits Admin POSTs).
+import { env } from 'cloudflare:workers';
+import { renderSVG } from 'uqr';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSetting, setSetting } from '../../features/settings/db';
+import { BANKS, bankName, parseBank, transferNote, validateBank, vietQrPayload } from '../../features/payments/vietqr';
+
+export const prerender = false;
+Astro.response.headers.set('cache-control', 'private, no-store');
+
+let error = '';
+let saved = Astro.url.searchParams.get('saved') === '1';
+let values = { bin: '', account: '', account2: '', holder: '' };
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  if (!form) {
+    error = 'Không đọc được dữ liệu gửi lên, vui lòng tải lại trang và thử lại.';
+  } else if (form.get('_action') === 'clear') {
+    await setSetting(env.DB, 'nt_bank', null);
+    return Astro.redirect('/admin/thanh-toan?saved=1', 303);
+  } else {
+    values = {
+      bin: String(form.get('bin') ?? ''), account: String(form.get('account') ?? ''),
+      account2: String(form.get('account2') ?? ''), holder: String(form.get('holder') ?? ''),
+    };
+    const checked = validateBank(values);
+    if ('error' in checked) error = checked.error;
+    else if (checked.ok.account !== values.account2.replace(/[\s.-]/g, '')) error = 'Hai lần nhập số tài khoản chưa khớp. Vui lòng nhập lại cho đúng.';
+    else {
+      await setSetting(env.DB, 'nt_bank', JSON.stringify(checked.ok));
+      const back = parseBank(await getSetting(env.DB, 'nt_bank'));
+      if (back?.account !== checked.ok.account) error = 'Chưa lưu được. Vui lòng bấm Lưu lần nữa; nếu vẫn lỗi, báo cho người quản trị kỹ thuật.';
+      else return Astro.redirect('/admin/thanh-toan?saved=1', 303);
+    }
+  }
+  if (error) { Astro.response.status = 400; saved = false; }
+}
+
+const bank = parseBank(await getSetting(env.DB, 'nt_bank'));
+// A 2.000đ sample: scan it in your own bank app to check the name the bank
+// shows, then cancel (scanning alone sends nothing).
+const sample = bank ? renderSVG(vietQrPayload(bank, 2000, transferNote('THU')), { border: 2 }) : '';
+---
+<AdminLayout title="Tài khoản nhận tiền" active="bank">
+  <h1 class="nt-h1">Tài khoản nhận tiền</h1>
+  <p class="mt-2 max-w-2xl text-sm text-muted">Khách chọn "Chuyển khoản trước" sẽ chuyển vào tài khoản này. Mỗi đơn chưa trả tiền có mã QR riêng (đúng số tiền, nội dung "NT mã đơn") để gửi khách qua Zalo/Messenger. Tiền vào hay chưa vẫn do anh/chị kiểm tra trên app ngân hàng rồi bấm "Đã nhận tiền" trong đơn.</p>
+
+  {saved && <p class="mt-4 rounded border border-green-600 bg-green-50 p-3 text-sm text-green-900" role="status">Đã lưu.</p>}
+  {error && <p class="mt-4 rounded border border-red-600 bg-red-50 p-3 text-sm text-red-900" role="alert">{error}</p>}
+
+  {bank ? (
+    <section class="mt-6 rounded border border-line p-4 text-sm">
+      <h2 class="font-medium">Đang dùng</h2>
+      <p class="mt-2">{bankName(bank.bin)} · <strong>{bank.account}</strong> · {bank.holder}</p>
+      <p class="mt-3 text-muted">Kiểm tra: mở app ngân hàng của anh/chị, quét mã thử 2.000đ dưới đây, xem tên người nhận có đúng không, rồi bấm huỷ (quét không mất tiền).</p>
+      <div class="mt-3 w-48" set:html={sample} />
+      <form method="POST" class="mt-4" onsubmit="return confirm('Gỡ tài khoản này? Các đơn sẽ không hiện mã QR cho tới khi nhập tài khoản mới.')">
+        <input type="hidden" name="_action" value="clear" />
+        <button type="submit" class="rounded border border-red-300 px-4 py-2 text-red-700">Gỡ tài khoản</button>
+      </form>
+    </section>
+  ) : (
+    <p class="mt-6 rounded border border-amber-500 bg-amber-50 p-3 text-sm">Chưa có tài khoản nhận tiền. Đơn chuyển khoản sẽ chưa có mã QR cho tới khi anh/chị nhập bên dưới.</p>
+  )}
+
+  <form method="POST" class="mt-8 grid max-w-md gap-4">
+    <h2 class="font-medium">{bank ? 'Đổi tài khoản' : 'Nhập tài khoản'}</h2>
+    <label class="text-sm">Ngân hàng
+      <select name="bin" required class="nt-field">
+        <option value="">— Chọn ngân hàng —</option>
+        {BANKS.map((b) => <option value={b.bin} selected={values.bin === b.bin}>{b.name}</option>)}
+      </select>
+    </label>
+    <label class="text-sm">Số tài khoản
+      <input name="account" inputmode="numeric" autocomplete="off" required maxlength="25" value={values.account} class="nt-field" />
+    </label>
+    <label class="text-sm">Nhập lại số tài khoản
+      <input name="account2" inputmode="numeric" autocomplete="off" required maxlength="25" class="nt-field" />
+    </label>
+    <label class="text-sm">Tên chủ tài khoản (không dấu, như trên app ngân hàng)
+      <input name="holder" autocomplete="off" required maxlength="60" value={values.holder} class="nt-field" />
+    </label>
+    <button type="submit" class="rounded bg-brand px-6 py-3 text-white">Lưu</button>
+    <p class="text-xs text-muted">Chỉ chủ cửa hàng thấy trang này. Mỗi lần lưu được ghi vào Lịch sử.</p>
+  </form>
+</AdminLayout>

@@ -17,7 +17,7 @@ const { method, enabled, label } = Astro.props;
     type="submit"
     role="switch"
     aria-checked={enabled ? 'true' : 'false'}
-    aria-label={`${enabled ? 'Disable' : 'Enable'} ${label}`}
+    aria-label={`${enabled ? 'Tắt' : 'Bật'} ${label}`}
     class={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
       enabled ? 'bg-brand' : 'bg-faint'
     }`}

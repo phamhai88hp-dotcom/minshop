@@ -5,6 +5,9 @@
 // pager can't advertise pages the filter has already excluded.
 
 import { LOW_STOCK, type StockState } from './stock';
+import { containsPattern } from './likePattern.ts';
+
+export { containsPattern, D1_LIKE_MAX_BYTES } from './likePattern.ts';
 
 export interface ProductFilters {
   status: 'active' | 'inactive' | null;
@@ -14,14 +17,14 @@ export interface ProductFilters {
 }
 
 export const PRODUCT_STATUS_OPTIONS: { value: 'active' | 'inactive'; label: string }[] = [
-  { value: 'active', label: 'Active' },
-  { value: 'inactive', label: 'Hidden' },
+  { value: 'active', label: 'Đang bán' },
+  { value: 'inactive', label: 'Đã ẩn' },
 ];
 
 export const PRODUCT_STOCK_OPTIONS: { value: StockState; label: string }[] = [
-  { value: 'in', label: 'In stock' },
-  { value: 'low', label: `Low stock (≤ ${LOW_STOCK})` },
-  { value: 'out', label: 'Out of stock' },
+  { value: 'in', label: 'Còn hàng' },
+  { value: 'low', label: `Sắp hết hàng (≤ ${LOW_STOCK})` },
+  { value: 'out', label: 'Hết hàng' },
 ];
 
 // The same boundaries stockState() uses for display, so a product badged "Low"
@@ -70,7 +73,7 @@ export function productFilterClause(f: ProductFilters): { where: string; params:
   if (f.q) {
     // NOCASE matches the case-insensitive name sort, so search and sort agree.
     parts.push("p.name LIKE ? ESCAPE '\\' COLLATE NOCASE");
-    params.push(`%${escapeLike(f.q)}%`);
+    params.push(containsPattern(f.q));
   }
 
   return {

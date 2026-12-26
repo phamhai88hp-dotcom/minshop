@@ -1,0 +1,340 @@
+---
+// Floating square contact buttons, bottom-right, stay put while the page scrolls.
+// Zalo/Facebook show when set in Admin › Cài đặt; Chat shows once Telegram is
+// linked (Admin › Chat với khách). The chat box keeps its conversation across
+// pages: the browser stores the chat token, and an open box reopens on the next page.
+import { facebookLink, hideContactOn, zaloLink } from '../features/storefront/contact';
+
+const zalo = zaloLink(Astro.locals.settings?.contactZalo);
+const facebook = facebookLink(Astro.locals.settings?.contactFacebook);
+const chat = Astro.locals.settings?.chatEnabled === true;
+const show = (zalo || facebook || chat) && !hideContactOn(Astro.url.pathname);
+---
+
+{
+  show && (
+    <nav class="nt-contact" aria-label="Liên hệ với shop">
+      {zalo && (
+        <a class="nt-contact-zalo" href={zalo} target="_blank" rel="noopener" aria-label="Nhắn Zalo cho shop">
+          Zalo
+        </a>
+      )}
+      {facebook && (
+        <a class="nt-contact-fb" href={facebook} target="_blank" rel="noopener" aria-label="Facebook của shop">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z" />
+          </svg>
+        </a>
+      )}
+      {chat && (
+        <button type="button" class="nt-contact-chat" data-chat-open aria-expanded="false" aria-controls="nt-chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="nt-line">
+            <path d="M4 5h16v11H9l-5 4V5z" />
+            <path d="M8 9.5h8M8 12.5h5" />
+          </svg>
+          <span>Chat</span>
+          <i class="nt-dot" data-chat-dot hidden></i>
+        </button>
+      )}
+    </nav>
+  )
+}
+{
+  show && chat && (
+    <section id="nt-chat" class="nt-chat" role="dialog" aria-label="Chat với shop" hidden>
+      <header>
+        <b>Chat với shop</b>
+        <button type="button" data-chat-close aria-label="Đóng chat">×</button>
+      </header>
+      <form class="nt-chat-name" data-chat-start>
+        <p>Anh/chị cho shop xin tên để tiện xưng hô nhé.</p>
+        <input name="name" maxlength="40" required autocomplete="given-name" placeholder="Tên của anh/chị" aria-label="Tên của anh/chị" />
+        <button type="submit">Bắt đầu chat</button>
+      </form>
+      <ol class="nt-chat-log" data-chat-log aria-live="polite" hidden></ol>
+      <form class="nt-chat-send" data-chat-send hidden>
+        <textarea name="body" rows="1" maxlength="1000" required placeholder="Nhập tin nhắn…" aria-label="Tin nhắn"></textarea>
+        <button type="submit">Gửi</button>
+      </form>
+      <p class="nt-chat-err" data-chat-err role="alert" hidden></p>
+    </section>
+  )
+}
+
+<script>
+  type Msg = { id: number; sender: string; body: string };
+  type Reply = { error?: string; token?: string; name?: string; messages?: Msg[] };
+  const box = document.getElementById('nt-chat') as HTMLElement | null;
+  if (box) {
+    const $ = (s: string) => box.querySelector(s) as HTMLElement;
+    const openBtn = document.querySelector('[data-chat-open]') as HTMLButtonElement;
+    const dot = document.querySelector('[data-chat-dot]') as HTMLElement;
+    const startForm = $('[data-chat-start]') as HTMLFormElement;
+    const sendForm = $('[data-chat-send]') as HTMLFormElement;
+    const log = $('[data-chat-log]') as HTMLOListElement;
+    const err = $('[data-chat-err]');
+    const nameInput = startForm.querySelector('input') as HTMLInputElement;
+    const bodyInput = sendForm.querySelector('textarea') as HTMLTextAreaElement;
+    const K = { token: 'nt_chat_token', seen: 'nt_chat_seen', open: 'nt_chat_open' };
+    let token = localStorage.getItem(K.token);
+    let last = 0;
+    let timer = 0;
+
+    const say = (msg: string) => { err.textContent = msg; err.hidden = !msg; };
+    const add = (m: Msg) => {
+      const li = document.createElement('li');
+      li.className = m.sender === 'shop' ? 'shop' : 'me';
+      li.textContent = m.body; // text only, never HTML
+      log.appendChild(li);
+      last = Math.max(last, m.id);
+    };
+    const ready = () => { startForm.hidden = !!token; log.hidden = !token; sendForm.hidden = !token; };
+    const isOpen = () => !box!.hidden;
+
+    async function poll() {
+      clearTimeout(timer);
+      if (!token) return;
+      try {
+        const res = await fetch(`/api/chat?t=${token}&after=${last}`);
+        if (res.status === 404) { localStorage.removeItem(K.token); token = null; log.textContent = ''; last = 0; ready(); return; }
+        const data = (await res.json()) as Reply;
+        if (!log.childElementCount) add({ id: 0, sender: 'shop', body: `Chào ${data.name ?? ''}, anh/chị cần shop tư vấn gì ạ? Shop trả lời ngay tại đây.` });
+        for (const m of data.messages ?? []) add(m);
+        if (isOpen()) { localStorage.setItem(K.seen, String(last)); log.scrollTop = log.scrollHeight; }
+        dot.hidden = isOpen() || last <= Number(localStorage.getItem(K.seen) ?? 0);
+      } catch { /* offline: try again later */ }
+      if (!document.hidden) timer = window.setTimeout(poll, isOpen() ? 4000 : 30000);
+    }
+
+    function setOpen(open: boolean) {
+      box!.hidden = !open;
+      openBtn.setAttribute('aria-expanded', String(open));
+      sessionStorage.setItem(K.open, open ? '1' : '');
+      ready();
+      if (open) { (token ? bodyInput : nameInput).focus(); poll(); }
+    }
+
+    async function post(payload: Record<string, unknown>): Promise<Reply> {
+      const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = (await res.json().catch(() => ({}))) as Reply;
+      if (!res.ok) throw new Error(data.error || 'Không gửi được, vui lòng thử lại.');
+      return data;
+    }
+
+    openBtn.addEventListener('click', () => setOpen(box!.hidden === true));
+    $('[data-chat-close]').addEventListener('click', () => setOpen(false));
+    startForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      say('');
+      try {
+        const data = await post({ action: 'start', name: nameInput.value });
+        token = data.token ?? null;
+        if (token) localStorage.setItem(K.token, token);
+        ready();
+        bodyInput.focus();
+        poll();
+      } catch (x) { say((x as Error).message); }
+    });
+    sendForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = bodyInput.value.trim();
+      if (!body) return;
+      say('');
+      bodyInput.value = '';
+      try {
+        await post({ action: 'send', token, body, page: location.pathname });
+        poll();
+      } catch (x) { bodyInput.value = body; say((x as Error).message); }
+    });
+    bodyInput.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendForm.requestSubmit(); }
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+    ready();
+    if (sessionStorage.getItem(K.open) === '1') setOpen(true);
+    else poll();
+  }
+</script>
+
+<style>
+  .nt-contact {
+    position: fixed;
+    right: 12px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .nt-contact a,
+  .nt-contact button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 56px;
+    height: 56px;
+    border: 0;
+    border-radius: 16px;
+    color: #fff;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+    cursor: pointer;
+  }
+  .nt-contact :focus-visible,
+  .nt-chat :focus-visible {
+    outline: 3px solid #5c2e18;
+    outline-offset: 2px;
+  }
+  .nt-contact svg {
+    width: 28px;
+    height: 28px;
+    fill: currentColor;
+  }
+  .nt-contact .nt-line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .nt-contact-zalo { background: #0068ff; }
+  .nt-contact-fb { background: #1877f2; }
+  .nt-contact-chat { background: #5c2e18; }
+  .nt-contact-chat span {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .nt-dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #dc2626;
+  }
+  .nt-dot[hidden] { display: none; }
+
+  .nt-chat {
+    position: fixed;
+    z-index: 35;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    width: min(360px, calc(100vw - 24px));
+    height: min(520px, calc(100dvh - 96px));
+    border-radius: 16px;
+    background: #fff;
+    color: #111827;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.25);
+    overflow: hidden;
+  }
+  .nt-chat[hidden] { display: none; }
+  .nt-chat header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 6px 6px 16px;
+    background: #5c2e18;
+    color: #fff;
+    font-size: 16px;
+  }
+  .nt-chat header button {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: #fff;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .nt-chat-name {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    font-size: 15px;
+  }
+  .nt-chat input,
+  .nt-chat textarea {
+    width: 100%;
+    border: 1px solid #e7e2d9;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 16px; /* 16px stops iPhone zooming in */
+    resize: none;
+  }
+  .nt-chat form button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 12px;
+    padding: 0 16px;
+    background: #5c2e18;
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .nt-chat-log {
+    flex: 1;
+    margin: 0;
+    padding: 12px;
+    list-style: none;
+    overflow-y: auto;
+    background: #faf8f4;
+  }
+  .nt-chat-log[hidden],
+  .nt-chat form[hidden],
+  .nt-chat-err[hidden] { display: none; }
+  .nt-chat-log :global(li) {
+    max-width: 80%;
+    margin: 0 0 8px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    font-size: 15px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .nt-chat-log :global(.shop) {
+    background: #fff;
+    border: 1px solid #e7e2d9;
+    border-bottom-left-radius: 4px;
+  }
+  .nt-chat-log :global(.me) {
+    margin-left: auto;
+    background: #5c2e18;
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .nt-chat-send {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    border-top: 1px solid #e7e2d9;
+  }
+  .nt-chat-err {
+    margin: 0;
+    padding: 8px 12px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 14px;
+  }
+  @media print {
+    .nt-contact,
+    .nt-chat { display: none; }
+  }
+</style>

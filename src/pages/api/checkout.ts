@@ -22,7 +22,6 @@ import {
   isMethodAvailable,
   type PaymentMethod,
   STRIPE_CHECKOUT_TTL_SECONDS,
-  OPENNODE_CHECKOUT_TTL_SECONDS,
   RESERVATION_EXPIRY_GRACE_SECONDS,
   DEMO_CHECKOUT_TTL_SECONDS,
 } from '../../features/payments';
@@ -39,8 +38,6 @@ import {
 import { reservationItems, type LineDraft } from '../../features/orders/reservationItems.ts';
 import { purgeStockProductCache } from '../../features/cache/purge';
 import { lifecycleActive } from '../../features/digitalDelivery/rollout.ts';
-import { mintLightningOrder } from '../../features/payments/lightning-provider';
-import { getLightningBackend } from '../../features/payments/lightning';
 
 export const prerender = false;
 
@@ -77,15 +74,7 @@ const MAX_JSON_BYTES = 64 * 1024;
 
 function reservationTtlSeconds(method: PaymentMethod): number {
   if (method === 'demo') return DEMO_CHECKOUT_TTL_SECONDS;
-  if (method === 'lightning') {
-    return (
-      getConfig().payments.lightning.invoiceExpiryMinutes * 60 +
-      RESERVATION_EXPIRY_GRACE_SECONDS
-    );
-  }
-  const providerTtl =
-    method === 'opennode' ? OPENNODE_CHECKOUT_TTL_SECONDS : STRIPE_CHECKOUT_TTL_SECONDS;
-  return providerTtl + RESERVATION_EXPIRY_GRACE_SECONDS;
+  return STRIPE_CHECKOUT_TTL_SECONDS + RESERVATION_EXPIRY_GRACE_SECONDS;
 }
 
 // Open CORS so browser-based agents/tools can POST cross-origin.
@@ -199,8 +188,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (short) {
     const msg =
       short.availableStock <= 0
-        ? `${short.name} is sold out.`
-        : `Only ${short.availableStock} of ${short.name} left — please adjust your cart.`;
+        ? `${short.name} đã hết hàng.`
+        : `Chỉ còn ${short.availableStock} sản phẩm ${short.name}, vui lòng điều chỉnh giỏ hàng.`;
     return redirect(`${errorPath}?error=${encodeURIComponent(msg)}`, 303);
   }
 
@@ -212,8 +201,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const settings = await getStoreSettings(env.DB);
   if (
     requestedRaw &&
-    requestedRaw !== 'demo' &&
-    (['stripe', 'lightning', 'opennode'] as string[]).includes(requestedRaw) &&
+    requestedRaw === 'stripe' &&
     !isMethodAvailable(requested, settings)
   ) {
     return redirect(`/payment-setup?method=${encodeURIComponent(requestedRaw)}`, 303);
@@ -228,23 +216,20 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
 
   const cfg = getConfig();
 
-  // Lightning + shipping enabled: we must collect the address before we can total
-  // the order (zone-accurate shipping), so route to the own-checkout page. Carry the
-  // buy-now product + variant/extras so it prices the same line. Stripe & OpenNode
-  // collect/handle shipping on their own hosted page, so they continue below.
+  // Demo + shipping enabled: we must collect the address before we can total the
+  // order (zone-accurate shipping), so route to the own-checkout page. Carry the
+  // buy-now product + variant/extras so it prices the same line. Stripe collects
+  // shipping on its own hosted page, so it continues below.
   const effectiveShipping = shippingFor(settings).config;
   // Digital-only baskets never collect an address or pay for delivery, whatever
   // the store's shipping setting says.
   const shipment = shipmentWeightFor(lines);
   const shippingApplies = effectiveShipping.enabled && shipment.shippingRequired;
 
-  // Rails that cannot collect a destination on their own hosted page go through the
-  // in-app step first: Lightning has no hosted page, OpenNode's ignores addresses,
-  // and Demo has none. Without this, OpenNode charged no shipping at all and Demo
-  // billed whichever rate sorted first — both silently wrong once a merchant can
-  // edit rates. Stripe collects the address itself and continues below.
-  const IN_APP_SHIPPING_RAILS = ['lightning', 'opennode', 'demo'];
-  if (IN_APP_SHIPPING_RAILS.includes(selected) && shippingApplies) {
+  // Demo has no hosted page to collect a destination, so it goes through the
+  // in-app step first (otherwise it would bill whichever rate sorted first).
+  // Stripe collects the address itself and continues below.
+  if (selected === 'demo' && shippingApplies) {
     const params = new URLSearchParams({ method: selected });
     if (productPublicId) {
       params.set('product_id', productPublicId);
@@ -266,7 +251,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // Shipping (when enabled): rates come from the shared zone calculator. Stripe
   // Checkout shows a STATIC list (it collects the address itself, after this), so
   // it gets the primary zone's options; zone-accurate per-address shipping is the
-  // own-checkout (Lightning) path's job — Stripe can't recompute mid-session.
+  // own-checkout (demo) path's job — Stripe can't recompute mid-session.
   const subtotalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
   const shipCalc = createConfigRatesCalculator(effectiveShipping);
   // The shopper pre-selects a destination on the cart (defaulted, editable), so
@@ -290,7 +275,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (shippingApplies && shipCountry == null) {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
-        'The configured shipping destinations are not supported by card checkout. Please contact us to complete this order.',
+        'Thanh toán thẻ chưa hỗ trợ nơi giao hàng này. Vui lòng liên hệ cửa hàng để hoàn tất đơn.',
       )}`,
       303,
     );
@@ -322,10 +307,10 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
         missing
-          ? "We can't calculate shipping for one of these items right now. Please contact us to complete this order."
+          ? 'Chưa tính được phí giao hàng cho một số sản phẩm. Vui lòng liên hệ cửa hàng để hoàn tất đơn.'
           : quote.omitted.some((o) => o.reason === 'overweight')
-            ? 'This order is too heavy for the available shipping services.'
-            : `Sorry, we don't ship to ${shipCountry} yet.`,
+            ? 'Đơn hàng quá nặng so với các dịch vụ giao hàng hiện có.'
+            : `Xin lỗi, cửa hàng chưa giao đến ${shipCountry}.`,
       )}`,
       303,
     );
@@ -373,7 +358,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (!reserved) {
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
     return redirect(
-      `${errorPath}?error=${encodeURIComponent('Some inventory just sold out — please review your cart.')}`,
+      `${errorPath}?error=${encodeURIComponent('Một số sản phẩm vừa hết hàng, vui lòng kiểm tra lại giỏ hàng.')}`,
       303,
     );
   }
@@ -440,7 +425,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // actually read — a missing/lying content-length header can't slip past.
   const declaredLength = Number(request.headers.get('content-length') ?? 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_JSON_BYTES) {
-    return cjson({ error: 'Checkout body is too large.' }, 413);
+    return cjson({ error: 'Dữ liệu đặt hàng quá lớn.' }, 413);
   }
 
   let raw: string;
@@ -450,7 +435,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     return cjson({ error: 'Invalid request body.' }, 400);
   }
   if (new TextEncoder().encode(raw).length > MAX_JSON_BYTES) {
-    return cjson({ error: 'Checkout body is too large.' }, 413);
+    return cjson({ error: 'Dữ liệu đặt hàng quá lớn.' }, 413);
   }
 
   let body: unknown;
@@ -472,7 +457,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   const jsonSettings = await getStoreSettings(env.DB);
   const available = enabledMethods(jsonSettings);
   if (available.length === 0) {
-    return cjson({ error: 'This store is not accepting payments right now.' }, 503);
+    return cjson({ error: 'Cửa hàng hiện chưa nhận thanh toán.' }, 503);
   }
   const requested =
     typeof (body as { method?: unknown }).method === 'string'
@@ -641,7 +626,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       );
       return cjson(
         {
-          error: 'Shipping cannot be calculated: some items have no shipping weight recorded.',
+          error: 'Chưa tính được phí giao hàng: có sản phẩm chưa ghi cân nặng.',
           reason: 'missing_weight',
           items: quote.missingWeight.map((m) => ({
             product_id: productByRowId.get(m.productId)?.public_id ?? null,
@@ -655,7 +640,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     if (quote.omitted.some((o) => o.reason === 'overweight')) {
       return cjson(
         {
-          error: 'This order is too heavy for the available shipping services.',
+          error: 'Đơn quá nặng so với các dịch vụ giao hàng hiện có.',
           reason: 'overweight',
           shipment_weight_grams: quote.shipmentWeightGrams,
         },
@@ -728,10 +713,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // The JSON API has no interactive step, so every rail that cannot collect an
   // address on a hosted page takes it as `ship_to` here: the agent supplies the
   // address, we price THAT country, and the chosen rate travels with the charge.
-  // Without this, OpenNode and Demo reached their adapters with an unselected list
-  // and charged nothing for shipping.
-  const IN_APP_JSON_RAILS = ['lightning', 'opennode', 'demo'];
-  const needsShipTo = shippingOn && IN_APP_JSON_RAILS.includes(method);
+  // Without this, Demo reached its adapter with an unselected list and charged
+  // nothing for shipping.
+  const needsShipTo = shippingOn && method === 'demo';
   let shipTo: ReturnType<typeof parseShipTo> = null;
   let chosen: { label: string; amountCents: number; pickup?: boolean } | undefined;
   let inAppQuote: ReturnType<typeof quoteFor> | null = null;
@@ -766,97 +750,6 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     }
   }
 
-  if (method === 'lightning' && shippingOn && shipTo && chosen && inAppQuote) {
-    const { publicId: lnPublicId, accessToken: lnAccessToken } = await claimOrderIdentity(env.DB);
-    const lnReserved = await reserveInventory(
-      env.DB,
-      lnPublicId,
-      reservationItems(lines),
-      reservationTtlSeconds('lightning'),
-      'lightning',
-      purgeStockProductCache,
-    );
-    if (!lnReserved) {
-      await deleteGuestAccessIfUnsettled(env.DB, lnPublicId);
-      return cjson({ error: 'Some inventory just sold out. Refresh the catalog and retry.' }, 409);
-    }
-    try {
-      const minted = await mintLightningOrder(env.DB, await getLightningBackend(), {
-        origin,
-        publicId: lnPublicId,
-        accessToken: lnAccessToken,
-        currency: storeCurrency,
-        subtotalCents,
-        shippingCents: chosen.amountCents,
-        shippingLabel: chosen.label,
-        shippingWeightGrams: inAppQuote.shipmentWeightGrams,
-        deliveryMethod: chosen.pickup ? 'pickup' : 'shipping',
-        itemsJson: JSON.stringify(
-          lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents })),
-        ),
-        email: shipTo.email,
-        shippingAddress: {
-          name: shipTo.name,
-          line1: shipTo.line1,
-          line2: shipTo.line2,
-          city: shipTo.city,
-          state: shipTo.state,
-          postal: shipTo.postal,
-          country: shipTo.country,
-        },
-        reservationId: lnPublicId,
-      });
-      return cjson({
-        method,
-        available_methods: available,
-        flow: 'invoice',
-        checkout_url: minted.payUrl,
-        ...(lifecycleActive()
-          ? { order_status_url: `${origin}/order/${lnAccessToken}/status` }
-          : {}),
-        lightning: {
-          invoice: minted.bolt11,
-          amount_sat: minted.amountSat,
-          payment_hash: minted.paymentHash,
-          expires_at: minted.expiresAt,
-        },
-        order_public_id: lnPublicId,
-        currency: storeCurrency.toUpperCase(),
-        subtotal_cents: subtotalCents,
-        shipping_cents: chosen.amountCents,
-        shipping_label: chosen.label,
-        total_cents: subtotalCents + chosen.amountCents,
-        ship_to: shipTo,
-        items: lines.map((l) => ({
-          slug: l.product.slug,
-          name: l.name,
-          quantity: l.qty,
-          variant: l.variant ? { id: l.variant.public_id, label: l.variant.label } : null,
-          extras: l.extras.map((e) => ({ id: e.public_id, label: e.label })),
-          unit_price_cents: l.unitPriceCents,
-          line_total_cents: l.unitPriceCents * l.qty,
-        })),
-        note: 'Pay the BOLT11 `lightning.invoice` from any Lightning wallet — the total includes shipping, and the order captures your ship_to address. Settlement is confirmed by the webhook.',
-      });
-    } catch (error) {
-      // The Lightning node can be briefly unreachable. Release the held stock and
-      // the guest credential, and return a retryable 503 rather than a 500, so an
-      // agent can back off + retry.
-      await releaseInventoryReservation(env.DB, lnPublicId, purgeStockProductCache);
-      await deleteGuestAccessIfUnsettled(env.DB, lnPublicId);
-      console.error(
-        JSON.stringify({
-          event: 'lightning_invoice_failed',
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
-      return cjson(
-        { error: 'Lightning is temporarily unavailable. Retry shortly, or use another method.', available_methods: available },
-        503,
-      );
-    }
-  }
-
   const { publicId, accessToken } = await claimOrderIdentity(env.DB);
   const provider = await getPaymentProvider(method);
   const items = reservationItems(lines);
@@ -870,7 +763,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   );
   if (!reserved) {
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
-    return cjson({ error: 'Some inventory just sold out. Refresh the catalog and retry.' }, 409);
+    return cjson({ error: 'Có sản phẩm vừa hết hàng. Tải lại trang và thử lại.' }, 409);
   }
 
   let result;
@@ -922,29 +815,16 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     throw error;
   }
 
-  // Lightning: surface the BOLT11 invoice so an agent with a wallet can pay it
-  // directly (no human, no /pay page). Settlement is confirmed by the existing
-  // webhook → the order is recorded. Hosted providers expose checkout_url only.
-  const ln = result.lightning;
   return cjson({
-    method, // the rail used: 'stripe' | 'lightning' | 'opennode'
+    method, // the rail used: 'stripe' | 'demo'
     available_methods: available, // what else this store offers
-    flow: ln ? 'invoice' : 'redirect',
-    checkout_url: result.url, // human fallback (QR page for Lightning, hosted page otherwise)
+    flow: 'redirect',
+    checkout_url: result.url,
     ...(lifecycleActive() ? { order_status_url: `${origin}/order/${accessToken}/status` } : {}),
-    ...(ln && {
-      lightning: {
-        invoice: ln.invoice,
-        amount_sat: ln.amountSat,
-        payment_hash: ln.paymentHash,
-        expires_at: ln.expiresAt,
-      },
-    }),
     order_public_id: publicId,
     currency: storeCurrency.toUpperCase(),
     subtotal_cents: subtotalCents,
-    // The rate this order was priced with, when the in-app step chose one —
-    // the Lightning branch has always echoed it; demo/OpenNode should too.
+    // The rate this order was priced with, when the in-app step chose one.
     ...(chosen && {
       shipping_cents: chosen.amountCents,
       shipping_label: chosen.label,
@@ -959,8 +839,6 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       unit_price_cents: l.unitPriceCents,
       line_total_cents: l.unitPriceCents * l.qty,
     })),
-    note: ln
-      ? 'Pay the BOLT11 `lightning.invoice` from any Lightning wallet — no human needed; the order is recorded once settlement is confirmed. Or open checkout_url for the QR page.'
-      : 'Open checkout_url to complete payment. Shipping, tax, and discounts (if enabled) are applied on the hosted checkout page.',
+    note: 'Open checkout_url to complete payment. Shipping, tax, and discounts (if enabled) are applied on the hosted checkout page.',
   });
 }

@@ -30,7 +30,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   const deletedKey = await deleteMediaRecord(env.DB, id);
   if (!deletedKey) {
     const usage = await mediaUsage(env.DB, id);
-    const message = `Still used by ${describeUsage(usage)}. Remove it there first.`;
+    const message = `Ảnh này đang được dùng ở ${describeUsage(usage)}. Hãy gỡ ảnh ở đó trước.`;
     return wantsJson
       ? new Response(JSON.stringify({ error: message }), {
           status: 409,

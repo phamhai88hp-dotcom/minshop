@@ -1,0 +1,14 @@
+{
+  "name": "kiem-thu-chung",
+  "private": true,
+  "type": "module",
+  "description": "Bộ kiểm thử dùng chung cho mọi dự án (web, app, game). Skill \"kiem-thu-du-an\" tải thư mục này về rồi chạy chay.mjs.",
+  "scripts": {
+    "test": "node --test kiem-thu.test.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "jscpd": "^5.4.4",
+    "knip": "^6.57.0"
+  }
+}
