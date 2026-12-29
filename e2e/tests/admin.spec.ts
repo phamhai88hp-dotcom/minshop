@@ -154,6 +154,36 @@ test('Sản phẩm thử không hiện cho khách', async ({ baseURL }) => {
   }
 });
 
+test('Thanh tải ngầm không che nút Ghi phiếu ở trang Kho (chỉ xem, không ghi)', async () => {
+  // 2026-12-24: the bar covered the button and the tap waited until the bar hid.
+  // A refused file keeps the bar up without sending anything; nothing is tapped, no slip is written.
+  await page.goto('/admin/inventory');
+  test.skip((await page.locator('#nt-upload-bar').count()) === 0, 'Tài khoản không có quyền Ảnh');
+  const id = await page.evaluate(async () => {
+    const store = await import('/nt-media/upload-store.mjs' as string);
+    const job = await store.addDraft(new File(['x'], 'qa.jpg', { type: 'image/jpeg' }));
+    await store.updateJobs([job], { state: 'failed', why: 'Kiểm tra tự động' });
+    localStorage.setItem('nt-uploads', '1');
+    return job;
+  });
+  try {
+    await page.reload();
+    await expect(page.locator('#nt-upload-bar')).toBeVisible();
+    // Scroll the button to the bottom edge, as the browser does before a tap, then see what a finger would hit.
+    const hit = await page.locator('form[action="/api/admin/inventory"] button[type=submit]').first().evaluate((el) => {
+      el.closest('form')!.style.marginTop = innerHeight + 'px'; // below the fold on every phone size
+      scrollTo({ top: 0, behavior: 'instant' });
+      el.scrollIntoView({ block: 'end', behavior: 'instant' });
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return el === top || el.contains(top) ? 'nút' : top?.closest('[id]')?.id || top?.tagName || 'ngoài màn hình';
+    });
+    expect(hit, 'Nút Ghi phiếu bị che bởi').toBe('nút');
+  } finally {
+    await page.evaluate(async (job) => (await import('/nt-media/upload-store.mjs' as string)).removeJob(job), id);
+  }
+});
+
 test('Nạp ảnh gốc: tải ảnh lên Google Drive cho một SKU', async ({}, info) => {
   test.skip(!created, 'Chưa thêm được sản phẩm thử ở bước trước');
   await page.goto('/admin/media-intake');
