@@ -133,6 +133,8 @@ async function render(){
  holdScreen(state==='busy');
  // Room to scroll the page's last button out from under the bar.
  document.body.style.paddingBottom=bar.hidden?'':bar.offsetHeight+16+'px';
+ // A field or button that is scrolled to or focused stops above the bar, not under it.
+ document.documentElement.style.scrollPaddingBottom=bar.hidden?'':innerHeight-bar.getBoundingClientRect().top+8+'px';
  if(state==='done')setTimeout(()=>tidy().then(render),DONE_MS+100);
 }
 
