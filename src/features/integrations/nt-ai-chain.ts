@@ -6,7 +6,8 @@
 //      free daily quota on the same key)
 //   2. Gemini key 2 (optional, a second free AI Studio key) — same two models
 //   3. Groq (optional free key) — text and vision models
-//   4. Cloudflare Workers AI (free daily Neurons) — text only, two models
+//   4. Cloudflare Workers AI (free daily Neurons) — two text models, one of
+//      which also reads photos
 // A slot that answers 429 is parked for an hour; any other failure, or an
 // answer the caller can't use, just moves on to the next slot.
 
@@ -16,6 +17,7 @@ export const GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile';
 export const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
 // JSON mode is documented for the Llama model; Gemma is the second try.
 export const WORKERS_AI_TEXT_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it'] as const;
+export const WORKERS_AI_VISION_MODELS = ['@cf/google/gemma-4-26b-a4b-it'] as const;
 
 export interface AiKeys { geminiKey?: string; geminiKey2?: string; geminiModel?: string; groqKey?: string }
 
@@ -39,7 +41,7 @@ export function buildSlots(keys: AiKeys, vision: boolean, workersAi: boolean): S
     const model = vision ? GROQ_VISION_MODEL : GROQ_TEXT_MODEL;
     slots.push({ id: 'groq:' + model, kind: 'groq', key: keys.groqKey, model });
   }
-  if (workersAi && !vision) for (const model of WORKERS_AI_TEXT_MODELS) slots.push({ id: 'workers-ai:' + model, kind: 'workers-ai', model });
+  if (workersAi) for (const model of vision ? WORKERS_AI_VISION_MODELS : WORKERS_AI_TEXT_MODELS) slots.push({ id: 'workers-ai:' + model, kind: 'workers-ai', model });
   return slots;
 }
 

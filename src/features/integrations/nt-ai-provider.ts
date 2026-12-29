@@ -67,7 +67,7 @@ export async function aiCoolingDown(keys: AiKeys, vision: boolean, now = Date.no
 
 /** At least one provider that can judge photos is configured. */
 export function hasVisionProvider(keys: AiKeys): boolean {
-  return buildSlots(keys, true, false).length > 0;
+  return buildSlots(keys, true, Boolean(env.AI)).length > 0;
 }
 
 async function callGemini(slot: Extract<Slot, { kind: 'gemini' }>, req: AiRequest, fetcher: Fetcher): Promise<unknown> {
@@ -119,15 +119,30 @@ async function callGroq(slot: Extract<Slot, { kind: 'groq' }>, req: AiRequest, f
 }
 
 async function callWorkersAi(slot: Extract<Slot, { kind: 'workers-ai' }>, req: AiRequest): Promise<unknown> {
-  const ai = env.AI as unknown as { run(model: string, input: unknown): Promise<{ response?: unknown }> } | undefined;
+  const ai = env.AI as unknown as { run(model: string, input: unknown): Promise<{ response?: unknown; choices?: Array<{ message?: { content?: string } }> }> } | undefined;
   if (!ai) throw new AiUnavailable('not_bound');
-  const out = await ai.run(slot.model, {
-    messages: [{ role: 'system', content: req.system }, { role: 'user', content: req.prompt }],
+  const photos = photosOf(req);
+  const user: unknown = photos.length
+    ? [{ type: 'text', text: req.prompt }, ...photos.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mime};base64,${img.base64}` } }))]
+    : req.prompt;
+  // Gemma may ignore response_format, so it also gets the schema in words, and no "thinking" text.
+  const gemma = slot.model.includes('gemma');
+  const run = ai.run(slot.model, {
+    messages: [{ role: 'system', content: gemma ? req.system + '\n\n' + schemaInstruction(req.schema) : req.system }, { role: 'user', content: user }],
     response_format: { type: 'json_schema', json_schema: req.schema },
+    ...(gemma ? { chat_template_kwargs: { enable_thinking: false } } : {}),
     temperature: 0.2,
     max_tokens: 4000,
+  }).catch((err: unknown) => {
+    // 3036 = today's free Neurons are used up.
+    if (/3036|daily free allocation/i.test(String(err))) throw new AiUnavailable('quota');
+    throw err;
   });
-  return parseJsonText(out.response);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new AiUnavailable('timeout')), req.timeoutMs ?? 60_000); });
+  const out = await Promise.race([run, late]).finally(() => clearTimeout(timer));
+  // Older models answer in "response", newer ones in the OpenAI "choices" shape.
+  return parseJsonText(out.response ?? out.choices?.[0]?.message?.content ?? '');
 }
 
 /** Try each free provider in turn. Throws AiUnavailable('ai_all_failed') (or

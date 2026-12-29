@@ -33,7 +33,7 @@ const stateLabel:Record<string,string>={queued:'Đang chờ AI',ready:'Chờ duy
  </section>}
  {draft&&<section id="nt-draft" data-id={draft.id} data-state={draft.state} class="my-4 rounded border border-line p-4">
   <h2 class="text-lg">Bản nháp #{draft.id} · {stateLabel[draft.state]??draft.state} · {draft.provider??''}</h2>
-  {draft.state==='queued'&&<p class="text-sm">{draft.error_code?'Lần trước AI chưa soạn được. Hệ thống tự thử lại mỗi 5 phút; sau 3 lần sẽ tạo bản nháp từ ghi chú để bạn sửa tay.':'AI đang soạn, trang tự cập nhật khi xong.'}</p>}
+  {draft.state==='queued'&&<p class="text-sm">{draft.error_code?'Lần trước AI chưa soạn được. Hệ thống tự thử lại trong khoảng 18 giờ; vẫn chưa được thì tạo bản nháp từ ghi chú để bạn sửa tay.':'AI đang soạn, trang tự cập nhật khi xong.'}</p>}
   {draft.stale&&<p class="my-2 rounded border p-2 text-sm">Thông số hoặc ghi chú đã thay đổi sau khi soạn. Nên bấm "Lưu & soạn bằng AI" lại.</p>}
   {missing.length>0&&<div class="my-2 text-sm"><strong>Cần bổ sung:</strong><ul class="list-disc pl-5">{missing.map(x=><li>{x}</li>)}</ul></div>}
   {flags.length>0&&<div class="my-2 text-sm"><strong>Cần kiểm tra:</strong><ul class="list-disc pl-5">{flags.map(x=><li>{x}</li>)}</ul></div>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSlots, GEMINI_LITE_MODEL, GROQ_TEXT_MODEL, GROQ_VISION_MODEL, parseJsonText, WORKERS_AI_TEXT_MODELS } from './nt-ai-chain';
+import { buildSlots, GEMINI_LITE_MODEL, GROQ_TEXT_MODEL, GROQ_VISION_MODEL, parseJsonText, WORKERS_AI_TEXT_MODELS, WORKERS_AI_VISION_MODELS } from './nt-ai-chain';
 
 describe('free AI chain', () => {
   it('tries both Gemini models on each key, then Groq, then Workers AI for text', () => {
@@ -13,12 +13,12 @@ describe('free AI chain', () => {
   });
   it('never sends a photo to a text-only provider', () => {
     const slots = buildSlots({ geminiKey: 'k1', groqKey: 'gsk_x' }, true, true);
-    expect(slots.some((s) => s.kind === 'workers-ai')).toBe(false);
-    expect(slots.at(-1)?.id).toBe('groq:' + GROQ_VISION_MODEL);
+    expect(slots.map((s) => s.model)).not.toContain(GROQ_TEXT_MODEL);
+    expect(slots.slice(-2).map((s) => s.id)).toEqual(['groq:' + GROQ_VISION_MODEL, 'workers-ai:' + WORKERS_AI_VISION_MODELS[0]]);
   });
   it('works without any key (Workers AI only) and skips a duplicated key', () => {
     expect(buildSlots({}, false, true).every((s) => s.kind === 'workers-ai')).toBe(true);
-    expect(buildSlots({}, true, true)).toEqual([]);
+    expect(buildSlots({}, true, false)).toEqual([]);
     expect(buildSlots({ geminiKey: 'same', geminiKey2: 'same' }, false, false)).toHaveLength(2);
   });
   it('ignores a malformed model name and does not repeat the lite model', () => {
