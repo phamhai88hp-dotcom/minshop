@@ -138,6 +138,7 @@ const inputClass =
     <textarea id="description" name="description" rows="5" class={inputClass}
       placeholder="Gõ tự do, lộn xộn cũng được. vd: binh hut loc men lam cao 30 phan, mieng 12, than 20, vuot tay, nang 1.2kg"
       >{product?.description ?? ''}</textarea>
+    <p class="mt-1 text-xs text-muted">Để trống cũng được: sau khi lưu, AI tự viết mô tả từ ảnh. Có số đo thì gõ vào để AI ghi đúng.</p>
     <button type="button" id="nt-fill" class="mt-2 rounded-md border border-line px-3 py-1.5 text-sm hover:bg-surface">AI đọc mô tả và điền các ô bên dưới</button>
     <p class="mt-1 text-xs text-muted">AI chỉ điền ô đang trống (tên, danh mục, kỹ thuật, kích thước, men, khối lượng) để bạn kiểm tra trước khi lưu. Không bao giờ điền giá hay số lượng.</p>
     <div id="nt-fill-result" aria-live="polite" class="mt-2 text-sm"></div>

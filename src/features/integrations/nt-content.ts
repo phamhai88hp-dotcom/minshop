@@ -14,7 +14,13 @@ import { parseGroups, SKU_GROUPS_KEY } from '../products/skuCode';
 import { APPROVABLE, buildResult, CLASSIFY_SCHEMA, CLASSIFY_SYSTEM, classifyPrompt, nameClashes, RULE_VERSION, SOURCE_RE, type Code, type ResultJson } from './nt-classify-v1';
 
 const ITEM = /^[A-Za-z0-9_-]{8,100}$/;
-const MAX_ATTEMPTS = 3;
+// Retried after 20 min, 80 min, 3 h, 5 h 20 and 8 h 20: long enough to get past a
+// daily free quota instead of leaving the plain template on the shop.
+const MAX_ATTEMPTS = 6;
+const RETRY_DUE = "(d.attempts=0 OR d.updated_at<=datetime('now','-'||(20*d.attempts*d.attempts)||' minutes'))";
+// The web photo is ready a few minutes after Save: write with it. Notes alone
+// are used after 45 minutes; with neither there is nothing to write from.
+const HAS_SOURCE = "(p.id IS NULL OR p.image_key IS NOT NULL OR (d.created_at<=datetime('now','-45 minutes') AND TRIM(COALESCE(n.notes,p.description,''))<>''))";
 const MAX_NOTES = 4000;
 
 export interface DraftRow {
@@ -128,7 +134,7 @@ export async function generateDraft(id: number, fetcher: typeof fetch = fetch): 
     // Keys only (never content), so a bad answer can be diagnosed from D1.
     if (!text) errorCode = ('ai_bad_shape:' + out.provider + ':' + answerShape(out.data)).slice(0, 160);
   } catch (err) {
-    errorCode = err instanceof AiUnavailable ? err.code : 'ai_error';
+    errorCode = err instanceof AiUnavailable ? `${err.code} ${err.tried.join(' ')}`.trim().slice(0, 300) : 'ai_error';
   }
   if (!text) {
     // Quota or outage: wait for a later tick; after the last attempt fall back
@@ -163,9 +169,23 @@ export async function generateDraft(id: number, fetcher: typeof fetch = fetch): 
   return 'ready';
 }
 
+/** No product stays without an AI description: queue the ones that have a web
+ * photo but no text and no draft yet, and retry templates left by an AI outage. */
+async function queueForgotten(): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare(`INSERT OR IGNORE INTO nt_content_drafts(item_id,product_id,state)
+     SELECT s.item_id,p.public_id,'queued' FROM products p JOIN nt_skus s ON s.item_id=p.public_id AND s.kind='product'
+     WHERE p.image_key IS NOT NULL AND TRIM(COALESCE(p.description,''))='' AND s.sku NOT LIKE 'QA-E2E-%'
+     AND NOT EXISTS(SELECT 1 FROM nt_content_drafts d WHERE d.item_id=s.item_id) LIMIT 5`),
+    env.DB.prepare(`UPDATE nt_content_drafts AS d SET state='queued' WHERE d.state='ready' AND d.provider='template' AND d.error_code LIKE 'ai_%' AND d.attempts<? AND ${RETRY_DUE}`).bind(MAX_ATTEMPTS),
+  ]);
+}
+
 /** Cron: work the oldest queued draft. Returns false when there was nothing to do. */
 export async function processNextDraft(fetcher: typeof fetch = fetch): Promise<boolean> {
-  const row = await env.DB.prepare("SELECT id FROM nt_content_drafts WHERE state='queued' AND attempts<? ORDER BY updated_at,id LIMIT 1").bind(MAX_ATTEMPTS).first<{ id: number }>();
+  await queueForgotten();
+  const row = await env.DB.prepare(`SELECT d.id FROM nt_content_drafts d LEFT JOIN products p ON p.public_id=d.product_id LEFT JOIN nt_sku_notes n ON n.item_id=d.item_id
+   WHERE d.state='queued' AND d.attempts<? AND ${RETRY_DUE} AND ${HAS_SOURCE} ORDER BY d.updated_at,d.id LIMIT 1`).bind(MAX_ATTEMPTS).first<{ id: number }>();
   if (!row) {
     // Catch-up for the no-click rule: a clean AI draft still waiting (written
     // before the rule, or whose publish step was interrupted) goes live now.

@@ -117,11 +117,10 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // page right after this redirect (it needs this SKU), and passing photos go
   // to the web by themselves.
   if (form.get('_after') === 'compose' && created?.public_id) {
-    if (String(form.get('description') ?? '').trim()) {
-      await queueDraft(created.public_id).catch((err) => {
-        console.error(JSON.stringify({ event: 'nt_content_queue_failed', message: err instanceof Error ? err.message : String(err) }));
-      });
-    }
+    // Also without typed notes: the AI then writes from the photo once it is on the web.
+    await queueDraft(created.public_id).catch((err) => {
+      console.error(JSON.stringify({ event: 'nt_content_queue_failed', message: err instanceof Error ? err.message : String(err) }));
+    });
     return redirect('/admin/products?created=' + encodeURIComponent(created.public_id), 303);
   }
   return redirect('/admin/products', 303);
